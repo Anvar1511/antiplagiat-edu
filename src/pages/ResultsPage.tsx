@@ -166,7 +166,14 @@ const ResultsPage = () => {
               </div>
             </div>
 
-            {/* Originality bar */}
+            {/* Summary */}
+            {state?.summary && (
+              <div className="mb-8 rounded-xl border border-border p-6">
+                <h2 className="font-semibold mb-3">AI tahlil xulosasi</h2>
+                <p className="text-sm text-muted-foreground">{state.summary}</p>
+              </div>
+            )}
+
             <div className="mb-8 rounded-xl border border-border p-6">
               <h2 className="font-semibold mb-4">Originallik ko'rsatkichi</h2>
               <div className="h-4 rounded-full bg-secondary overflow-hidden">
