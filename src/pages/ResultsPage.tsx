@@ -1,7 +1,8 @@
 import { useLocation, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft } from "lucide-react";
+import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { generateCertificate } from "@/lib/generateCertificate";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
