@@ -1,7 +1,11 @@
 import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle } from "lucide-react";
+import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle, QrCode } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+import paynetQr from "@/assets/paynet-qr.jpeg";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
