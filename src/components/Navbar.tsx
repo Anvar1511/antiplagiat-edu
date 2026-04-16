@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Menu, X, Shield, User, LogOut, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTelegram } from "@/contexts/TelegramContext";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,6 +14,20 @@ import {
 const Navbar = () => {
   const [open, setOpen] = useState(false);
   const { user, signOut } = useAuth();
+  const { isTWA } = useTelegram();
+
+  if (isTWA) {
+    return (
+      <nav className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-xl">
+        <div className="container flex h-12 items-center justify-center">
+          <Link to="/" className="flex items-center gap-2">
+            <Shield className="h-5 w-5 text-primary" />
+            <span className="text-sm font-bold tracking-tight">antiplagiat-edu.uz</span>
+          </Link>
+        </div>
+      </nav>
+    );
+  }
 
   return (
     <nav className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-xl">
