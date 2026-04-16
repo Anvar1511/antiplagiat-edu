@@ -1,10 +1,18 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Menu, X, Shield } from "lucide-react";
+import { Menu, X, Shield, User, LogOut, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const Navbar = () => {
   const [open, setOpen] = useState(false);
+  const { user, signOut } = useAuth();
 
   return (
     <nav className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-xl">
@@ -15,12 +23,37 @@ const Navbar = () => {
         </Link>
 
         <div className="hidden items-center gap-8 md:flex">
-          <a href="#features" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Imkoniyatlar</a>
-          <a href="#pricing" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Narxlar</a>
-          <a href="#faq" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Savol-javob</a>
+          <a href="/#features" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Imkoniyatlar</a>
+          <a href="/#pricing" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Narxlar</a>
+          <a href="/#faq" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Savol-javob</a>
           <Link to="/check">
             <Button size="sm">Tekshirish</Button>
           </Link>
+          {user ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-medium">
+                  <User className="h-4 w-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <Link to="/history" className="flex items-center gap-2">
+                    <History className="h-4 w-4" />
+                    Tarix
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={signOut} className="flex items-center gap-2">
+                  <LogOut className="h-4 w-4" />
+                  Chiqish
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Link to="/login">
+              <Button variant="outline" size="sm">Kirish</Button>
+            </Link>
+          )}
         </div>
 
         <button className="md:hidden" onClick={() => setOpen(!open)}>
@@ -31,12 +64,22 @@ const Navbar = () => {
       {open && (
         <div className="border-t border-border bg-background p-4 md:hidden">
           <div className="flex flex-col gap-3">
-            <a href="#features" onClick={() => setOpen(false)} className="text-sm py-2">Imkoniyatlar</a>
-            <a href="#pricing" onClick={() => setOpen(false)} className="text-sm py-2">Narxlar</a>
-            <a href="#faq" onClick={() => setOpen(false)} className="text-sm py-2">Savol-javob</a>
+            <a href="/#features" onClick={() => setOpen(false)} className="text-sm py-2">Imkoniyatlar</a>
+            <a href="/#pricing" onClick={() => setOpen(false)} className="text-sm py-2">Narxlar</a>
+            <a href="/#faq" onClick={() => setOpen(false)} className="text-sm py-2">Savol-javob</a>
             <Link to="/check" onClick={() => setOpen(false)}>
               <Button className="w-full" size="sm">Tekshirish</Button>
             </Link>
+            {user ? (
+              <>
+                <Link to="/history" onClick={() => setOpen(false)} className="text-sm py-2">Tarix</Link>
+                <button onClick={() => { signOut(); setOpen(false); }} className="text-sm py-2 text-left text-destructive">Chiqish</button>
+              </>
+            ) : (
+              <Link to="/login" onClick={() => setOpen(false)}>
+                <Button variant="outline" className="w-full" size="sm">Kirish</Button>
+              </Link>
+            )}
           </div>
         </div>
       )}
