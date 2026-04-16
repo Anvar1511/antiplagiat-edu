@@ -1,10 +1,11 @@
 import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle } from "lucide-react";
+import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle, QrCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import paynetQr from "@/assets/paynet-qr.jpeg";
 
 const docTypes = [
   { id: "course", label: "Kurs ishi", price: "30,000", priceNum: 30000 },
@@ -193,13 +194,36 @@ const CheckPage = () => {
                   </div>
 
                   <div className="space-y-3">
-                    <Button className="w-full gap-2" size="lg" onClick={handlePayment}>
-                      <CreditCard className="h-5 w-5" />
-                      Payme orqali to'lash
-                    </Button>
+                    {/* Paynet QR */}
+                    <div className="rounded-xl border-2 border-primary/30 bg-primary/5 p-5">
+                      <div className="flex items-center gap-2 mb-3 justify-center">
+                        <QrCode className="h-5 w-5 text-primary" />
+                        <span className="font-semibold text-primary">Paynet orqali to'lash</span>
+                      </div>
+                      <div className="flex justify-center mb-3">
+                        <img src={paynetQr} alt="Paynet QR code" className="w-48 h-48 rounded-lg" />
+                      </div>
+                      <p className="text-xs text-muted-foreground text-center mb-3">
+                        QR kodni skanerlang yoki quyidagi tugmani bosing
+                      </p>
+                      <Button
+                        className="w-full gap-2"
+                        size="lg"
+                        onClick={() => window.open("https://app.paynet.uz/qr-online/00020101021140440012qr-online.uz01186r0G4EJLzSudwbfNKr0202115204531153038605802UZ5910AO'PAYNET'6008Tashkent610610002164280002uz0106PAYNET0208Toshkent80520012qr-online.uz03097120207070419marketing@paynet.uz6304D1DC", "_blank")}
+                      >
+                        <CreditCard className="h-5 w-5" />
+                        Paynet ilovasida ochish
+                      </Button>
+                    </div>
+
+                    <div className="relative my-4">
+                      <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
+                      <div className="relative flex justify-center"><span className="bg-background px-3 text-xs text-muted-foreground">To'lovdan keyin</span></div>
+                    </div>
+
                     <Button variant="outline" className="w-full gap-2" size="lg" onClick={handlePayment}>
-                      <CreditCard className="h-5 w-5" />
-                      Click orqali to'lash
+                      <CheckCircle className="h-5 w-5" />
+                      To'lov qildim — Tekshirishni boshlash
                     </Button>
                   </div>
 
