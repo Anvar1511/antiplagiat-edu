@@ -9,19 +9,26 @@ import { generateShareImage } from "@/lib/generateShareImage";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
-const mockSources = [
-  { url: "wikipedia.org/wiki/Sun'iy_intellekt", match: 12 },
-  { url: "ziyonet.uz/kutubxona/maqolalar/223", match: 8 },
-  { url: "scholar.google.com/articles/ai-2024", match: 5 },
-  { url: "tdpu.uz/ilmiy-ishlar/pedagogika", match: 3 },
-];
-
 const ResultsPage = () => {
   const location = useLocation();
-  const state = location.state as { fileName?: string; docType?: string; price?: string } | null;
+  const state = location.state as {
+    fileName?: string;
+    docType?: string;
+    price?: string;
+    originalityPercent?: number;
+    aiPercent?: number;
+    sources?: Array<{ url: string; match: number; snippet?: string }>;
+    summary?: string;
+  } | null;
 
-  const originalityPercent = 72;
-  const aiPercent = 35;
+  const originalityPercent = state?.originalityPercent ?? 72;
+  const aiPercent = state?.aiPercent ?? 35;
+  const sources = state?.sources ?? [
+    { url: "wikipedia.org/wiki/Sun'iy_intellekt", match: 12 },
+    { url: "ziyonet.uz/kutubxona/maqolalar/223", match: 8 },
+    { url: "scholar.google.com/articles/ai-2024", match: 5 },
+    { url: "tdpu.uz/ilmiy-ishlar/pedagogika", match: 3 },
+  ];
 
   const [authorName, setAuthorName] = useState("");
   const [certGenerated, setCertGenerated] = useState(false);
@@ -159,7 +166,14 @@ const ResultsPage = () => {
               </div>
             </div>
 
-            {/* Originality bar */}
+            {/* Summary */}
+            {state?.summary && (
+              <div className="mb-8 rounded-xl border border-border p-6">
+                <h2 className="font-semibold mb-3">AI tahlil xulosasi</h2>
+                <p className="text-sm text-muted-foreground">{state.summary}</p>
+              </div>
+            )}
+
             <div className="mb-8 rounded-xl border border-border p-6">
               <h2 className="font-semibold mb-4">Originallik ko'rsatkichi</h2>
               <div className="h-4 rounded-full bg-secondary overflow-hidden">
@@ -180,7 +194,7 @@ const ResultsPage = () => {
             <div className="mb-8 rounded-xl border border-border p-6">
               <h2 className="font-semibold mb-4">Topilgan manbalar</h2>
               <div className="space-y-3">
-                {mockSources.map((source, i) => (
+                {sources.map((source, i) => (
                   <div key={i} className="flex items-center justify-between rounded-lg bg-secondary/50 p-3">
                     <div className="flex items-center gap-2 min-w-0">
                       <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" />

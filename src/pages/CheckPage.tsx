@@ -1,11 +1,13 @@
 import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle, QrCode } from "lucide-react";
+import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle, QrCode, Image, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import paynetQr from "@/assets/paynet-qr.jpeg";
+import { supabase } from "@/integrations/supabase/client";
 
 const docTypes = [
   { id: "course", label: "Kurs ishi", price: "30,000", priceNum: 30000 },
@@ -25,10 +27,16 @@ const steps = [
 
 const CheckPage = () => {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [step, setStep] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [docType, setDocType] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [receiptVerified, setReceiptVerified] = useState(false);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -48,11 +56,128 @@ const CheckPage = () => {
     }
   };
 
-  const handlePayment = () => {
-    // Simulate payment → navigate to results
-    navigate("/results", {
-      state: { fileName: file?.name, docType, price: docTypes.find((d) => d.id === docType)?.price },
-    });
+  const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = e.target.files?.[0];
+    if (selected && selected.type.startsWith("image/")) {
+      setReceipt(selected);
+      setReceiptPreview(URL.createObjectURL(selected));
+      setReceiptVerified(false);
+    }
+  };
+
+  const verifyReceipt = async () => {
+    if (!receipt) return;
+    setVerifying(true);
+    try {
+      // Convert receipt to base64 for AI analysis
+      const reader = new FileReader();
+      const base64 = await new Promise<string>((resolve) => {
+        reader.onload = () => resolve(reader.result as string);
+        reader.readAsDataURL(receipt);
+      });
+
+      const selectedDoc = docTypes.find((d) => d.id === docType);
+      const { data, error } = await supabase.functions.invoke("verify-receipt", {
+        body: {
+          receiptUrl: base64,
+          expectedAmount: selectedDoc?.priceNum || 0,
+          docType: selectedDoc?.label || "",
+        },
+      });
+
+      if (error) throw error;
+
+      if (data.isValid && data.amountMatch) {
+        setReceiptVerified(true);
+        toast({
+          title: "✅ To'lov tasdiqlandi!",
+          description: `${data.paymentMethod} orqali ${data.amount} UZS to'lov aniqlandi.`,
+        });
+      } else {
+        toast({
+          title: "❌ To'lov tasdiqlanmadi",
+          description: data.reason || "Chek summasi mos kelmadi yoki noto'g'ri chek.",
+          variant: "destructive",
+        });
+      }
+    } catch (e) {
+      console.error("Receipt verification error:", e);
+      toast({
+        title: "Xatolik",
+        description: "Chekni tekshirishda xatolik yuz berdi. Qayta urinib ko'ring.",
+        variant: "destructive",
+      });
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const extractTextFromFile = async (file: File): Promise<string> => {
+    // For now, read text content. For DOCX/PDF, we extract what we can.
+    if (file.name.endsWith(".pdf")) {
+      // Simple text extraction - read as text
+      return await file.text();
+    }
+    // For docx, read raw text (basic extraction)
+    const arrayBuffer = await file.arrayBuffer();
+    const uint8Array = new Uint8Array(arrayBuffer);
+    // Extract text between XML tags in docx
+    const decoder = new TextDecoder();
+    const rawText = decoder.decode(uint8Array);
+    // Simple regex to extract text from docx XML
+    const textParts = rawText.match(/<w:t[^>]*>([^<]+)<\/w:t>/g);
+    if (textParts) {
+      return textParts.map(t => t.replace(/<[^>]+>/g, "")).join(" ");
+    }
+    return rawText.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  };
+
+  const handleStartCheck = async () => {
+    if (!file || !docType) return;
+    setChecking(true);
+
+    try {
+      const text = await extractTextFromFile(file);
+
+      if (text.trim().length < 50) {
+        toast({
+          title: "Xatolik",
+          description: "Fayldan yetarli matn ajratib olinmadi. Boshqa formatda urinib ko'ring.",
+          variant: "destructive",
+        });
+        setChecking(false);
+        return;
+      }
+
+      const selectedDoc = docTypes.find((d) => d.id === docType);
+
+      const { data, error } = await supabase.functions.invoke("check-plagiarism", {
+        body: { text, docType: selectedDoc?.label || "" },
+      });
+
+      if (error) throw error;
+
+      navigate("/results", {
+        state: {
+          fileName: file.name,
+          docType,
+          price: selectedDoc?.price,
+          originalityPercent: data.originalityPercent,
+          aiPercent: data.aiPercent,
+          sources: data.sources,
+          summary: data.summary,
+        },
+      });
+    } catch (e) {
+      console.error("Check error:", e);
+      toast({
+        title: "Xatolik",
+        description: "Tekshirishda xatolik yuz berdi. Qayta urinib ko'ring.",
+        variant: "destructive",
+      });
+    } finally {
+      setChecking(false);
+    }
   };
 
   return (
@@ -218,12 +343,90 @@ const CheckPage = () => {
 
                     <div className="relative my-4">
                       <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
-                      <div className="relative flex justify-center"><span className="bg-background px-3 text-xs text-muted-foreground">To'lovdan keyin</span></div>
+                      <div className="relative flex justify-center"><span className="bg-background px-3 text-xs text-muted-foreground">To'lovdan keyin chekni yuklang</span></div>
                     </div>
 
-                    <Button variant="outline" className="w-full gap-2" size="lg" onClick={handlePayment}>
-                      <CheckCircle className="h-5 w-5" />
-                      To'lov qildim — Tekshirishni boshlash
+                    {/* Receipt upload */}
+                    <div className="rounded-xl border border-border p-4">
+                      <p className="text-sm font-medium mb-3 text-center">To'lov chekini yuklang (skrinshot)</p>
+
+                      {receiptPreview ? (
+                        <div className="space-y-3">
+                          <div className="relative">
+                            <img
+                              src={receiptPreview}
+                              alt="To'lov cheki"
+                              className="w-full max-h-48 object-contain rounded-lg border border-border"
+                            />
+                            <button
+                              onClick={() => { setReceipt(null); setReceiptPreview(null); setReceiptVerified(false); }}
+                              className="absolute top-2 right-2 rounded-full bg-background/80 p-1"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+
+                          {!receiptVerified && (
+                            <Button
+                              className="w-full gap-2"
+                              onClick={verifyReceipt}
+                              disabled={verifying}
+                            >
+                              {verifying ? (
+                                <>
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                  AI tekshirmoqda...
+                                </>
+                              ) : (
+                                <>
+                                  <CheckCircle className="h-4 w-4" />
+                                  Chekni tekshirish (AI)
+                                </>
+                              )}
+                            </Button>
+                          )}
+
+                          {receiptVerified && (
+                            <div className="flex items-center gap-2 rounded-lg bg-green-500/10 p-3 text-green-600">
+                              <CheckCircle className="h-5 w-5" />
+                              <span className="text-sm font-medium">To'lov tasdiqlandi!</span>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <label className="block">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleReceiptUpload}
+                            className="hidden"
+                          />
+                          <div className="flex flex-col items-center gap-2 rounded-lg border-2 border-dashed border-border p-6 cursor-pointer hover:border-primary/30 transition-colors">
+                            <Image className="h-8 w-8 text-muted-foreground" />
+                            <span className="text-sm text-muted-foreground">Chek rasmini yuklash</span>
+                          </div>
+                        </label>
+                      )}
+                    </div>
+
+                    {/* Start check button */}
+                    <Button
+                      className="w-full gap-2"
+                      size="lg"
+                      disabled={!receiptVerified || checking}
+                      onClick={handleStartCheck}
+                    >
+                      {checking ? (
+                        <>
+                          <Loader2 className="h-5 w-5 animate-spin" />
+                          Tekshirilmoqda...
+                        </>
+                      ) : (
+                        <>
+                          <ArrowRight className="h-5 w-5" />
+                          Tekshirishni boshlash
+                        </>
+                      )}
                     </Button>
                   </div>
 
