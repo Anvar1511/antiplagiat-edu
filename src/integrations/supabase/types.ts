@@ -14,7 +14,66 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      check_history: {
+        Row: {
+          ai_percent: number | null
+          created_at: string
+          doc_type: string
+          file_name: string
+          id: string
+          originality_percent: number | null
+          price: number
+          user_id: string
+        }
+        Insert: {
+          ai_percent?: number | null
+          created_at?: string
+          doc_type: string
+          file_name: string
+          id?: string
+          originality_percent?: number | null
+          price?: number
+          user_id: string
+        }
+        Update: {
+          ai_percent?: number | null
+          created_at?: string
+          doc_type?: string
+          file_name?: string
+          id?: string
+          originality_percent?: number | null
+          price?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          free_ai_used: boolean
+          id: string
+          phone: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          free_ai_used?: boolean
+          id?: string
+          phone?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          free_ai_used?: boolean
+          id?: string
+          phone?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
