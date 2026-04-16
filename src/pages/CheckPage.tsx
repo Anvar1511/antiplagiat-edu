@@ -6,9 +6,6 @@ import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import paynetQr from "@/assets/paynet-qr.jpeg";
-import { Button } from "@/components/ui/button";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
 
 const docTypes = [
   { id: "course", label: "Kurs ishi", price: "30,000", priceNum: 30000 },
