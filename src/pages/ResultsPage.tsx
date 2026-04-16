@@ -1,12 +1,13 @@
+import { useState } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award } from "lucide-react";
+import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { generateCertificate } from "@/lib/generateCertificate";
+import { Input } from "@/components/ui/input";
+import { generateCertificate, getDocTypeLabel } from "@/lib/generateCertificate";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
-// Mock results data
 const mockSources = [
   { url: "wikipedia.org/wiki/Sun'iy_intellekt", match: 12 },
   { url: "ziyonet.uz/kutubxona/maqolalar/223", match: 8 },
@@ -21,6 +22,13 @@ const ResultsPage = () => {
   const originalityPercent = 72;
   const aiPercent = 35;
 
+  const [authorName, setAuthorName] = useState("");
+  const [certGenerated, setCertGenerated] = useState(false);
+  const [certId, setCertId] = useState("");
+  const [verifyUrl, setVerifyUrl] = useState("");
+
+  const docTypeLabel = getDocTypeLabel(state?.docType || "other");
+
   const getRiskLevel = (percent: number) => {
     if (percent >= 80) return { label: "Past", color: "text-success", bg: "bg-success/10", icon: CheckCircle };
     if (percent >= 60) return { label: "O'rta", color: "text-warning", bg: "bg-warning/10", icon: AlertTriangle };
@@ -28,6 +36,35 @@ const ResultsPage = () => {
   };
 
   const risk = getRiskLevel(originalityPercent);
+
+  const handleGenerateCert = async () => {
+    if (!authorName.trim()) return;
+    const id = `APE-${Date.now().toString(36).toUpperCase()}`;
+    const result = await generateCertificate({
+      fileName: state?.fileName || "document.docx",
+      docType: docTypeLabel,
+      originalityPercent,
+      aiPercent,
+      date: new Date().toLocaleDateString("uz-UZ", { year: "numeric", month: "long", day: "numeric" }),
+      certificateId: id,
+      authorName: authorName.trim(),
+    });
+    setCertId(result.certificateId);
+    setVerifyUrl(result.verifyUrl);
+    setCertGenerated(true);
+  };
+
+  const shareToTelegram = () => {
+    const text = `✅ Mening ilmiy ishim antiplagiat tekshiruvidan muvaffaqiyatli o'tdi!\n\n📄 Originallik: ${originalityPercent}%\n🤖 AI: ${aiPercent}%\n\n🔗 Sertifikatni tekshirish: ${verifyUrl}\n\n📌 antiplagiat-edu.uz — O'zbekistonning #1 antiplagiat platformasi`;
+    window.open(`https://t.me/share/url?url=${encodeURIComponent(verifyUrl)}&text=${encodeURIComponent(text)}`, "_blank");
+  };
+
+  const shareToInstagram = () => {
+    // Instagram doesn't support direct URL sharing via web, so we copy to clipboard
+    const text = `✅ Mening ilmiy ishim antiplagiat tekshiruvidan muvaffaqiyatli o'tdi!\n\n📄 Originallik: ${originalityPercent}%\n🤖 AI: ${aiPercent}%\n\n🔗 ${verifyUrl}\n\n📌 @antiplagiat_edu_uz`;
+    navigator.clipboard.writeText(text);
+    alert("Matn nusxalandi! Instagram Stories'ga qo'ying.");
+  };
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -42,24 +79,20 @@ const ResultsPage = () => {
               </div>
               <h1 className="mb-1 text-2xl font-bold">Tekshiruv yakunlandi!</h1>
               <p className="text-sm text-muted-foreground">{state?.fileName || "document.docx"}</p>
+              <p className="text-xs text-muted-foreground mt-1">Hujjat turi: {docTypeLabel}</p>
             </div>
 
             {/* Score cards */}
             <div className="mb-8 grid gap-4 sm:grid-cols-3">
-              {/* Originality */}
               <div className="rounded-xl border border-border p-5 text-center">
                 <p className="mb-2 text-sm text-muted-foreground">Originallik</p>
                 <p className="text-4xl font-bold text-primary">{originalityPercent}%</p>
               </div>
-
-              {/* Plagiarism */}
               <div className="rounded-xl border border-border p-5 text-center">
                 <p className="mb-2 text-sm text-muted-foreground">Plagiat</p>
                 <p className="text-4xl font-bold text-destructive">{100 - originalityPercent}%</p>
               </div>
-
-              {/* Risk */}
-              <div className={`rounded-xl border border-border p-5 text-center`}>
+              <div className="rounded-xl border border-border p-5 text-center">
                 <p className="mb-2 text-sm text-muted-foreground">Xavf darajasi</p>
                 <div className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${risk.bg} ${risk.color}`}>
                   <risk.icon className="h-4 w-4" />
@@ -124,32 +157,80 @@ const ResultsPage = () => {
               </div>
             </div>
 
-            {/* Certificate */}
+            {/* Certificate section */}
             {originalityPercent >= 70 && (
-              <div className="mb-6 rounded-xl border-2 border-success/30 bg-success/5 p-5 text-center">
+              <div className="mb-6 rounded-xl border-2 border-success/30 bg-success/5 p-6">
                 <Award className="mx-auto mb-2 h-8 w-8 text-success" />
-                <h3 className="font-semibold text-success mb-1">Tabriklaymiz! Sizning ishingiz tekshiruvdan o'tdi!</h3>
-                <p className="text-sm text-muted-foreground mb-3">
+                <h3 className="font-semibold text-success mb-1 text-center">Tabriklaymiz! Sizning ishingiz tekshiruvdan o'tdi!</h3>
+                <p className="text-sm text-muted-foreground mb-4 text-center">
                   Xalqaro standart bo'yicha 70% va undan yuqori originallik maqbul hisoblanadi. Sertifikatingizni bepul yuklab oling.
                 </p>
-                <Button
-                  className="gap-2 bg-success hover:bg-success/90"
-                  size="lg"
-                  onClick={() => {
-                    const certId = `APE-${Date.now().toString(36).toUpperCase()}`;
-                    generateCertificate({
-                      fileName: state?.fileName || "document.docx",
-                      docType: state?.docType || "Kurs ishi",
-                      originalityPercent,
-                      aiPercent,
-                      date: new Date().toLocaleDateString("uz-UZ", { year: "numeric", month: "long", day: "numeric" }),
-                      certificateId: certId,
-                    });
-                  }}
-                >
-                  <Award className="h-5 w-5" />
-                  Sertifikatni yuklab olish (Bepul)
-                </Button>
+
+                {!certGenerated ? (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-sm font-medium mb-1.5 block">Muallif ismi va familiyasi</label>
+                      <Input
+                        placeholder="Masalan: Anvarjon Karimov"
+                        value={authorName}
+                        onChange={(e) => setAuthorName(e.target.value)}
+                        className="bg-background"
+                      />
+                    </div>
+                    <Button
+                      className="w-full gap-2 bg-success hover:bg-success/90"
+                      size="lg"
+                      onClick={handleGenerateCert}
+                      disabled={!authorName.trim()}
+                    >
+                      <Award className="h-5 w-5" />
+                      Sertifikatni yuklab olish (Bepul)
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="rounded-lg bg-background border border-border p-4 text-center">
+                      <CheckCircle className="mx-auto mb-2 h-6 w-6 text-success" />
+                      <p className="text-sm font-medium">Sertifikat yuklab olindi!</p>
+                      <p className="text-xs text-muted-foreground mt-1">ID: {certId}</p>
+                    </div>
+
+                    {/* Social share buttons */}
+                    <div>
+                      <p className="text-sm font-medium mb-2 text-center">Do'stlaringiz bilan ulashing:</p>
+                      <div className="flex gap-3 justify-center">
+                        <Button
+                          variant="outline"
+                          className="gap-2"
+                          onClick={shareToTelegram}
+                        >
+                          <Send className="h-4 w-4" />
+                          Telegram
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="gap-2"
+                          onClick={shareToInstagram}
+                        >
+                          <Share2 className="h-4 w-4" />
+                          Instagram Stories
+                        </Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground text-center mt-2">
+                        QR kod orqali sertifikatni antiplagiat-edu.uz da tekshirish mumkin
+                      </p>
+                    </div>
+
+                    <Button
+                      variant="ghost"
+                      className="w-full gap-2 text-success"
+                      onClick={handleGenerateCert}
+                    >
+                      <Download className="h-4 w-4" />
+                      Qayta yuklab olish
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
 
