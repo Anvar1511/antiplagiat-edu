@@ -6,7 +6,7 @@ const Footer = () => {
       <div className="container">
         <div className="flex flex-col items-center justify-between gap-4 md:flex-row">
           <div className="flex items-center gap-2">
-            <Shield className="h-5 w-5 text-primary" />
+            <img src={logo} alt="antiplagiat-edu.uz" className="h-6 w-6" />
             <span className="font-semibold">antiplagiat-edu.uz</span>
           </div>
           <p className="text-sm text-muted-foreground">

@@ -22,7 +22,7 @@ const Navbar = () => {
       <nav className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-xl">
         <div className="container flex h-12 items-center justify-center">
           <Link to="/" className="flex items-center gap-2">
-            <Shield className="h-5 w-5 text-primary" />
+            <img src={logo} alt="antiplagiat-edu.uz" className="h-6 w-6" />
             <span className="text-sm font-bold tracking-tight">antiplagiat-edu.uz</span>
           </Link>
         </div>
@@ -34,7 +34,7 @@ const Navbar = () => {
     <nav className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-xl">
       <div className="container flex h-16 items-center justify-between">
         <Link to="/" className="flex items-center gap-2">
-          <Shield className="h-7 w-7 text-primary" />
+          <img src={logo} alt="antiplagiat-edu.uz" className="h-8 w-8" />
           <span className="text-lg font-bold tracking-tight">antiplagiat-edu.uz</span>
         </Link>
 
