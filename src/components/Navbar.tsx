@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Menu, X, Shield, User, LogOut, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTelegram } from "@/contexts/TelegramContext";
 import {
   DropdownMenu,
   DropdownMenuContent,

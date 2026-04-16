@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { TelegramProvider } from "@/contexts/TelegramContext";
 import Index from "./pages/Index.tsx";
 import CheckPage from "./pages/CheckPage.tsx";
 import ResultsPage from "./pages/ResultsPage.tsx";
@@ -19,16 +20,18 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <AuthProvider>
-          <Routes>
-            <Route path="/" element={<Index />} />
-            <Route path="/check" element={<CheckPage />} />
-            <Route path="/results" element={<ResultsPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/history" element={<HistoryPage />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </AuthProvider>
+        <TelegramProvider>
+          <AuthProvider>
+            <Routes>
+              <Route path="/" element={<Index />} />
+              <Route path="/check" element={<CheckPage />} />
+              <Route path="/results" element={<ResultsPage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/history" element={<HistoryPage />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </AuthProvider>
+        </TelegramProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
