@@ -8,8 +8,12 @@ import Footer from "@/components/Footer";
 
 const docTypes = [
   { id: "course", label: "Kurs ishi", price: "30,000", priceNum: 30000 },
-  { id: "diploma", label: "Diplom / Dissertatsiya", price: "45,000", priceNum: 45000 },
-  { id: "other", label: "Boshqa (esse, slayd, maqola)", price: "20,000", priceNum: 20000 },
+  { id: "diploma_graduate", label: "Bitiruv malakaviy ish", price: "45,000", priceNum: 45000 },
+  { id: "diploma_master", label: "Magistrlik dissertatsiyasi", price: "45,000", priceNum: 45000 },
+  { id: "essay", label: "Esse", price: "20,000", priceNum: 20000 },
+  { id: "article", label: "Ilmiy maqola", price: "20,000", priceNum: 20000 },
+  { id: "slides", label: "Taqdimot (slayd)", price: "20,000", priceNum: 20000 },
+  { id: "thesis", label: "Tezis", price: "20,000", priceNum: 20000 },
 ];
 
 const steps = [
