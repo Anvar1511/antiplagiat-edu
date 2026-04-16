@@ -1,0 +1,196 @@
+import jsPDF from "jspdf";
+
+interface CertificateData {
+  fileName: string;
+  docType: string;
+  originalityPercent: number;
+  aiPercent: number;
+  date: string;
+  certificateId: string;
+}
+
+export const generateCertificate = (data: CertificateData) => {
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const w = 297;
+  const h = 210;
+
+  // Background
+  doc.setFillColor(255, 255, 255);
+  doc.rect(0, 0, w, h, "F");
+
+  // Outer border - double line
+  doc.setDrawColor(26, 54, 93);
+  doc.setLineWidth(2);
+  doc.rect(8, 8, w - 16, h - 16);
+  doc.setLineWidth(0.5);
+  doc.rect(12, 12, w - 24, h - 24);
+
+  // Corner decorations
+  const cornerSize = 18;
+  const corners = [
+    { x: 14, y: 14 },
+    { x: w - 14 - cornerSize, y: 14 },
+    { x: 14, y: h - 14 - cornerSize },
+    { x: w - 14 - cornerSize, y: h - 14 - cornerSize },
+  ];
+  doc.setDrawColor(26, 54, 93);
+  doc.setLineWidth(0.7);
+  corners.forEach(({ x, y }) => {
+    // L-shaped corner ornament
+    doc.line(x, y, x + cornerSize, y);
+    doc.line(x, y, x, y + cornerSize);
+    doc.line(x + cornerSize, y, x + cornerSize, y + cornerSize * 0.4);
+    doc.line(x, y + cornerSize, x + cornerSize * 0.4, y + cornerSize);
+  });
+
+  // Decorative top line
+  const lineY = 30;
+  doc.setDrawColor(200, 170, 60);
+  doc.setLineWidth(1);
+  doc.line(40, lineY, w - 40, lineY);
+  doc.setLineWidth(0.3);
+  doc.line(40, lineY + 2, w - 40, lineY + 2);
+
+  // Header - "SERTIFIKAT" 
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(36);
+  doc.setTextColor(26, 54, 93);
+  doc.text("SERTIFIKAT", w / 2, 46, { align: "center" });
+
+  // Subtitle
+  doc.setFontSize(11);
+  doc.setTextColor(100, 100, 100);
+  doc.setFont("helvetica", "normal");
+  doc.text("ANTIPLAGIAT TEKSHIRUV NATIJASI", w / 2, 55, { align: "center" });
+
+  // Gold accent line under subtitle
+  doc.setDrawColor(200, 170, 60);
+  doc.setLineWidth(0.8);
+  doc.line(100, 59, w - 100, 59);
+
+  // Certificate ID 
+  doc.setFontSize(8);
+  doc.setTextColor(150, 150, 150);
+  doc.text(`Sertifikat raqami: ${data.certificateId}`, w / 2, 66, { align: "center" });
+
+  // Main content area
+  const contentY = 78;
+
+  // "Ushbu sertifikat..." intro
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(12);
+  doc.setTextColor(60, 60, 60);
+  doc.text("Ushbu sertifikat quyidagi hujjat muvaffaqiyatli tekshiruvdan o'tganligini tasdiqlaydi:", w / 2, contentY, { align: "center" });
+
+  // File name - highlighted
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(16);
+  doc.setTextColor(26, 54, 93);
+  doc.text(data.fileName, w / 2, contentY + 14, { align: "center" });
+
+  // Doc type
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(11);
+  doc.setTextColor(100, 100, 100);
+  doc.text(`Hujjat turi: ${data.docType}`, w / 2, contentY + 23, { align: "center" });
+
+  // Results boxes
+  const boxY = contentY + 34;
+  const boxW = 70;
+  const boxH = 36;
+  const gap = 15;
+  const totalBoxesW = boxW * 3 + gap * 2;
+  const startX = (w - totalBoxesW) / 2;
+
+  // Box 1 - Originallik
+  doc.setFillColor(240, 248, 240);
+  doc.setDrawColor(76, 175, 80);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(startX, boxY, boxW, boxH, 3, 3, "FD");
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(100, 100, 100);
+  doc.text("ORIGINALLIK", startX + boxW / 2, boxY + 10, { align: "center" });
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(22);
+  doc.setTextColor(76, 175, 80);
+  doc.text(`${data.originalityPercent}%`, startX + boxW / 2, boxY + 26, { align: "center" });
+
+  // Box 2 - Plagiat
+  const box2X = startX + boxW + gap;
+  doc.setFillColor(255, 243, 240);
+  doc.setDrawColor(244, 67, 54);
+  doc.roundedRect(box2X, boxY, boxW, boxH, 3, 3, "FD");
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(100, 100, 100);
+  doc.text("PLAGIAT", box2X + boxW / 2, boxY + 10, { align: "center" });
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(22);
+  doc.setTextColor(244, 67, 54);
+  doc.text(`${100 - data.originalityPercent}%`, box2X + boxW / 2, boxY + 26, { align: "center" });
+
+  // Box 3 - AI
+  const box3X = box2X + boxW + gap;
+  doc.setFillColor(240, 245, 255);
+  doc.setDrawColor(33, 150, 243);
+  doc.roundedRect(box3X, boxY, boxW, boxH, 3, 3, "FD");
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(100, 100, 100);
+  doc.text("AI ANIQLASH", box3X + boxW / 2, boxY + 10, { align: "center" });
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(22);
+  doc.setTextColor(33, 150, 243);
+  doc.text(`${data.aiPercent}%`, box3X + boxW / 2, boxY + 26, { align: "center" });
+
+  // Status badge
+  const statusY = boxY + boxH + 14;
+  const passed = data.originalityPercent >= 70;
+  if (passed) {
+    doc.setFillColor(76, 175, 80);
+    doc.roundedRect(w / 2 - 40, statusY - 5, 80, 14, 3, 3, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(255, 255, 255);
+    doc.text("✓ TEKSHIRUVDAN O'TDI", w / 2, statusY + 4, { align: "center" });
+  }
+
+  // Standard note
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(130, 130, 130);
+  doc.text(
+    "Xalqaro standart bo'yicha 70% va undan yuqori originallik ko'rsatkichi maqbul hisoblanadi.",
+    w / 2,
+    statusY + 16,
+    { align: "center" }
+  );
+
+  // Bottom decorative line
+  doc.setDrawColor(200, 170, 60);
+  doc.setLineWidth(0.8);
+  doc.line(40, h - 40, w - 40, h - 40);
+  doc.setLineWidth(0.3);
+  doc.line(40, h - 38, w - 40, h - 38);
+
+  // Footer - date & platform
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(100, 100, 100);
+  doc.text(`Sana: ${data.date}`, 50, h - 30);
+  doc.text("antiplagiat-edu.uz", w / 2, h - 30, { align: "center" });
+  doc.text(`ID: ${data.certificateId}`, w - 50, h - 30, { align: "right" });
+
+  // Verification note
+  doc.setFontSize(7);
+  doc.setTextColor(160, 160, 160);
+  doc.text(
+    "Ushbu sertifikatni tekshirish uchun: antiplagiat-edu.uz/verify/" + data.certificateId,
+    w / 2,
+    h - 22,
+    { align: "center" }
+  );
+
+  doc.save(`sertifikat-${data.certificateId}.pdf`);
+};

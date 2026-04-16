@@ -1,7 +1,8 @@
 import { useLocation, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft } from "lucide-react";
+import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { generateCertificate } from "@/lib/generateCertificate";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
@@ -122,6 +123,35 @@ const ResultsPage = () => {
                 ))}
               </div>
             </div>
+
+            {/* Certificate */}
+            {originalityPercent >= 70 && (
+              <div className="mb-6 rounded-xl border-2 border-success/30 bg-success/5 p-5 text-center">
+                <Award className="mx-auto mb-2 h-8 w-8 text-success" />
+                <h3 className="font-semibold text-success mb-1">Tabriklaymiz! Sizning ishingiz tekshiruvdan o'tdi!</h3>
+                <p className="text-sm text-muted-foreground mb-3">
+                  Xalqaro standart bo'yicha 70% va undan yuqori originallik maqbul hisoblanadi. Sertifikatingizni bepul yuklab oling.
+                </p>
+                <Button
+                  className="gap-2 bg-success hover:bg-success/90"
+                  size="lg"
+                  onClick={() => {
+                    const certId = `APE-${Date.now().toString(36).toUpperCase()}`;
+                    generateCertificate({
+                      fileName: state?.fileName || "document.docx",
+                      docType: state?.docType || "Kurs ishi",
+                      originalityPercent,
+                      aiPercent,
+                      date: new Date().toLocaleDateString("uz-UZ", { year: "numeric", month: "long", day: "numeric" }),
+                      certificateId: certId,
+                    });
+                  }}
+                >
+                  <Award className="h-5 w-5" />
+                  Sertifikatni yuklab olish (Bepul)
+                </Button>
+              </div>
+            )}
 
             {/* Actions */}
             <div className="flex flex-col gap-3 sm:flex-row">
