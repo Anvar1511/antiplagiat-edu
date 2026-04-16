@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { motion } from "framer-motion";
+import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send, Image } from "lucide-react";
 import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { generateCertificate, getDocTypeLabel } from "@/lib/generateCertificate";
+import { generateShareImage } from "@/lib/generateShareImage";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
@@ -54,16 +56,50 @@ const ResultsPage = () => {
     setCertGenerated(true);
   };
 
-  const shareToTelegram = () => {
+  const getShareImageData = async () => {
+    return generateShareImage({
+      authorName: authorName.trim(),
+      originalityPercent,
+      aiPercent,
+      fileName: state?.fileName || "document.docx",
+      docType: docTypeLabel,
+      certificateId: certId,
+    });
+  };
+
+  const shareToTelegram = async () => {
+    const imgDataUrl = await getShareImageData();
+    // Convert to blob and share
+    const blob = await (await fetch(imgDataUrl)).blob();
+    const file = new File([blob], "sertifikat.png", { type: "image/png" });
+    
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "Antiplagiat sertifikat",
+          text: `✅ Mening ilmiy ishim antiplagiat tekshiruvidan muvaffaqiyatli o'tdi!\n📄 Originallik: ${originalityPercent}%\n🔗 ${verifyUrl}\n📌 antiplagiat-edu.uz`,
+          files: [file],
+        });
+        return;
+      } catch {}
+    }
+    // Fallback: download image + open Telegram share
+    downloadImage(imgDataUrl, "sertifikat-telegram.png");
     const text = `✅ Mening ilmiy ishim antiplagiat tekshiruvidan muvaffaqiyatli o'tdi!\n\n📄 Originallik: ${originalityPercent}%\n🤖 AI: ${aiPercent}%\n\n🔗 Sertifikatni tekshirish: ${verifyUrl}\n\n📌 antiplagiat-edu.uz — O'zbekistonning #1 antiplagiat platformasi`;
     window.open(`https://t.me/share/url?url=${encodeURIComponent(verifyUrl)}&text=${encodeURIComponent(text)}`, "_blank");
   };
 
-  const shareToInstagram = () => {
-    // Instagram doesn't support direct URL sharing via web, so we copy to clipboard
-    const text = `✅ Mening ilmiy ishim antiplagiat tekshiruvidan muvaffaqiyatli o'tdi!\n\n📄 Originallik: ${originalityPercent}%\n🤖 AI: ${aiPercent}%\n\n🔗 ${verifyUrl}\n\n📌 @antiplagiat_edu_uz`;
-    navigator.clipboard.writeText(text);
-    alert("Matn nusxalandi! Instagram Stories'ga qo'ying.");
+  const shareToInstagram = async () => {
+    const imgDataUrl = await getShareImageData();
+    downloadImage(imgDataUrl, "sertifikat-instagram.png");
+    alert("Rasm yuklab olindi! Instagram Stories'ga rasmni qo'shing va @antiplagiat_edu_uz ni belgilang.");
+  };
+
+  const downloadImage = (dataUrl: string, filename: string) => {
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = filename;
+    a.click();
   };
 
   return (
