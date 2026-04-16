@@ -21,15 +21,29 @@ const LoginPage = () => {
       return;
     }
     setLoading(true);
-    const { error } = await supabase.auth.signInWithOtp({ phone });
-    setLoading(false);
+    try {
+      const { data, error } = await supabase.functions.invoke("send-otp", {
+        body: { phone },
+      });
 
-    if (error) {
-      toast({ title: "Xato", description: error.message, variant: "destructive" });
-      return;
+      if (error) {
+        toast({ title: "Xato", description: "SMS yuborishda xatolik yuz berdi", variant: "destructive" });
+        setLoading(false);
+        return;
+      }
+
+      if (data?.error) {
+        toast({ title: "Xato", description: data.error, variant: "destructive" });
+        setLoading(false);
+        return;
+      }
+
+      toast({ title: "Kod yuborildi", description: "SMS kodni kiriting" });
+      setStep("otp");
+    } catch {
+      toast({ title: "Xato", description: "Tarmoq xatosi", variant: "destructive" });
     }
-    toast({ title: "Kod yuborildi", description: "SMS kodni kiriting" });
-    setStep("otp");
+    setLoading(false);
   };
 
   const handleVerifyOTP = async () => {
@@ -38,15 +52,31 @@ const LoginPage = () => {
       return;
     }
     setLoading(true);
-    const { error } = await supabase.auth.verifyOtp({ phone, token: otp, type: "sms" });
-    setLoading(false);
+    try {
+      const { data, error } = await supabase.functions.invoke("verify-otp", {
+        body: { phone, code: otp },
+      });
 
-    if (error) {
-      toast({ title: "Xato", description: error.message, variant: "destructive" });
-      return;
+      if (error || data?.error) {
+        toast({ title: "Xato", description: data?.error || "Tasdiqlashda xatolik", variant: "destructive" });
+        setLoading(false);
+        return;
+      }
+
+      if (data?.session) {
+        // Set session from the returned tokens
+        await supabase.auth.setSession({
+          access_token: data.session.access_token,
+          refresh_token: data.session.refresh_token,
+        });
+
+        toast({ title: "Muvaffaqiyat!", description: "Tizimga kirdingiz" });
+        navigate("/");
+      }
+    } catch {
+      toast({ title: "Xato", description: "Tarmoq xatosi", variant: "destructive" });
     }
-    toast({ title: "Muvaffaqiyat!", description: "Tizimga kirdingiz" });
-    navigate("/");
+    setLoading(false);
   };
 
   return (
