@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Menu, X, User, LogOut, History } from "lucide-react";
-import logo from "@/assets/logo.png";
+import logo from "@/assets/logo-full.png";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTelegram } from "@/contexts/TelegramContext";
