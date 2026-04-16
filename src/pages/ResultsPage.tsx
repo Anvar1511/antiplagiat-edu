@@ -187,7 +187,7 @@ const ResultsPage = () => {
             <div className="mb-8 rounded-xl border border-border p-6">
               <h2 className="font-semibold mb-4">Topilgan manbalar</h2>
               <div className="space-y-3">
-                {mockSources.map((source, i) => (
+                {sources.map((source, i) => (
                   <div key={i} className="flex items-center justify-between rounded-lg bg-secondary/50 p-3">
                     <div className="flex items-center gap-2 min-w-0">
                       <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" />
