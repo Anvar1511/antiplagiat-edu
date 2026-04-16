@@ -9,19 +9,26 @@ import { generateShareImage } from "@/lib/generateShareImage";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
-const mockSources = [
-  { url: "wikipedia.org/wiki/Sun'iy_intellekt", match: 12 },
-  { url: "ziyonet.uz/kutubxona/maqolalar/223", match: 8 },
-  { url: "scholar.google.com/articles/ai-2024", match: 5 },
-  { url: "tdpu.uz/ilmiy-ishlar/pedagogika", match: 3 },
-];
-
 const ResultsPage = () => {
   const location = useLocation();
-  const state = location.state as { fileName?: string; docType?: string; price?: string } | null;
+  const state = location.state as {
+    fileName?: string;
+    docType?: string;
+    price?: string;
+    originalityPercent?: number;
+    aiPercent?: number;
+    sources?: Array<{ url: string; match: number; snippet?: string }>;
+    summary?: string;
+  } | null;
 
-  const originalityPercent = 72;
-  const aiPercent = 35;
+  const originalityPercent = state?.originalityPercent ?? 72;
+  const aiPercent = state?.aiPercent ?? 35;
+  const sources = state?.sources ?? [
+    { url: "wikipedia.org/wiki/Sun'iy_intellekt", match: 12 },
+    { url: "ziyonet.uz/kutubxona/maqolalar/223", match: 8 },
+    { url: "scholar.google.com/articles/ai-2024", match: 5 },
+    { url: "tdpu.uz/ilmiy-ishlar/pedagogika", match: 3 },
+  ];
 
   const [authorName, setAuthorName] = useState("");
   const [certGenerated, setCertGenerated] = useState(false);
