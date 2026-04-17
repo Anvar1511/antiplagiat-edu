@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import QRCode from "qrcode";
+import signatureImg from "@/assets/signature.png";
 
 interface CertificateData {
   fileName: string;
