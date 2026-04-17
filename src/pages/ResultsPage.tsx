@@ -516,9 +516,23 @@ const ResultsPage = () => {
 
             {/* Actions */}
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Button className="flex-1 gap-2" size="lg">
-                <Download className="h-5 w-5" />
-                PDF hisobot yuklab olish
+              <Button
+                className="flex-1 gap-2"
+                size="lg"
+                onClick={handleDownloadDetailedReport}
+                disabled={generatingReport || !analyzedText}
+              >
+                {generatingReport ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    Hisobot tayyorlanmoqda...
+                  </>
+                ) : (
+                  <>
+                    <FileText className="h-5 w-5" />
+                    Batafsil PDF hisobot (rangli belgilangan)
+                  </>
+                )}
               </Button>
               <Link to="/check" className="flex-1">
                 <Button variant="outline" className="w-full gap-2" size="lg">
