@@ -40,8 +40,9 @@ const Navbar = () => {
           <span className="text-lg font-bold tracking-tight">antiplagiat-edu.uz</span>
         </Link>
 
-        <div className="hidden items-center gap-8 md:flex">
-          <a href="/#features" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Imkoniyatlar</a>
+        <div className="hidden items-center gap-6 md:flex">
+          <a href="/#how-it-works" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Qanday ishlaydi</a>
+          <a href="/#why-us" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Nima uchun biz</a>
           <a href="/#pricing" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Narxlar</a>
           <a href="/#faq" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Savol-javob</a>
           <Link to="/check">
@@ -90,7 +91,8 @@ const Navbar = () => {
       {open && (
         <div className="border-t border-border bg-background p-4 md:hidden">
           <div className="flex flex-col gap-3">
-            <a href="/#features" onClick={() => setOpen(false)} className="text-sm py-2">Imkoniyatlar</a>
+            <a href="/#how-it-works" onClick={() => setOpen(false)} className="text-sm py-2">Qanday ishlaydi</a>
+            <a href="/#why-us" onClick={() => setOpen(false)} className="text-sm py-2">Nima uchun biz</a>
             <a href="/#pricing" onClick={() => setOpen(false)} className="text-sm py-2">Narxlar</a>
             <a href="/#faq" onClick={() => setOpen(false)} className="text-sm py-2">Savol-javob</a>
             <Link to="/check" onClick={() => setOpen(false)}>
