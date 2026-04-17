@@ -26,12 +26,20 @@ export const getDocTypeLabel = (id: string): string => {
   return DOC_TYPE_LABELS[id] || id;
 };
 
-// O'zbek harflarini ASCII'ga (jspdf helvetica fonti uchun)
+// jsPDF helvetica fonti uchun barcha maxsus belgilarni standartlashtirish
 const sanitize = (s: string) =>
   s
-    .replace(/['ʻ`'']/g, "'")
-    .replace(/[""„"]/g, '"')
-    .replace(/[–—]/g, "-");
+    .replace(/[\u2018\u2019\u02BB\u02BC`']/g, "'")
+    .replace(/[\u201C\u201D\u201E]/g, '"')
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/\u00A0/g, " ");
+
+// Sanani chiroyli formatga keltirish: "2026-04-17" -> "17.04.2026"
+const formatDate = (raw: string): string => {
+  const m = raw.match(/(\d{4})[^\d]?(\d{1,2})[^\d]?(\d{1,2})/);
+  if (m) return `${m[3].padStart(2, "0")}.${m[2].padStart(2, "0")}.${m[1]}`;
+  return raw;
+};
 
 export const generateCertificate = async (data: CertificateData) => {
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
@@ -46,46 +54,36 @@ export const generateCertificate = async (data: CertificateData) => {
     errorCorrectionLevel: "H",
   });
 
-  // ───────── BACKGROUND (subtle pattern) ─────────
+  // ───────── BACKGROUND ─────────
   doc.setFillColor(252, 252, 250);
   doc.rect(0, 0, w, h, "F");
 
-  // Guilloche-style wavy pattern (giltirish uchun)
-  doc.setDrawColor(220, 230, 245);
+  // Subtle horizontal lines (security paper feel)
+  doc.setDrawColor(225, 232, 242);
   doc.setLineWidth(0.08);
-  for (let y = 20; y < h - 20; y += 3) {
-    let path = "";
-    for (let x = 20; x < w - 20; x += 2) {
-      const yy = y + Math.sin(x * 0.15) * 1.2;
-      if (x === 20) doc.line(x, yy, x + 2, y + Math.sin((x + 2) * 0.15) * 1.2);
-      else doc.line(x, y + Math.sin(x * 0.15) * 1.2, x + 2, y + Math.sin((x + 2) * 0.15) * 1.2);
-    }
+  for (let y = 20; y < h - 20; y += 3.5) {
+    doc.line(20, y, w - 20, y);
   }
 
   // ───────── DOUBLE BORDER FRAME ─────────
-  // Outer thick navy border
   doc.setDrawColor(10, 37, 64);
   doc.setLineWidth(1.8);
   doc.rect(7, 7, w - 14, h - 14);
-  // Gold accent line
   doc.setDrawColor(196, 162, 76);
   doc.setLineWidth(0.6);
   doc.rect(9.5, 9.5, w - 19, h - 19);
-  // Inner thin line
   doc.setDrawColor(10, 37, 64);
   doc.setLineWidth(0.3);
   doc.rect(11, 11, w - 22, h - 22);
 
-  // Corner ornaments (diamond + lines)
+  // Corner ornaments
   const drawCorner = (cx: number, cy: number, flipX: number, flipY: number) => {
     doc.setDrawColor(196, 162, 76);
     doc.setLineWidth(0.5);
-    // diagonal lines
     for (let i = 0; i < 4; i++) {
       const off = 2 + i * 1.5;
       doc.line(cx + flipX * off, cy, cx, cy + flipY * off);
     }
-    // small diamond
     doc.setFillColor(196, 162, 76);
     const d = 1.2;
     doc.triangle(cx, cy, cx + flipX * d, cy + flipY * d, cx + flipX * 2 * d, cy, "F");
@@ -96,8 +94,7 @@ export const generateCertificate = async (data: CertificateData) => {
   drawCorner(15, h - 15, 1, -1);
   drawCorner(w - 15, h - 15, -1, -1);
 
-  // ───────── HEADER: LOGO + TITLE + ID ─────────
-  // Left logo (shield-like)
+  // ───────── HEADER: LOGO ─────────
   const logoX = 22;
   const logoY = 22;
   doc.setFillColor(10, 37, 64);
@@ -118,9 +115,9 @@ export const generateCertificate = async (data: CertificateData) => {
   doc.setTextColor(196, 162, 76);
   doc.text("EDU.UZ", logoX + 7, logoY + 25, { align: "center" });
 
-  // Center title
-  doc.setFont("times", "bold");
-  doc.setFontSize(38);
+  // ───────── CENTER TITLE ─────────
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(36);
   doc.setTextColor(10, 37, 64);
   doc.text("SERTIFIKAT", w / 2, 32, { align: "center" });
 
@@ -133,22 +130,22 @@ export const generateCertificate = async (data: CertificateData) => {
   doc.setTextColor(90, 90, 90);
   doc.text("ANTIPLAGIAT TEKSHIRUV NATIJASI", w / 2, 41, { align: "center" });
 
-  // Right side: date + cert number
+  // ───────── RIGHT: DATE + CERT NUMBER ─────────
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(120, 120, 120);
   doc.text("Tekshirish sanasi", w - 22, 22, { align: "right" });
-  doc.text("Raqami", w - 22, 28, { align: "right" });
+  doc.text("Hujjat raqami", w - 22, 28, { align: "right" });
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
   doc.setTextColor(10, 37, 64);
-  doc.text(data.date, w - 22, 25.5, { align: "right" });
+  doc.text(formatDate(data.date), w - 22, 25.5, { align: "right" });
   doc.text(data.certificateId, w - 22, 31.5, { align: "right" });
 
-  // ───────── AUTHOR NAME (italic, big, with underline) ─────────
+  // ───────── AUTHOR NAME ─────────
   const nameY = 58;
-  doc.setFont("times", "italic");
-  doc.setFontSize(26);
+  doc.setFont("helvetica", "bolditalic");
+  doc.setFontSize(24);
   doc.setTextColor(10, 37, 64);
   doc.text(sanitize(data.authorName), w / 2, nameY, { align: "center" });
   // Decorative underline with diamond
@@ -160,16 +157,16 @@ export const generateCertificate = async (data: CertificateData) => {
   doc.triangle(w / 2 - 2, nameY + 4, w / 2 + 2, nameY + 4, w / 2, nameY + 6, "F");
   doc.triangle(w / 2 - 2, nameY + 4, w / 2 + 2, nameY + 4, w / 2, nameY + 2, "F");
 
-  // ───────── INFO TABLE (left labels, right values) ─────────
+  // ───────── INFO TABLE ─────────
   const tableY = 78;
   const labelX = 32;
-  const valueX = 105;
+  const valueX = 100;
   const rowH = 9;
 
-  const fileNameShort = data.fileName.length > 55 ? data.fileName.slice(0, 52) + "..." : data.fileName;
+  const fileNameShort = data.fileName.length > 50 ? data.fileName.slice(0, 47) + "..." : data.fileName;
   const plagiat = 100 - data.originalityPercent;
 
-  const rows = [
+  const rows: Array<[string, string]> = [
     ["Muallif", sanitize(data.authorName)],
     ["Ish turi", sanitize(data.docType)],
     ["Fayl nomi", sanitize(fileNameShort)],
@@ -178,26 +175,24 @@ export const generateCertificate = async (data: CertificateData) => {
     ["O'zlashtirish (plagiat)", `${plagiat}%`],
   ];
 
-  doc.setFont("helvetica", "normal");
   rows.forEach((row, i) => {
     const y = tableY + i * rowH;
-    // Label
+    doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
     doc.setTextColor(110, 110, 110);
-    doc.text(row[0], labelX, y);
-    // Value
+    doc.text(sanitize(row[0]), labelX, y);
+    doc.setFont("helvetica", "bold");
     doc.setFontSize(10);
     doc.setTextColor(40, 40, 40);
-    doc.text(row[1], valueX, y);
-    // Subtle separator line
+    doc.text(sanitize(row[1]), valueX, y);
     if (i < rows.length - 1) {
       doc.setDrawColor(230, 230, 230);
       doc.setLineWidth(0.15);
-      doc.line(labelX, y + 3, valueX + 90, y + 3);
+      doc.line(labelX, y + 3, valueX + 95, y + 3);
     }
   });
 
-  // ───────── ORIGINALLIK — KATTA, ASOSIY KO'RSATKICH ─────────
+  // ───────── ORIGINALLIK ─────────
   const origY = tableY + rows.length * rowH + 4;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
@@ -205,11 +200,11 @@ export const generateCertificate = async (data: CertificateData) => {
   doc.text("Originallik", labelX, origY);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(20);
-  const origColor = data.originalityPercent >= 70
-    ? [34, 139, 76] as const
+  const origColor: readonly [number, number, number] = data.originalityPercent >= 70
+    ? [34, 139, 76]
     : data.originalityPercent >= 50
-    ? [200, 140, 30] as const
-    : [200, 50, 50] as const;
+    ? [200, 140, 30]
+    : [200, 50, 50];
   doc.setTextColor(origColor[0], origColor[1], origColor[2]);
   doc.text(`${data.originalityPercent}%`, valueX, origY);
 
@@ -221,87 +216,72 @@ export const generateCertificate = async (data: CertificateData) => {
   doc.text("Qidiruv modullari", labelX, moduleY);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(40, 40, 40);
-  doc.text("14 ta moduldan / 14 tasida tekshirilgan", valueX, moduleY);
+  doc.text("14 / 14 modul tekshirildi", valueX, moduleY);
+
+  // ───────── STATUS BADGE ─────────
+  if (data.originalityPercent >= 70) {
+    const bX = w - 75;
+    const bY = origY - 8;
+    doc.setFillColor(34, 139, 76);
+    doc.roundedRect(bX, bY, 55, 11, 2, 2, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(255, 255, 255);
+    doc.text("TEKSHIRUVDAN OTDI", bX + 27.5, bY + 7, { align: "center" });
+  }
 
   // ───────── BOTTOM SEPARATOR ─────────
   doc.setDrawColor(196, 162, 76);
   doc.setLineWidth(0.6);
-  doc.line(20, h - 38, w - 20, h - 38);
+  doc.line(20, h - 42, w - 20, h - 42);
   doc.setLineWidth(0.2);
-  doc.line(20, h - 36.5, w - 20, h - 36.5);
+  doc.line(20, h - 40.5, w - 20, h - 40.5);
 
   // ───────── FOOTER LEFT: BRAND ─────────
   const fX = 22;
-  const fY = h - 28;
+  const fY = h - 32;
   doc.setFillColor(10, 37, 64);
   doc.triangle(fX, fY, fX + 7, fY, fX + 3.5, fY + 8, "F");
   doc.setFillColor(196, 162, 76);
   doc.triangle(fX + 1.5, fY + 1, fX + 5.5, fY + 1, fX + 3.5, fY + 5.5, "F");
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.setTextColor(10, 37, 64);
-  doc.text("ANTIPLAGIAT", fX + 11, fY + 4);
-  doc.setFont("helvetica", "normal");
   doc.setFontSize(13);
+  doc.setTextColor(10, 37, 64);
+  doc.text("ANTIPLAGIAT", fX + 11, fY + 5);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(12);
   doc.setTextColor(196, 162, 76);
-  doc.text("EDU.UZ", fX + 50, fY + 4);
+  doc.text("EDU.UZ", fX + 47, fY + 5);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
   doc.setTextColor(120, 120, 120);
-  doc.text("© 2024-2026, Antiplagiat-Edu MCHJ. Barcha huquqlar himoyalangan.", fX, h - 16);
-  doc.text("O'zbekiston Respublikasi Oliy ta'lim vazirligi tomonidan qo'llab-quvvatlanadi.", fX, h - 13);
+  doc.text("(C) 2024-2026, Antiplagiat-Edu MCHJ. Barcha huquqlar himoyalangan.", fX, h - 18);
+  doc.text("O'zbekiston Respublikasi Oliy ta'lim vazirligi tomonidan qollab-quvvatlanadi.", fX, h - 14);
 
-  // ───────── FOOTER RIGHT: QR + LAUREL ─────────
-  const qrSize = 22;
+  // ───────── FOOTER RIGHT: QR ─────────
+  const qrSize = 24;
   const qrX = w - 22 - qrSize;
-  const qrY = h - 31;
+  const qrY = h - 33;
 
-  // White background behind QR for safe scan
+  // White background behind QR
   doc.setFillColor(255, 255, 255);
-  doc.rect(qrX - 1, qrY - 1, qrSize + 2, qrSize + 2, "F");
+  doc.rect(qrX - 1.5, qrY - 1.5, qrSize + 3, qrSize + 3, "F");
   doc.setDrawColor(10, 37, 64);
   doc.setLineWidth(0.3);
-  doc.rect(qrX - 1, qrY - 1, qrSize + 2, qrSize + 2);
+  doc.rect(qrX - 1.5, qrY - 1.5, qrSize + 3, qrSize + 3);
   doc.addImage(qrDataUrl, "PNG", qrX, qrY, qrSize, qrSize);
 
-  // Laurel branches around QR (decorative)
-  doc.setDrawColor(180, 200, 220);
-  doc.setLineWidth(0.4);
-  // left laurel
-  for (let i = 0; i < 6; i++) {
-    const ly = qrY + 2 + i * 3;
-    doc.line(qrX - 4, ly, qrX - 7, ly - 1);
-    doc.line(qrX - 4, ly, qrX - 7, ly + 1);
-  }
-  doc.line(qrX - 4, qrY + 2, qrX - 4, qrY + qrSize - 2);
-  // right laurel
-  for (let i = 0; i < 6; i++) {
-    const ly = qrY + 2 + i * 3;
-    doc.line(qrX + qrSize + 4, ly, qrX + qrSize + 7, ly - 1);
-    doc.line(qrX + qrSize + 4, ly, qrX + qrSize + 7, ly + 1);
-  }
-  doc.line(qrX + qrSize + 4, qrY + 2, qrX + qrSize + 4, qrY + qrSize - 2);
-
-  // Verification text under QR
+  // Verification text — QR ning chap tomonida (kesilmaslik uchun)
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(6.5);
+  doc.setFontSize(7);
   doc.setTextColor(100, 100, 100);
-  doc.text("Sertifikat haqiqiyligini tekshirish uchun", w - 22, h - 7, { align: "right" });
-  doc.text("QR kodni skanerlang yoki saytga kiring", w - 22, h - 4.5, { align: "right" });
-
-  // ───────── STATUS BADGE (top-right corner of info area) ─────────
-  if (data.originalityPercent >= 70) {
-    const bX = w - 60;
-    const bY = origY - 8;
-    doc.setFillColor(34, 139, 76);
-    doc.roundedRect(bX, bY, 48, 11, 2, 2, "F");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.setTextColor(255, 255, 255);
-    doc.text("TEKSHIRUVDAN O'TDI", bX + 24, bY + 7, { align: "center" });
-  }
+  doc.text("Sertifikat haqiqiyligini tekshirish uchun", qrX - 3, qrY + 8, { align: "right" });
+  doc.text("QR kodni skanerlang yoki saytga kiring:", qrX - 3, qrY + 12, { align: "right" });
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(10, 37, 64);
+  doc.text("antiplagiat-edu.uz/verify", qrX - 3, qrY + 17, { align: "right" });
 
   doc.save(`sertifikat-${data.certificateId}.pdf`);
   return { certificateId: data.certificateId, verifyUrl };
