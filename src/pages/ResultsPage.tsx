@@ -5,7 +5,9 @@ import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, Arr
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { generateCertificate, getDocTypeLabel } from "@/lib/generateCertificate";
+import { generateDetailedReport } from "@/lib/generateDetailedReport";
 import { generateShareImage } from "@/lib/generateShareImage";
+import { useToast } from "@/hooks/use-toast";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
@@ -28,6 +30,7 @@ const ResultsPage = () => {
     moduleBreakdown?: Array<{ module: string; hits: number; topMatch: number }>;
     extraModules?: Array<{ module: string; hits: number; topMatch: number; description: string; examples: string[] }>;
     detectedLanguage?: string;
+    analyzedText?: string;
   } | null;
 
   const originalityPercent = state?.originalityPercent ?? 72;
@@ -43,10 +46,14 @@ const ResultsPage = () => {
   const extraModules = state?.extraModules ?? [];
   const detectedLanguage = state?.detectedLanguage ?? "en";
 
+  const analyzedText = state?.analyzedText ?? "";
+
+  const { toast } = useToast();
   const [authorName, setAuthorName] = useState("");
   const [certGenerated, setCertGenerated] = useState(false);
   const [certId, setCertId] = useState("");
   const [verifyUrl, setVerifyUrl] = useState("");
+  const [generatingReport, setGeneratingReport] = useState(false);
 
   const docTypeLabel = getDocTypeLabel(state?.docType || "other");
 
