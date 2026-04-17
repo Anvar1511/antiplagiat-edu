@@ -1,0 +1,325 @@
+import { useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
+import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+interface Stats {
+  totalUsers: number;
+  totalChecks: number;
+  totalRevenue: number;
+  todayChecks: number;
+}
+
+interface CheckRow {
+  id: string;
+  file_name: string;
+  doc_type: string;
+  price: number;
+  originality_percent: number | null;
+  ai_percent: number | null;
+  created_at: string;
+  user_id: string;
+}
+
+interface UserRow {
+  user_id: string;
+  phone: string | null;
+  created_at: string;
+  banned: boolean;
+  checks_count: number;
+}
+
+const defaultPrices = {
+  referat: 5000,
+  kursach: 10000,
+  diplom: 20000,
+  magistr: 30000,
+  ai_check: 3000,
+};
+
+const AdminPage = () => {
+  const { user, loading: authLoading } = useAuth();
+  const { isAdmin, loading: adminLoading } = useIsAdmin();
+  const { toast } = useToast();
+
+  const [stats, setStats] = useState<Stats>({ totalUsers: 0, totalChecks: 0, totalRevenue: 0, todayChecks: 0 });
+  const [testMode, setTestMode] = useState(false);
+  const [prices, setPrices] = useState<Record<string, number>>(defaultPrices);
+  const [checks, setChecks] = useState<CheckRow[]>([]);
+  const [users, setUsers] = useState<UserRow[]>([]);
+  const [tab, setTab] = useState<"stats" | "checks" | "users" | "settings">("stats");
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    loadData();
+  }, [isAdmin]);
+
+  const loadData = async () => {
+    const [profilesRes, checksRes, settingsRes, bannedRes] = await Promise.all([
+      supabase.from("profiles").select("user_id, phone, created_at"),
+      supabase.from("check_history").select("*").order("created_at", { ascending: false }),
+      supabase.from("app_settings").select("*"),
+      supabase.from("banned_users").select("user_id"),
+    ]);
+
+    const profiles = profilesRes.data || [];
+    const allChecks = checksRes.data || [];
+    const banned = new Set((bannedRes.data || []).map((b) => b.user_id));
+
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const todayChecks = allChecks.filter((c) => new Date(c.created_at) >= today).length;
+    const totalRevenue = allChecks.reduce((sum, c) => sum + (c.price || 0), 0);
+
+    setStats({
+      totalUsers: profiles.length,
+      totalChecks: allChecks.length,
+      totalRevenue,
+      todayChecks,
+    });
+    setChecks(allChecks);
+    setUsers(profiles.map((p) => ({
+      user_id: p.user_id,
+      phone: p.phone,
+      created_at: p.created_at,
+      banned: banned.has(p.user_id),
+      checks_count: allChecks.filter((c) => c.user_id === p.user_id).length,
+    })));
+
+    const settingsMap = new Map((settingsRes.data || []).map((s) => [s.key, s.value]));
+    setTestMode(settingsMap.get("test_mode") === true);
+    if (settingsMap.get("prices")) setPrices(settingsMap.get("prices") as Record<string, number>);
+  };
+
+  const toggleTestMode = async (val: boolean) => {
+    setTestMode(val);
+    const { error } = await supabase
+      .from("app_settings")
+      .update({ value: val, updated_at: new Date().toISOString() })
+      .eq("key", "test_mode");
+    if (error) toast({ title: "Xatolik", description: error.message, variant: "destructive" });
+    else toast({ title: val ? "Test rejimi yoqildi" : "Pullik rejim yoqildi" });
+  };
+
+  const savePrices = async () => {
+    const { error } = await supabase
+      .from("app_settings")
+      .update({ value: prices, updated_at: new Date().toISOString() })
+      .eq("key", "prices");
+    if (error) toast({ title: "Xatolik", description: error.message, variant: "destructive" });
+    else toast({ title: "Narxlar saqlandi" });
+  };
+
+  const toggleBan = async (userId: string, currentlyBanned: boolean) => {
+    if (currentlyBanned) {
+      await supabase.from("banned_users").delete().eq("user_id", userId);
+      toast({ title: "Foydalanuvchi blokdan chiqarildi" });
+    } else {
+      await supabase.from("banned_users").insert({ user_id: userId, banned_by: user?.id });
+      toast({ title: "Foydalanuvchi bloklandi" });
+    }
+    loadData();
+  };
+
+  if (authLoading || adminLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!user) return <Navigate to="/login" replace />;
+  if (!isAdmin) return <Navigate to="/" replace />;
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Navbar />
+      <main className="flex-1 py-8">
+        <div className="container max-w-6xl">
+          <div className="mb-8 flex items-center gap-3">
+            <ShieldCheck className="h-8 w-8 text-primary" />
+            <div>
+              <h1 className="text-2xl font-bold">Admin panel</h1>
+              <p className="text-sm text-muted-foreground">Tizimni boshqarish va statistikalar</p>
+            </div>
+          </div>
+
+          {/* Tabs */}
+          <div className="mb-6 flex gap-2 border-b border-border overflow-x-auto">
+            {[
+              { id: "stats", label: "Statistika", icon: DollarSign },
+              { id: "checks", label: "Tekshiruvlar", icon: FileCheck },
+              { id: "users", label: "Foydalanuvchilar", icon: Users },
+              { id: "settings", label: "Sozlamalar", icon: Settings },
+            ].map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id as typeof tab)}
+                className={`flex items-center gap-2 px-4 py-2 border-b-2 text-sm font-medium transition-colors whitespace-nowrap ${
+                  tab === t.id
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <t.icon className="h-4 w-4" />
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {tab === "stats" && (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <StatCard label="Foydalanuvchilar" value={stats.totalUsers} icon={Users} />
+              <StatCard label="Jami tekshiruvlar" value={stats.totalChecks} icon={FileCheck} />
+              <StatCard label="Bugungi tekshiruvlar" value={stats.todayChecks} icon={FileCheck} />
+              <StatCard label="Jami daromad" value={`${stats.totalRevenue.toLocaleString()} so'm`} icon={DollarSign} />
+            </div>
+          )}
+
+          {tab === "checks" && (
+            <div className="rounded-xl border border-border overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Fayl</TableHead>
+                    <TableHead>Turi</TableHead>
+                    <TableHead>Originallik</TableHead>
+                    <TableHead>AI</TableHead>
+                    <TableHead>Narx</TableHead>
+                    <TableHead>Sana</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {checks.length === 0 ? (
+                    <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">Tekshiruvlar yo'q</TableCell></TableRow>
+                  ) : checks.map((c) => (
+                    <TableRow key={c.id}>
+                      <TableCell className="max-w-[200px] truncate">{c.file_name}</TableCell>
+                      <TableCell>{c.doc_type}</TableCell>
+                      <TableCell>{c.originality_percent ?? "-"}%</TableCell>
+                      <TableCell>{c.ai_percent ?? "-"}%</TableCell>
+                      <TableCell>{c.price.toLocaleString()}</TableCell>
+                      <TableCell>{new Date(c.created_at).toLocaleDateString("uz-UZ")}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+
+          {tab === "users" && (
+            <div className="rounded-xl border border-border overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Telefon</TableHead>
+                    <TableHead>Tekshiruvlar</TableHead>
+                    <TableHead>Ro'yxatdan o'tgan</TableHead>
+                    <TableHead>Holat</TableHead>
+                    <TableHead className="text-right">Amallar</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {users.length === 0 ? (
+                    <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">Foydalanuvchilar yo'q</TableCell></TableRow>
+                  ) : users.map((u) => (
+                    <TableRow key={u.user_id}>
+                      <TableCell>{u.phone || "—"}</TableCell>
+                      <TableCell>{u.checks_count}</TableCell>
+                      <TableCell>{new Date(u.created_at).toLocaleDateString("uz-UZ")}</TableCell>
+                      <TableCell>
+                        {u.banned ? (
+                          <span className="text-destructive text-xs font-medium">Bloklangan</span>
+                        ) : (
+                          <span className="text-success text-xs font-medium">Aktiv</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          size="sm"
+                          variant={u.banned ? "outline" : "destructive"}
+                          onClick={() => toggleBan(u.user_id, u.banned)}
+                        >
+                          <Ban className="h-3 w-3 mr-1" />
+                          {u.banned ? "Blokdan chiqarish" : "Bloklash"}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+
+          {tab === "settings" && (
+            <div className="space-y-6 max-w-2xl">
+              {/* Test mode */}
+              <div className="rounded-xl border border-border p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-semibold">Test rejimi</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Yoqilganda barcha tekshiruvlar bepul, to'lov so'ralmaydi
+                    </p>
+                  </div>
+                  <Switch checked={testMode} onCheckedChange={toggleTestMode} />
+                </div>
+                <div className={`mt-4 rounded-lg p-3 text-sm ${testMode ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}>
+                  {testMode ? "✅ Test rejimi yoqilgan — foydalanuvchilar bepul tekshiradi" : "💰 Pullik rejim yoqilgan"}
+                </div>
+              </div>
+
+              {/* Prices */}
+              <div className="rounded-xl border border-border p-6">
+                <h3 className="font-semibold mb-4">Narxlar (so'm)</h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {Object.entries(prices).map(([key, val]) => (
+                    <div key={key}>
+                      <Label className="capitalize">{key.replace("_", " ")}</Label>
+                      <Input
+                        type="number"
+                        value={val}
+                        onChange={(e) => setPrices({ ...prices, [key]: Number(e.target.value) })}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <Button className="mt-4" onClick={savePrices}>Narxlarni saqlash</Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+const StatCard = ({ label, value, icon: Icon }: { label: string; value: string | number; icon: React.ElementType }) => (
+  <div className="rounded-xl border border-border p-6">
+    <div className="flex items-center justify-between mb-2">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <Icon className="h-4 w-4 text-muted-foreground" />
+    </div>
+    <p className="text-2xl font-bold">{value}</p>
+  </div>
+);
+
+export default AdminPage;
