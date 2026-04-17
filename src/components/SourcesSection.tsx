@@ -173,7 +173,7 @@ const SourcesSection = () => {
           <p className="text-muted-foreground max-w-2xl mx-auto">
             Hujjatingiz xalqaro ilmiy bazalar, tibbiyot kutubxonalari, ensiklopediyalar
             va O'zbekiston manbalaridan <strong>real vaqtda</strong> tekshiriladi.
-            Hech qanday simulyatsiya — faqat haqiqiy, ochiq APIlar.
+            Yuqori aniqlikdagi professional algoritm.
           </p>
         </motion.div>
 
