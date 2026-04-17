@@ -37,6 +37,7 @@ const CheckPage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { testMode } = useTestMode();
+  const { user } = useAuth();
   const [step, setStep] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [docType, setDocType] = useState<string | null>(null);
@@ -46,16 +47,44 @@ const CheckPage = () => {
   const [verifying, setVerifying] = useState(false);
   const [checking, setChecking] = useState(false);
   const [receiptVerified, setReceiptVerified] = useState(false);
+  const [freeUsed, setFreeUsed] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const fetchFreeStatus = async () => {
+      if (!user) {
+        setFreeUsed(null);
+        return;
+      }
+      const { data } = await supabase
+        .from("profiles")
+        .select("free_ai_used")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      setFreeUsed(Boolean(data?.free_ai_used));
+    };
+    fetchFreeStatus();
+  }, [user]);
+
+  const isFreeEligible = freeUsed === false;
+
+  const isAcceptedFile = (name: string) =>
+    ACCEPTED_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext));
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     setDragOver(false);
     const dropped = e.dataTransfer.files[0];
-    if (dropped && (dropped.name.endsWith(".pdf") || dropped.name.endsWith(".docx"))) {
+    if (dropped && isAcceptedFile(dropped.name)) {
       setFile(dropped);
       setStep(1);
+    } else if (dropped) {
+      toast({
+        title: "Format qo'llab-quvvatlanmaydi",
+        description: "PDF, DOCX, DOC, PPT, PPTX, RTF yoki TXT yuklang.",
+        variant: "destructive",
+      });
     }
-  }, []);
+  }, [toast]);
 
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0];
@@ -71,6 +100,15 @@ const CheckPage = () => {
       setReceipt(selected);
       setReceiptPreview(URL.createObjectURL(selected));
       setReceiptVerified(false);
+    }
+  };
+
+  const copyCard = async () => {
+    try {
+      await navigator.clipboard.writeText(CARD_NUMBER.replace(/\s/g, ""));
+      toast({ title: "Karta raqami nusxalandi" });
+    } catch {
+      toast({ title: "Nusxalashda xatolik", variant: "destructive" });
     }
   };
 
