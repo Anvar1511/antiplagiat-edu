@@ -8,6 +8,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import paynetQr from "@/assets/paynet-qr.jpeg";
 import { supabase } from "@/integrations/supabase/client";
+import { useTestMode } from "@/hooks/useTestMode";
 
 const docTypes = [
   { id: "course", label: "Kurs ishi", price: "30,000", priceNum: 30000 },
@@ -28,6 +29,7 @@ const steps = [
 const CheckPage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { testMode } = useTestMode();
   const [step, setStep] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [docType, setDocType] = useState<string | null>(null);
@@ -281,12 +283,17 @@ const CheckPage = () => {
                 <Button
                   className="mt-8 w-full gap-2"
                   size="lg"
-                  disabled={!docType}
-                  onClick={() => setStep(2)}
+                  disabled={!docType || checking}
+                  onClick={() => testMode ? handleStartCheck() : setStep(2)}
                 >
-                  Davom etish
+                  {testMode ? (checking ? "Tekshirilmoqda..." : "Bepul tekshirish (Test rejimi)") : "Davom etish"}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
+                {testMode && (
+                  <p className="mt-3 text-center text-xs text-success">
+                    🎁 Test rejimi yoqilgan — to'lovsiz tekshiriladi
+                  </p>
+                )}
               </motion.div>
             )}
 
