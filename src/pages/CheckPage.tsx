@@ -275,7 +275,15 @@ const CheckPage = () => {
 
       if (error) throw error;
 
-      navigate("/results", {
+      // Mark free check as used (only when signed in and was free-eligible)
+      if (user && isFreeEligible) {
+        await supabase
+          .from("profiles")
+          .update({ free_ai_used: true })
+          .eq("user_id", user.id);
+        setFreeUsed(true);
+      }
+
         state: {
           fileName: file.name,
           docType,
