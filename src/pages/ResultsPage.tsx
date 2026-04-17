@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send } from "lucide-react";
+import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send, Database, BookOpen, FileText, Quote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { generateCertificate, getDocTypeLabel } from "@/lib/generateCertificate";
@@ -16,19 +16,26 @@ const ResultsPage = () => {
     docType?: string;
     price?: string;
     originalityPercent?: number;
+    plagiarismPercent?: number;
     aiPercent?: number;
-    sources?: Array<{ url: string; match: number; snippet?: string }>;
     summary?: string;
+    wordCount?: number;
+    sentencesAnalyzed?: number;
+    sourcesChecked?: number;
+    databasesUsed?: string[];
+    sources?: Array<{ url: string; title?: string; source?: string; match: number; snippet?: string }>;
+    matchedSentences?: Array<{ sentence: string; match: number; sourceUrl: string; sourceTitle: string }>;
   } | null;
 
   const originalityPercent = state?.originalityPercent ?? 72;
+  const plagiarismPercent = state?.plagiarismPercent ?? (100 - originalityPercent);
   const aiPercent = state?.aiPercent ?? 35;
-  const sources = state?.sources ?? [
-    { url: "wikipedia.org/wiki/Sun'iy_intellekt", match: 12 },
-    { url: "ziyonet.uz/kutubxona/maqolalar/223", match: 8 },
-    { url: "scholar.google.com/articles/ai-2024", match: 5 },
-    { url: "tdpu.uz/ilmiy-ishlar/pedagogika", match: 3 },
-  ];
+  const wordCount = state?.wordCount ?? 0;
+  const sentencesAnalyzed = state?.sentencesAnalyzed ?? 0;
+  const sourcesChecked = state?.sourcesChecked ?? 0;
+  const databasesUsed = state?.databasesUsed ?? ["Crossref", "OpenAlex", "Wikipedia", "Google Books", "Archive.org"];
+  const sources = state?.sources ?? [];
+  const matchedSentences = state?.matchedSentences ?? [];
 
   const [authorName, setAuthorName] = useState("");
   const [certGenerated, setCertGenerated] = useState(false);
@@ -40,7 +47,7 @@ const ResultsPage = () => {
   const getRiskLevel = (percent: number) => {
     if (percent >= 80) return { label: "Past", color: "text-success", bg: "bg-success/10", icon: CheckCircle };
     if (percent >= 60) return { label: "O'rta", color: "text-warning", bg: "bg-warning/10", icon: AlertTriangle };
-    return { label: "Yuqori", color: "text-danger", bg: "bg-danger/10", icon: AlertTriangle };
+    return { label: "Yuqori", color: "text-destructive", bg: "bg-destructive/10", icon: AlertTriangle };
   };
 
   const risk = getRiskLevel(originalityPercent);
@@ -124,15 +131,43 @@ const ResultsPage = () => {
               <p className="text-xs text-muted-foreground mt-1">Hujjat turi: {docTypeLabel}</p>
             </div>
 
+            {/* Tekshiruv hajmi (transparency) */}
+            <div className="mb-6 rounded-xl border border-primary/20 bg-primary/5 p-5">
+              <div className="flex items-start gap-3">
+                <Database className="h-5 w-5 text-primary mt-0.5 shrink-0" />
+                <div className="flex-1">
+                  <h3 className="font-semibold mb-1">Tekshiruv qamrovi</h3>
+                  <p className="text-sm text-muted-foreground mb-3">
+                    Hujjatingiz <strong>{databasesUsed.length} ta xalqaro bazadan</strong> tekshirildi:
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
+                    {databasesUsed.map((db) => (
+                      <div key={db} className="flex items-center gap-1.5 text-xs bg-background rounded-md px-2 py-1.5 border border-border">
+                        <CheckCircle className="h-3 w-3 text-success shrink-0" />
+                        <span className="truncate">{db}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <span>📄 So'zlar: <strong className="text-foreground">{wordCount.toLocaleString()}</strong></span>
+                    <span>📝 Jumlalar: <strong className="text-foreground">{sentencesAnalyzed}</strong></span>
+                    <span>🔍 Ko'rilgan manbalar: <strong className="text-foreground">{sourcesChecked}</strong></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {/* Score cards */}
             <div className="mb-8 grid gap-4 sm:grid-cols-3">
               <div className="rounded-xl border border-border p-5 text-center">
                 <p className="mb-2 text-sm text-muted-foreground">Originallik</p>
                 <p className="text-4xl font-bold text-primary">{originalityPercent}%</p>
+                <p className="text-xs text-muted-foreground mt-1">Mustaqil yozilgan qism</p>
               </div>
               <div className="rounded-xl border border-border p-5 text-center">
                 <p className="mb-2 text-sm text-muted-foreground">Plagiat</p>
-                <p className="text-4xl font-bold text-destructive">{100 - originalityPercent}%</p>
+                <p className="text-4xl font-bold text-destructive">{plagiarismPercent}%</p>
+                <p className="text-xs text-muted-foreground mt-1">Mos kelgan qism</p>
               </div>
               <div className="rounded-xl border border-border p-5 text-center">
                 <p className="mb-2 text-sm text-muted-foreground">Xavf darajasi</p>
@@ -140,6 +175,30 @@ const ResultsPage = () => {
                   <risk.icon className="h-4 w-4" />
                   {risk.label}
                 </div>
+                <p className="text-xs text-muted-foreground mt-2">≥80% — past xavf</p>
+              </div>
+            </div>
+
+            {/* Originallik bar */}
+            <div className="mb-8 rounded-xl border border-border p-6">
+              <h2 className="font-semibold mb-4">Originallik ko'rsatkichi</h2>
+              <div className="h-4 rounded-full bg-secondary overflow-hidden flex">
+                <motion.div
+                  className="h-full bg-primary"
+                  initial={{ width: 0 }}
+                  animate={{ width: `${originalityPercent}%` }}
+                  transition={{ duration: 1, delay: 0.2 }}
+                />
+                <motion.div
+                  className="h-full bg-destructive"
+                  initial={{ width: 0 }}
+                  animate={{ width: `${plagiarismPercent}%` }}
+                  transition={{ duration: 1, delay: 0.4 }}
+                />
+              </div>
+              <div className="mt-2 flex justify-between text-xs">
+                <span className="text-primary font-medium">Original {originalityPercent}%</span>
+                <span className="text-destructive font-medium">Plagiat {plagiarismPercent}%</span>
               </div>
             </div>
 
@@ -149,64 +208,120 @@ const ResultsPage = () => {
                 <Bot className="h-5 w-5 text-primary" />
                 <h2 className="font-semibold">AI aniqlash natijasi</h2>
               </div>
-              <div className="flex items-center gap-4">
-                <div className="flex-1">
-                  <div className="mb-2 h-3 rounded-full bg-secondary overflow-hidden">
-                    <motion.div
-                      className="h-full rounded-full bg-warning"
-                      initial={{ width: 0 }}
-                      animate={{ width: `${aiPercent}%` }}
-                      transition={{ duration: 1, delay: 0.3 }}
-                    />
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    Bu matn <strong>{aiPercent}%</strong> ehtimollik bilan sun'iy intellekt tomonidan yozilgan
-                  </p>
-                </div>
+              <div className="mb-2 h-3 rounded-full bg-secondary overflow-hidden">
+                <motion.div
+                  className={`h-full rounded-full ${aiPercent > 60 ? "bg-destructive" : aiPercent > 30 ? "bg-warning" : "bg-success"}`}
+                  initial={{ width: 0 }}
+                  animate={{ width: `${aiPercent}%` }}
+                  transition={{ duration: 1, delay: 0.3 }}
+                />
               </div>
+              <p className="text-sm text-muted-foreground mb-3">
+                Bu matn <strong className="text-foreground">{aiPercent}%</strong> ehtimollik bilan sun'iy intellekt tomonidan yozilgan
+              </p>
+              <details className="text-xs text-muted-foreground">
+                <summary className="cursor-pointer hover:text-foreground">Bu qanday hisoblangan?</summary>
+                <ul className="mt-2 space-y-1 pl-4 list-disc">
+                  <li><strong>Burstiness</strong> — jumla uzunliklarining o'zgaruvchanligi (inson xilma-xil yozadi, AI bir maromda)</li>
+                  <li><strong>So'z xilma-xilligi (TTR)</strong> — AI ko'pincha haddan tashqari boy lug'at ishlatadi</li>
+                  <li><strong>Tipik AI iboralar zichligi</strong> — "shunday qilib", "umuman olganda", "furthermore"</li>
+                </ul>
+              </details>
             </div>
 
             {/* Summary */}
             {state?.summary && (
               <div className="mb-8 rounded-xl border border-border p-6">
-                <h2 className="font-semibold mb-3">AI tahlil xulosasi</h2>
+                <h2 className="font-semibold mb-3">Xulosa</h2>
                 <p className="text-sm text-muted-foreground">{state.summary}</p>
               </div>
             )}
 
+            {/* Manba bo'yicha breakdown */}
             <div className="mb-8 rounded-xl border border-border p-6">
-              <h2 className="font-semibold mb-4">Originallik ko'rsatkichi</h2>
-              <div className="h-4 rounded-full bg-secondary overflow-hidden">
-                <motion.div
-                  className="h-full rounded-full bg-primary"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${originalityPercent}%` }}
-                  transition={{ duration: 1, delay: 0.2 }}
-                />
+              <div className="flex items-center gap-2 mb-1">
+                <BookOpen className="h-5 w-5 text-primary" />
+                <h2 className="font-semibold">Topilgan manbalar ({sources.length})</h2>
               </div>
-              <div className="mt-2 flex justify-between text-xs text-muted-foreground">
-                <span>0%</span>
-                <span>100%</span>
-              </div>
+              <p className="text-xs text-muted-foreground mb-4">
+                Har bir manba bilan matningiz qancha mos kelganligi (n-gram containment usuli)
+              </p>
+              {sources.length === 0 ? (
+                <div className="text-center py-6 text-sm text-muted-foreground">
+                  <CheckCircle className="h-8 w-8 mx-auto mb-2 text-success" />
+                  Hech qanday sezilarli mos manba topilmadi. Matningiz original!
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {sources.map((source, i) => (
+                    <a
+                      key={i}
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block rounded-lg border border-border p-3 hover:border-primary/50 hover:bg-secondary/30 transition-colors"
+                    >
+                      <div className="flex items-start justify-between gap-3 mb-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="text-[10px] uppercase tracking-wide font-semibold bg-primary/10 text-primary rounded px-1.5 py-0.5">
+                              {source.source || "Web"}
+                            </span>
+                            <ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />
+                          </div>
+                          <p className="text-sm font-medium truncate">{source.title || source.url}</p>
+                          <p className="text-xs text-muted-foreground truncate">{source.url}</p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className={`text-lg font-bold ${source.match >= 50 ? "text-destructive" : source.match >= 20 ? "text-warning" : "text-muted-foreground"}`}>
+                            {source.match}%
+                          </div>
+                          <div className="text-[10px] text-muted-foreground">o'xshashlik</div>
+                        </div>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
+                        <motion.div
+                          className={`h-full ${source.match >= 50 ? "bg-destructive" : source.match >= 20 ? "bg-warning" : "bg-muted-foreground/40"}`}
+                          initial={{ width: 0 }}
+                          animate={{ width: `${source.match}%` }}
+                          transition={{ duration: 0.8, delay: 0.1 * i }}
+                        />
+                      </div>
+                      {source.snippet && (
+                        <p className="mt-2 text-xs text-muted-foreground italic line-clamp-2">"{source.snippet}..."</p>
+                      )}
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* Sources */}
-            <div className="mb-8 rounded-xl border border-border p-6">
-              <h2 className="font-semibold mb-4">Topilgan manbalar</h2>
-              <div className="space-y-3">
-                {sources.map((source, i) => (
-                  <div key={i} className="flex items-center justify-between rounded-lg bg-secondary/50 p-3">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      <span className="text-sm truncate">{source.url}</span>
+            {/* Mos kelgan jumlalar */}
+            {matchedSentences.length > 0 && (
+              <div className="mb-8 rounded-xl border border-border p-6">
+                <div className="flex items-center gap-2 mb-1">
+                  <Quote className="h-5 w-5 text-warning" />
+                  <h2 className="font-semibold">Shubhali jumlalar ({matchedSentences.length})</h2>
+                </div>
+                <p className="text-xs text-muted-foreground mb-4">
+                  Manbalarga eng yaqin keladigan jumlalar — iqtibos qoidalariga rioya qiling
+                </p>
+                <div className="space-y-3">
+                  {matchedSentences.map((m, i) => (
+                    <div key={i} className="rounded-lg border-l-4 border-warning bg-warning/5 p-3">
+                      <p className="text-sm italic mb-2">"{m.sentence}"</p>
+                      <div className="flex items-center justify-between text-xs">
+                        <a href={m.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline truncate flex-1 mr-2">
+                          → {m.sourceTitle}
+                        </a>
+                        <span className="font-semibold text-warning shrink-0">{m.match}% mos</span>
+                      </div>
                     </div>
-                    <span className="text-sm font-medium text-destructive shrink-0 ml-2">{source.match}%</span>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* Certificate section */}
             {originalityPercent >= 70 && (
               <div className="mb-6 rounded-xl border-2 border-success/30 bg-success/5 p-6">
                 <Award className="mx-auto mb-2 h-8 w-8 text-success" />
