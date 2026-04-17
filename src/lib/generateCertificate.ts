@@ -290,7 +290,13 @@ export const generateCertificate = async (data: CertificateData) => {
   // ───────── PASTKI QISM: IMZO + MUHR + QR ─────────
   const footY = h - 60;
 
-  // Chap: Imzo chizig'i
+  // Chap: Imzo (rasm) + chiziq + lavozim
+  // Imzo rasmini chiziq ustiga joylashtiramiz
+  try {
+    doc.addImage(signatureImg, "PNG", 26, footY - 14, 50, 16);
+  } catch (e) {
+    // ignore
+  }
   doc.setDrawColor(40, 40, 40);
   doc.setLineWidth(0.4);
   doc.line(22, footY, 80, footY);
@@ -302,7 +308,7 @@ export const generateCertificate = async (data: CertificateData) => {
   doc.setFontSize(7.5);
   doc.setTextColor(80, 80, 80);
   doc.text("Antiplagiat-Edu tizimi", 51, footY + 8, { align: "center" });
-  doc.text("avtomatik tasdiqladi", 51, footY + 11, { align: "center" });
+  doc.text("rasmiy tasdiqladi", 51, footY + 11, { align: "center" });
 
   // Markaz: RASMIY MUHR (dumaloq, oltin-ko'k)
   const stampCx = w / 2;
