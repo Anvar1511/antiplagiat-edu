@@ -173,9 +173,15 @@ const CheckPage = () => {
           docType,
           price: selectedDoc?.price,
           originalityPercent: data.originalityPercent,
+          plagiarismPercent: data.plagiarismPercent,
           aiPercent: data.aiPercent,
-          sources: data.sources,
           summary: data.summary,
+          wordCount: data.wordCount,
+          sentencesAnalyzed: data.sentencesAnalyzed,
+          sourcesChecked: data.sourcesChecked,
+          databasesUsed: data.databasesUsed,
+          sources: data.sources,
+          matchedSentences: data.matchedSentences,
         },
       });
     } catch (e) {
