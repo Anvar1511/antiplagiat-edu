@@ -1,14 +1,17 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle, QrCode, Image, Loader2 } from "lucide-react";
+import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle, Image, Loader2, Copy, Gift } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import paynetQr from "@/assets/paynet-qr.jpeg";
 import { supabase } from "@/integrations/supabase/client";
 import { useTestMode } from "@/hooks/useTestMode";
+import { useAuth } from "@/contexts/AuthContext";
+
+const CARD_NUMBER = "5614 6822 0313 4871";
+const CARD_HOLDER = "Mavlonov Oybek";
 
 const docTypes = [
   { id: "course", label: "Kurs ishi", price: "30,000", priceNum: 30000 },
@@ -18,7 +21,11 @@ const docTypes = [
   { id: "article", label: "Ilmiy maqola", price: "20,000", priceNum: 20000 },
   { id: "slides", label: "Taqdimot (slayd)", price: "20,000", priceNum: 20000 },
   { id: "thesis", label: "Tezis", price: "20,000", priceNum: 20000 },
+  { id: "other", label: "Boshqalar (DOC, PPT, PPTX va b.)", price: "25,000", priceNum: 25000 },
 ];
+
+const ACCEPTED_EXTENSIONS = [".pdf", ".docx", ".doc", ".ppt", ".pptx", ".odt", ".rtf", ".txt"];
+const ACCEPT_ATTR = ACCEPTED_EXTENSIONS.join(",");
 
 const steps = [
   { icon: Upload, label: "Fayl yuklash" },
