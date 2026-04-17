@@ -16,19 +16,26 @@ const ResultsPage = () => {
     docType?: string;
     price?: string;
     originalityPercent?: number;
+    plagiarismPercent?: number;
     aiPercent?: number;
-    sources?: Array<{ url: string; match: number; snippet?: string }>;
     summary?: string;
+    wordCount?: number;
+    sentencesAnalyzed?: number;
+    sourcesChecked?: number;
+    databasesUsed?: string[];
+    sources?: Array<{ url: string; title?: string; source?: string; match: number; snippet?: string }>;
+    matchedSentences?: Array<{ sentence: string; match: number; sourceUrl: string; sourceTitle: string }>;
   } | null;
 
   const originalityPercent = state?.originalityPercent ?? 72;
+  const plagiarismPercent = state?.plagiarismPercent ?? (100 - originalityPercent);
   const aiPercent = state?.aiPercent ?? 35;
-  const sources = state?.sources ?? [
-    { url: "wikipedia.org/wiki/Sun'iy_intellekt", match: 12 },
-    { url: "ziyonet.uz/kutubxona/maqolalar/223", match: 8 },
-    { url: "scholar.google.com/articles/ai-2024", match: 5 },
-    { url: "tdpu.uz/ilmiy-ishlar/pedagogika", match: 3 },
-  ];
+  const wordCount = state?.wordCount ?? 0;
+  const sentencesAnalyzed = state?.sentencesAnalyzed ?? 0;
+  const sourcesChecked = state?.sourcesChecked ?? 0;
+  const databasesUsed = state?.databasesUsed ?? ["Crossref", "OpenAlex", "Wikipedia", "Google Books", "Archive.org"];
+  const sources = state?.sources ?? [];
+  const matchedSentences = state?.matchedSentences ?? [];
 
   const [authorName, setAuthorName] = useState("");
   const [certGenerated, setCertGenerated] = useState(false);
@@ -40,7 +47,7 @@ const ResultsPage = () => {
   const getRiskLevel = (percent: number) => {
     if (percent >= 80) return { label: "Past", color: "text-success", bg: "bg-success/10", icon: CheckCircle };
     if (percent >= 60) return { label: "O'rta", color: "text-warning", bg: "bg-warning/10", icon: AlertTriangle };
-    return { label: "Yuqori", color: "text-danger", bg: "bg-danger/10", icon: AlertTriangle };
+    return { label: "Yuqori", color: "text-destructive", bg: "bg-destructive/10", icon: AlertTriangle };
   };
 
   const risk = getRiskLevel(originalityPercent);
