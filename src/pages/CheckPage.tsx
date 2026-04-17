@@ -1,14 +1,17 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle, QrCode, Image, Loader2 } from "lucide-react";
+import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle, Image, Loader2, Copy, Gift } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import paynetQr from "@/assets/paynet-qr.jpeg";
 import { supabase } from "@/integrations/supabase/client";
 import { useTestMode } from "@/hooks/useTestMode";
+import { useAuth } from "@/contexts/AuthContext";
+
+const CARD_NUMBER = "5614 6822 0313 4871";
+const CARD_HOLDER = "Mavlonov Oybek";
 
 const docTypes = [
   { id: "course", label: "Kurs ishi", price: "30,000", priceNum: 30000 },
@@ -18,7 +21,11 @@ const docTypes = [
   { id: "article", label: "Ilmiy maqola", price: "20,000", priceNum: 20000 },
   { id: "slides", label: "Taqdimot (slayd)", price: "20,000", priceNum: 20000 },
   { id: "thesis", label: "Tezis", price: "20,000", priceNum: 20000 },
+  { id: "other", label: "Boshqalar (DOC, PPT, PPTX va b.)", price: "25,000", priceNum: 25000 },
 ];
+
+const ACCEPTED_EXTENSIONS = [".pdf", ".docx", ".doc", ".ppt", ".pptx", ".odt", ".rtf", ".txt"];
+const ACCEPT_ATTR = ACCEPTED_EXTENSIONS.join(",");
 
 const steps = [
   { icon: Upload, label: "Fayl yuklash" },
@@ -30,6 +37,7 @@ const CheckPage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { testMode } = useTestMode();
+  const { user } = useAuth();
   const [step, setStep] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [docType, setDocType] = useState<string | null>(null);
@@ -39,16 +47,44 @@ const CheckPage = () => {
   const [verifying, setVerifying] = useState(false);
   const [checking, setChecking] = useState(false);
   const [receiptVerified, setReceiptVerified] = useState(false);
+  const [freeUsed, setFreeUsed] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const fetchFreeStatus = async () => {
+      if (!user) {
+        setFreeUsed(null);
+        return;
+      }
+      const { data } = await supabase
+        .from("profiles")
+        .select("free_ai_used")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      setFreeUsed(Boolean(data?.free_ai_used));
+    };
+    fetchFreeStatus();
+  }, [user]);
+
+  const isFreeEligible = freeUsed === false;
+
+  const isAcceptedFile = (name: string) =>
+    ACCEPTED_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext));
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     setDragOver(false);
     const dropped = e.dataTransfer.files[0];
-    if (dropped && (dropped.name.endsWith(".pdf") || dropped.name.endsWith(".docx"))) {
+    if (dropped && isAcceptedFile(dropped.name)) {
       setFile(dropped);
       setStep(1);
+    } else if (dropped) {
+      toast({
+        title: "Format qo'llab-quvvatlanmaydi",
+        description: "PDF, DOCX, DOC, PPT, PPTX, RTF yoki TXT yuklang.",
+        variant: "destructive",
+      });
     }
-  }, []);
+  }, [toast]);
 
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0];
@@ -64,6 +100,15 @@ const CheckPage = () => {
       setReceipt(selected);
       setReceiptPreview(URL.createObjectURL(selected));
       setReceiptVerified(false);
+    }
+  };
+
+  const copyCard = async () => {
+    try {
+      await navigator.clipboard.writeText(CARD_NUMBER.replace(/\s/g, ""));
+      toast({ title: "Karta raqami nusxalandi" });
+    } catch {
+      toast({ title: "Nusxalashda xatolik", variant: "destructive" });
     }
   };
 
@@ -185,6 +230,23 @@ const CheckPage = () => {
       return result.value.trim();
     }
 
+    if (file.name.toLowerCase().endsWith(".pptx")) {
+      const JSZip = (await import("jszip")).default;
+      const arrayBuffer = await file.arrayBuffer();
+      const zip = await JSZip.loadAsync(arrayBuffer);
+      const slideFiles = Object.keys(zip.files)
+        .filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name))
+        .sort();
+      let text = "";
+      for (const name of slideFiles) {
+        const xml = await zip.files[name].async("string");
+        const matches = xml.match(/<a:t[^>]*>([^<]*)<\/a:t>/g) || [];
+        text += matches.map((m) => m.replace(/<[^>]+>/g, "")).join(" ") + "\n\n";
+      }
+      return text.trim();
+    }
+
+    // .doc / .ppt / .rtf / .odt / .txt — try basic text extraction
     return await file.text();
   };
 
@@ -212,6 +274,15 @@ const CheckPage = () => {
       });
 
       if (error) throw error;
+
+      // Mark free check as used (only when signed in and was free-eligible)
+      if (user && isFreeEligible) {
+        await supabase
+          .from("profiles")
+          .update({ free_ai_used: true })
+          .eq("user_id", user.id);
+        setFreeUsed(true);
+      }
 
       navigate("/results", {
         state: {
@@ -281,6 +352,12 @@ const CheckPage = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -16 }}
               >
+                {isFreeEligible && (
+                  <div className="mb-4 flex items-center justify-center gap-2 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm font-medium text-success">
+                    <Gift className="h-4 w-4" />
+                    🎁 Birinchi tekshiruv — MUTLAQO BEPUL!
+                  </div>
+                )}
                 <div
                   onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
                   onDragLeave={() => setDragOver(false)}
@@ -291,11 +368,11 @@ const CheckPage = () => {
                 >
                   <Upload className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
                   <p className="mb-2 text-lg font-medium">Faylni bu yerga tashlang</p>
-                  <p className="mb-6 text-sm text-muted-foreground">PDF yoki DOCX formatida, 50MB gacha</p>
+                  <p className="mb-6 text-sm text-muted-foreground">PDF, DOCX, DOC, PPT, PPTX, RTF, TXT — 50MB gacha</p>
                   <label>
                     <input
                       type="file"
-                      accept=".pdf,.docx"
+                      accept={ACCEPT_ATTR}
                       onChange={handleFileInput}
                       className="hidden"
                     />
@@ -348,14 +425,21 @@ const CheckPage = () => {
                   className="mt-8 w-full gap-2"
                   size="lg"
                   disabled={!docType || checking}
-                  onClick={() => testMode ? handleStartCheck() : setStep(2)}
+                  onClick={() => (testMode || isFreeEligible) ? handleStartCheck() : setStep(2)}
                 >
-                  {testMode ? (checking ? "Tekshirilmoqda..." : "Bepul tekshirish (Test rejimi)") : "Davom etish"}
+                  {testMode || isFreeEligible
+                    ? (checking ? "Tekshirilmoqda..." : "Bepul tekshirishni boshlash")
+                    : "To'lovga o'tish"}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
                 {testMode && (
                   <p className="mt-3 text-center text-xs text-success">
                     🎁 Test rejimi yoqilgan — to'lovsiz tekshiriladi
+                  </p>
+                )}
+                {!testMode && isFreeEligible && (
+                  <p className="mt-3 text-center text-xs text-success">
+                    🎁 Birinchi tekshiruv bepul — to'lovsiz tekshiriladi
                   </p>
                 )}
               </motion.div>
@@ -390,26 +474,48 @@ const CheckPage = () => {
                   </div>
 
                   <div className="space-y-3">
-                    {/* Paynet QR */}
+                    {/* Card transfer */}
                     <div className="rounded-xl border-2 border-primary/30 bg-primary/5 p-5">
                       <div className="flex items-center gap-2 mb-3 justify-center">
-                        <QrCode className="h-5 w-5 text-primary" />
-                        <span className="font-semibold text-primary">Paynet orqali to'lash</span>
+                        <CreditCard className="h-5 w-5 text-primary" />
+                        <span className="font-semibold text-primary">Karta orqali o'tkazma</span>
                       </div>
-                      <div className="flex justify-center mb-3">
-                        <img src={paynetQr} alt="Paynet QR code" className="w-48 h-48 rounded-lg" />
+
+                      <div className="rounded-lg border border-border bg-background p-4 mb-3">
+                        <p className="text-xs text-muted-foreground mb-1">Karta raqami</p>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-lg font-semibold tracking-wider">{CARD_NUMBER}</span>
+                          <Button size="sm" variant="ghost" onClick={copyCard} className="gap-1">
+                            <Copy className="h-3.5 w-3.5" />
+                            Nusxa
+                          </Button>
+                        </div>
+                        <div className="mt-3 border-t border-border pt-2">
+                          <p className="text-xs text-muted-foreground mb-1">Karta egasi</p>
+                          <p className="font-medium">{CARD_HOLDER}</p>
+                        </div>
                       </div>
+
                       <p className="text-xs text-muted-foreground text-center mb-3">
-                        QR kodni skanerlang yoki quyidagi tugmani bosing
+                        Yuqoridagi karta raqamiga aniq summani o'tkazing — keyin chekni yuklang
                       </p>
-                      <Button
-                        className="w-full gap-2"
-                        size="lg"
-                        onClick={() => window.open("https://app.paynet.uz/qr-online/00020101021140440012qr-online.uz01186r0G4EJLzSudwbfNKr0202115204531153038605802UZ5910AO'PAYNET'6008Tashkent610610002164280002uz0106PAYNET0208Toshkent80520012qr-online.uz03097120207070419marketing@paynet.uz6304D1DC", "_blank")}
-                      >
-                        <CreditCard className="h-5 w-5" />
-                        Paynet ilovasida ochish
-                      </Button>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          variant="outline"
+                          className="gap-2"
+                          onClick={() => window.open(`https://payme.uz/`, "_blank")}
+                        >
+                          Payme
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="gap-2"
+                          onClick={() => window.open(`https://click.uz/`, "_blank")}
+                        >
+                          Click
+                        </Button>
+                      </div>
                     </div>
 
                     <div className="relative my-4">
@@ -458,7 +564,7 @@ const CheckPage = () => {
                           )}
 
                           {receiptVerified && (
-                            <div className="flex items-center gap-2 rounded-lg bg-green-500/10 p-3 text-green-600">
+                            <div className="flex items-center gap-2 rounded-lg bg-success/10 p-3 text-success">
                               <CheckCircle className="h-5 w-5" />
                               <span className="text-sm font-medium">To'lov tasdiqlandi!</span>
                             </div>
