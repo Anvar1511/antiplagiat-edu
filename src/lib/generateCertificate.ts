@@ -144,8 +144,8 @@ export const generateCertificate = async (data: CertificateData) => {
 
   // ───────── AUTHOR NAME ─────────
   const nameY = 58;
-  doc.setFont("helvetica", "bolditalic");
-  doc.setFontSize(24);
+  doc.setFont("times", "italic");
+  doc.setFontSize(26);
   doc.setTextColor(10, 37, 64);
   doc.text(sanitize(data.authorName), w / 2, nameY, { align: "center" });
   // Decorative underline with diamond
