@@ -22,13 +22,14 @@ export const isLikelyHeading = (value: string): boolean => {
   const text = value.trim();
   if (!text) return false;
   if (text.length <= 70 && /^[A-ZА-Я0-9\s'"().,:-]+$/u.test(text)) return true;
-  if (/^(kirish|xulosa|foydalanilgan adabiyotlar|mundarija)$/i.test(text)) return true;
+  if (/^(kirish|xulosa|foydalanilgan adabiyotlar|mundarija|reja|annotatsiya)$/i.test(text)) return true;
   if (/^([ivxlcdm]+|\d+(?:\.\d+)*)[.)\s-]/i.test(text) && text.length <= 120) return true;
   if (/\b(bob|reja|mavzu)\b/i.test(text) && text.length <= 120) return true;
   return false;
 };
 
-export const splitTextBlocks = (text: string): string[] => {
+// Split full text into paragraphs (preserving structure, not destroying sentences)
+export const splitParagraphs = (text: string): string[] => {
   const normalized = sanitize(text)
     .replace(/\r/g, "\n")
     .replace(/[ \t]+\n/g, "\n")
@@ -37,65 +38,51 @@ export const splitTextBlocks = (text: string): string[] => {
 
   if (!normalized) return [];
 
-  const paragraphs = normalized
-    .split(/\n{2,}/)
-    .map((paragraph) => paragraph.trim())
+  return normalized
+    .split(/\n{2,}|\n(?=\s*[А-ЯA-Z0-9IVXivx])/u)
+    .map((p) => p.replace(/\n+/g, " ").replace(/\s+/g, " ").trim())
     .filter(Boolean);
-
-  const blocks: string[] = [];
-
-  for (const paragraph of paragraphs) {
-    const singleLine = paragraph.replace(/\n+/g, " ").replace(/\s+/g, " ").trim();
-    if (!singleLine) continue;
-
-    if (isLikelyHeading(singleLine) || singleLine.length < 90) {
-      blocks.push(singleLine);
-      continue;
-    }
-
-    const pieces = singleLine
-      .split(/(?<=[.!?])\s+|(?<=[:;])\s+(?=[A-ZА-ЯO‘O'“"])/u)
-      .map((piece) => piece.trim())
-      .filter((piece) => piece.length > 24 && piece.split(" ").length >= 4);
-
-    if (pieces.length === 0) {
-      blocks.push(singleLine);
-    } else {
-      blocks.push(...pieces);
-    }
-  }
-
-  return blocks;
 };
 
-const similarityScore = (block: string, candidate: string): number => {
-  if (!block || !candidate) return 0;
-  if (block === candidate) return 1;
-
-  if (block.includes(candidate) || candidate.includes(block)) {
-    return Math.min(block.length, candidate.length) / Math.max(block.length, candidate.length);
-  }
-
-  const blockWords = new Set(block.split(" "));
-  const candidateWords = new Set(candidate.split(" "));
-  let intersection = 0;
-  for (const word of blockWords) {
-    if (candidateWords.has(word)) intersection++;
-  }
-
-  return intersection / Math.max(Math.min(blockWords.size, candidateWords.size), 1);
+// Split a paragraph into sentences while keeping punctuation
+export const splitSentences = (paragraph: string): string[] => {
+  const text = paragraph.trim();
+  if (!text) return [];
+  // Split after . ! ? followed by space + capital
+  const parts = text.split(/(?<=[.!?])\s+(?=[A-ZА-ЯO'O‘"«])/u);
+  return parts.map((s) => s.trim()).filter(Boolean);
 };
 
-export interface AnnotatedBlock {
+const tokenSet = (text: string): Set<string> => {
+  const t = normalize(text);
+  if (!t) return new Set();
+  const words = t.split(" ").filter((w) => w.length > 2);
+  return new Set(words);
+};
+
+const jaccardLike = (a: Set<string>, b: Set<string>): number => {
+  if (a.size === 0 || b.size === 0) return 0;
+  let inter = 0;
+  const small = a.size < b.size ? a : b;
+  const big = small === a ? b : a;
+  for (const w of small) if (big.has(w)) inter++;
+  return inter / small.size;
+};
+
+export interface SentenceAnnotation {
   text: string;
-  sourceIndex: number;
+  sourceIndex: number; // -1 if no match
   match: number;
   sourceTitle?: string;
-  module?: string;
-  isHeading: boolean;
 }
 
-export const annotateTextBlocks = (
+export interface ParagraphAnnotation {
+  isHeading: boolean;
+  sentences: SentenceAnnotation[];
+  raw: string;
+}
+
+export const annotateDocument = (
   fullText: string,
   matched: Array<{
     sentence: string;
@@ -105,38 +92,57 @@ export const annotateTextBlocks = (
     module?: string;
   }>,
   sourceUrlToIndex: Map<string, number>,
-): AnnotatedBlock[] => {
-  const blocks = splitTextBlocks(fullText);
+): ParagraphAnnotation[] => {
+  const paragraphs = splitParagraphs(fullText);
+
   const lookup = matched.map((item) => ({
     ...item,
     sourceIndex: sourceUrlToIndex.get(item.sourceUrl) ?? -1,
+    tokens: tokenSet(item.sentence),
     normalized: normalize(item.sentence),
   }));
 
-  return blocks.map((block) => {
-    const normalizedBlock = normalize(block);
-    let best = { score: 0, sourceIndex: -1, match: 0, sourceTitle: "", module: "" };
-
-    for (const candidate of lookup) {
-      const score = similarityScore(normalizedBlock, candidate.normalized);
-      if (score > best.score) {
-        best = {
-          score,
-          sourceIndex: candidate.sourceIndex,
-          match: candidate.match,
-          sourceTitle: candidate.sourceTitle,
-          module: candidate.module || "",
-        };
-      }
+  return paragraphs.map((paragraph) => {
+    const heading = isLikelyHeading(paragraph);
+    if (heading) {
+      return {
+        isHeading: true,
+        raw: paragraph,
+        sentences: [{ text: paragraph, sourceIndex: -1, match: 0 }],
+      };
     }
 
-    return {
-      text: block,
-      sourceIndex: best.score >= 0.58 ? best.sourceIndex : -1,
-      match: best.score >= 0.58 ? best.match : 0,
-      sourceTitle: best.score >= 0.58 ? best.sourceTitle : undefined,
-      module: best.score >= 0.58 ? best.module : undefined,
-      isHeading: isLikelyHeading(block),
-    };
+    const sentences = splitSentences(paragraph);
+    const annotated = sentences.map<SentenceAnnotation>((sent) => {
+      const sentTokens = tokenSet(sent);
+      const sentNorm = normalize(sent);
+      let best = { score: 0, sourceIndex: -1, match: 0, sourceTitle: "" };
+
+      for (const cand of lookup) {
+        if (cand.sourceIndex < 0) continue;
+        // Either jaccard similarity OR substring containment
+        const j = jaccardLike(sentTokens, cand.tokens);
+        const contains = sentNorm && cand.normalized && (sentNorm.includes(cand.normalized) || cand.normalized.includes(sentNorm));
+        const score = contains ? Math.max(j, 0.7) : j;
+        if (score > best.score) {
+          best = {
+            score,
+            sourceIndex: cand.sourceIndex,
+            match: cand.match,
+            sourceTitle: cand.sourceTitle,
+          };
+        }
+      }
+
+      const matched = best.score >= 0.55;
+      return {
+        text: sent,
+        sourceIndex: matched ? best.sourceIndex : -1,
+        match: matched ? best.match : 0,
+        sourceTitle: matched ? best.sourceTitle : undefined,
+      };
+    });
+
+    return { isHeading: false, raw: paragraph, sentences: annotated };
   });
 };
