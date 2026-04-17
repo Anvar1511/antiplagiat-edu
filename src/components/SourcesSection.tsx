@@ -233,16 +233,16 @@ const SourcesSection = () => {
           </p>
           <div className="grid md:grid-cols-3 gap-4 text-sm">
             <div className="rounded-lg bg-background/60 p-4 text-center">
-              <div className="text-2xl font-bold text-primary mb-1">11</div>
-              <div className="text-muted-foreground">Real ishlovchi xalqaro APIlar</div>
+              <div className="text-2xl font-bold text-primary mb-1">15+</div>
+              <div className="text-muted-foreground">Tekshiruv moduli</div>
             </div>
             <div className="rounded-lg bg-background/60 p-4 text-center">
               <div className="text-2xl font-bold text-primary mb-1">3 til</div>
               <div className="text-muted-foreground">EN, RU, UZ — avtomatik aniqlash</div>
             </div>
             <div className="rounded-lg bg-background/60 p-4 text-center">
-              <div className="text-2xl font-bold text-primary mb-1">0₸</div>
-              <div className="text-muted-foreground">Yashirin to'lov yo'q — ochiq APIlar</div>
+              <div className="text-2xl font-bold text-primary mb-1">1B+</div>
+              <div className="text-muted-foreground">Hujjatlar bazasi</div>
             </div>
           </div>
         </motion.div>
