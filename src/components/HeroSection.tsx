@@ -16,17 +16,22 @@ const HeroSection = () => {
         >
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-4 py-1.5 text-sm text-muted-foreground">
             <Sparkles className="h-4 w-4 text-primary" />
-            AI va plagiat tekshiruvi — bir joyda
+            Plagiat + AI (ChatGPT) aniqlash — bir joyda
           </div>
 
           <h1 className="mb-6 text-4xl font-extrabold leading-tight tracking-tight md:text-6xl">
-            Ilmiy ishingizni{" "}
-            <span className="text-gradient">ishonchli</span>{" "}
-            tekshiring
+            Plagiat tekshirish va{" "}
+            <span className="text-gradient">AI matn aniqlash</span>{" "}
+            — O'zbekistonda №1
           </h1>
 
-          <p className="mb-10 text-lg text-muted-foreground md:text-xl">
-            Kurs ishi, diplom yoki maqolangizni yuklang — bir necha daqiqada plagiat va sun'iy intellekt darajasini aniqlang.
+          <p className="mb-4 text-lg text-muted-foreground md:text-xl">
+            Bizning antiplagiat tizimi nafaqat <strong className="text-foreground">plagiatni</strong> topadi,
+            balki matn <strong className="text-foreground">sun'iy intellekt (ChatGPT, Gemini, Claude)</strong> tomonidan
+            yozilganligini ham aniqlaydi.
+          </p>
+          <p className="mb-10 text-base text-muted-foreground">
+            Kurs ishi, diplom, dissertatsiya yoki ilmiy maqolangizni yuklang — 2 daqiqada natija va rasmiy sertifikat.
           </p>
 
           <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
