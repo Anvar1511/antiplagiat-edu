@@ -284,6 +284,7 @@ const CheckPage = () => {
         setFreeUsed(true);
       }
 
+      navigate("/results", {
         state: {
           fileName: file.name,
           docType,
