@@ -210,7 +210,7 @@ export const generateCertificate = async (data: CertificateData) => {
     : data.originalityPercent >= 50
     ? [200, 140, 30] as const
     : [200, 50, 50] as const;
-  doc.setTextColor(...origColor);
+  doc.setTextColor(origColor[0], origColor[1], origColor[2]);
   doc.text(`${data.originalityPercent}%`, valueX, origY);
 
   // Modullar qatori
