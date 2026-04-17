@@ -10,6 +10,7 @@ import CheckPage from "./pages/CheckPage.tsx";
 import ResultsPage from "./pages/ResultsPage.tsx";
 import LoginPage from "./pages/LoginPage.tsx";
 import HistoryPage from "./pages/HistoryPage.tsx";
+import AdminPage from "./pages/AdminPage.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -28,6 +29,7 @@ const App = () => (
               <Route path="/results" element={<ResultsPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/history" element={<HistoryPage />} />
+              <Route path="/admin" element={<AdminPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </AuthProvider>
