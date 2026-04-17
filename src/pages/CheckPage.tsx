@@ -182,6 +182,9 @@ const CheckPage = () => {
           databasesUsed: data.databasesUsed,
           sources: data.sources,
           matchedSentences: data.matchedSentences,
+          moduleBreakdown: data.moduleBreakdown,
+          extraModules: data.extraModules,
+          detectedLanguage: data.detectedLanguage,
         },
       });
     } catch (e) {

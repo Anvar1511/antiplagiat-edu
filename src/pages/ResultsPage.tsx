@@ -23,8 +23,11 @@ const ResultsPage = () => {
     sentencesAnalyzed?: number;
     sourcesChecked?: number;
     databasesUsed?: string[];
-    sources?: Array<{ url: string; title?: string; source?: string; match: number; snippet?: string }>;
-    matchedSentences?: Array<{ sentence: string; match: number; sourceUrl: string; sourceTitle: string }>;
+    sources?: Array<{ url: string; title?: string; source?: string; module?: string; match: number; snippet?: string }>;
+    matchedSentences?: Array<{ sentence: string; match: number; sourceUrl: string; sourceTitle: string; module?: string }>;
+    moduleBreakdown?: Array<{ module: string; hits: number; topMatch: number }>;
+    extraModules?: Array<{ module: string; hits: number; topMatch: number; description: string; examples: string[] }>;
+    detectedLanguage?: string;
   } | null;
 
   const originalityPercent = state?.originalityPercent ?? 72;
@@ -33,9 +36,12 @@ const ResultsPage = () => {
   const wordCount = state?.wordCount ?? 0;
   const sentencesAnalyzed = state?.sentencesAnalyzed ?? 0;
   const sourcesChecked = state?.sourcesChecked ?? 0;
-  const databasesUsed = state?.databasesUsed ?? ["Crossref", "OpenAlex", "Wikipedia", "Google Books", "Archive.org"];
+  const databasesUsed = state?.databasesUsed ?? [];
   const sources = state?.sources ?? [];
   const matchedSentences = state?.matchedSentences ?? [];
+  const moduleBreakdown = state?.moduleBreakdown ?? [];
+  const extraModules = state?.extraModules ?? [];
+  const detectedLanguage = state?.detectedLanguage ?? "en";
 
   const [authorName, setAuthorName] = useState("");
   const [certGenerated, setCertGenerated] = useState(false);
@@ -152,10 +158,68 @@ const ResultsPage = () => {
                     <span>📄 So'zlar: <strong className="text-foreground">{wordCount.toLocaleString()}</strong></span>
                     <span>📝 Jumlalar: <strong className="text-foreground">{sentencesAnalyzed}</strong></span>
                     <span>🔍 Ko'rilgan manbalar: <strong className="text-foreground">{sourcesChecked}</strong></span>
+                    <span>🌐 Til: <strong className="text-foreground uppercase">{detectedLanguage}</strong></span>
                   </div>
                 </div>
               </div>
             </div>
+
+            {/* Modul bo'yicha taqsimot */}
+            {(moduleBreakdown.length > 0 || extraModules.length > 0) && (
+              <div className="mb-6 rounded-xl border border-border p-5">
+                <h3 className="font-semibold mb-1 flex items-center gap-2">
+                  <Database className="h-5 w-5 text-primary" />
+                  Modullar bo'yicha natijalar
+                </h3>
+                <p className="text-xs text-muted-foreground mb-4">
+                  Har bir tekshiruv moduli sizning matningizdan nimani topgani
+                </p>
+                <div className="space-y-2.5">
+                  {moduleBreakdown.map((m) => (
+                    <div key={m.module} className="flex items-center gap-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-sm font-medium truncate">{m.module}</span>
+                          <span className={`text-xs font-bold shrink-0 ${m.topMatch >= 50 ? "text-destructive" : m.topMatch >= 20 ? "text-warning" : "text-muted-foreground"}`}>
+                            {m.topMatch}%
+                          </span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
+                          <motion.div
+                            className={`h-full ${m.topMatch >= 50 ? "bg-destructive" : m.topMatch >= 20 ? "bg-warning" : "bg-primary/40"}`}
+                            initial={{ width: 0 }}
+                            animate={{ width: `${m.topMatch}%` }}
+                            transition={{ duration: 0.8 }}
+                          />
+                        </div>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">{m.hits} ta mos kelish</p>
+                      </div>
+                    </div>
+                  ))}
+
+                  {extraModules.map((m) => (
+                    <div key={m.module} className="rounded-lg bg-secondary/40 p-3 mt-2">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-sm font-medium">{m.module}</span>
+                        <span className="text-xs font-bold text-primary">
+                          {m.hits} ta topildi
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mb-1.5">{m.description}</p>
+                      {m.examples.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {m.examples.slice(0, 4).map((ex, i) => (
+                            <span key={i} className="text-[10px] bg-background border border-border rounded px-1.5 py-0.5 truncate max-w-[200px]">
+                              {ex}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Score cards */}
             <div className="mb-8 grid gap-4 sm:grid-cols-3">
