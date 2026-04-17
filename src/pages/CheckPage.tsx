@@ -230,6 +230,23 @@ const CheckPage = () => {
       return result.value.trim();
     }
 
+    if (file.name.toLowerCase().endsWith(".pptx")) {
+      const JSZip = (await import("jszip")).default;
+      const arrayBuffer = await file.arrayBuffer();
+      const zip = await JSZip.loadAsync(arrayBuffer);
+      const slideFiles = Object.keys(zip.files)
+        .filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name))
+        .sort();
+      let text = "";
+      for (const name of slideFiles) {
+        const xml = await zip.files[name].async("string");
+        const matches = xml.match(/<a:t[^>]*>([^<]*)<\/a:t>/g) || [];
+        text += matches.map((m) => m.replace(/<[^>]+>/g, "")).join(" ") + "\n\n";
+      }
+      return text.trim();
+    }
+
+    // .doc / .ppt / .rtf / .odt / .txt — try basic text extraction
     return await file.text();
   };
 
