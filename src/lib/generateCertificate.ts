@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import QRCode from "qrcode";
+import signatureImg from "@/assets/signature.png";
 
 interface CertificateData {
   fileName: string;
@@ -236,9 +237,9 @@ export const generateCertificate = async (data: CertificateData) => {
     ["Tekshirilgan modullar", "15 / 15 modul"],
   ];
 
-  // Jadval ramkasi
-  doc.setDrawColor(10, 37, 64);
-  doc.setLineWidth(0.4);
+  // Jadval ramkasi (faqat nozik chiziqlar — fon shaffof, guilloché ko'rinib tursin)
+  doc.setDrawColor(120, 90, 40);
+  doc.setLineWidth(0.3);
   doc.rect(tblX, tblY, tblW, rowH * rows.length);
 
   // Vertikal chiziq (label/value)
@@ -247,21 +248,16 @@ export const generateCertificate = async (data: CertificateData) => {
 
   rows.forEach((r, i) => {
     const ry = tblY + i * rowH;
-    // Zebra
-    if (i % 2 === 0) {
-      doc.setFillColor(245, 240, 225);
-      doc.rect(tblX + 0.2, ry + 0.2, tblW - 0.4, rowH - 0.4, "F");
-    }
-    // Ajratuvchi chiziq
+    // Ajratuvchi chiziq (nozik, oltin tusda — qog'oz fonida)
     if (i > 0) {
-      doc.setDrawColor(190, 175, 140);
-      doc.setLineWidth(0.15);
+      doc.setDrawColor(180, 150, 90);
+      doc.setLineWidth(0.12);
       doc.line(tblX, ry, tblX + tblW, ry);
     }
     // Label
     doc.setFont("times", "normal");
     doc.setFontSize(10);
-    doc.setTextColor(70, 70, 70);
+    doc.setTextColor(70, 50, 20);
     doc.text(sanitize(r[0]), tblX + 3, ry + rowH / 2 + 1.5);
     // Value
     doc.setFont("times", "bold");
@@ -269,10 +265,10 @@ export const generateCertificate = async (data: CertificateData) => {
     // Originallik qator uchun rang
     if (r[0] === "Originallik darajasi") {
       const c: [number, number, number] = data.originalityPercent >= 70
-        ? [25, 110, 60]
+        ? [25, 90, 50]
         : data.originalityPercent >= 50
-        ? [180, 120, 25]
-        : [180, 40, 40];
+        ? [160, 100, 20]
+        : [160, 30, 30];
       doc.setTextColor(c[0], c[1], c[2]);
     } else {
       doc.setTextColor(20, 20, 20);
@@ -294,7 +290,13 @@ export const generateCertificate = async (data: CertificateData) => {
   // ───────── PASTKI QISM: IMZO + MUHR + QR ─────────
   const footY = h - 60;
 
-  // Chap: Imzo chizig'i
+  // Chap: Imzo (rasm) + chiziq + lavozim
+  // Imzo rasmini chiziq ustiga joylashtiramiz
+  try {
+    doc.addImage(signatureImg, "PNG", 26, footY - 14, 50, 16);
+  } catch (e) {
+    // ignore
+  }
   doc.setDrawColor(40, 40, 40);
   doc.setLineWidth(0.4);
   doc.line(22, footY, 80, footY);
@@ -306,7 +308,7 @@ export const generateCertificate = async (data: CertificateData) => {
   doc.setFontSize(7.5);
   doc.setTextColor(80, 80, 80);
   doc.text("Antiplagiat-Edu tizimi", 51, footY + 8, { align: "center" });
-  doc.text("avtomatik tasdiqladi", 51, footY + 11, { align: "center" });
+  doc.text("rasmiy tasdiqladi", 51, footY + 11, { align: "center" });
 
   // Markaz: RASMIY MUHR (dumaloq, oltin-ko'k)
   const stampCx = w / 2;
