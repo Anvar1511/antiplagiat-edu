@@ -425,14 +425,21 @@ const CheckPage = () => {
                   className="mt-8 w-full gap-2"
                   size="lg"
                   disabled={!docType || checking}
-                  onClick={() => testMode ? handleStartCheck() : setStep(2)}
+                  onClick={() => (testMode || isFreeEligible) ? handleStartCheck() : setStep(2)}
                 >
-                  {testMode ? (checking ? "Tekshirilmoqda..." : "Bepul tekshirish (Test rejimi)") : "Davom etish"}
+                  {testMode || isFreeEligible
+                    ? (checking ? "Tekshirilmoqda..." : "Bepul tekshirishni boshlash")
+                    : "To'lovga o'tish"}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
                 {testMode && (
                   <p className="mt-3 text-center text-xs text-success">
                     🎁 Test rejimi yoqilgan — to'lovsiz tekshiriladi
+                  </p>
+                )}
+                {!testMode && isFreeEligible && (
+                  <p className="mt-3 text-center text-xs text-success">
+                    🎁 Birinchi tekshiruv bepul — to'lovsiz tekshiriladi
                   </p>
                 )}
               </motion.div>
