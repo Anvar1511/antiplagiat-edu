@@ -352,6 +352,12 @@ const CheckPage = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -16 }}
               >
+                {isFreeEligible && (
+                  <div className="mb-4 flex items-center justify-center gap-2 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm font-medium text-success">
+                    <Gift className="h-4 w-4" />
+                    🎁 Birinchi tekshiruv — MUTLAQO BEPUL!
+                  </div>
+                )}
                 <div
                   onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
                   onDragLeave={() => setDragOver(false)}
@@ -362,11 +368,11 @@ const CheckPage = () => {
                 >
                   <Upload className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
                   <p className="mb-2 text-lg font-medium">Faylni bu yerga tashlang</p>
-                  <p className="mb-6 text-sm text-muted-foreground">PDF yoki DOCX formatida, 50MB gacha</p>
+                  <p className="mb-6 text-sm text-muted-foreground">PDF, DOCX, DOC, PPT, PPTX, RTF, TXT — 50MB gacha</p>
                   <label>
                     <input
                       type="file"
-                      accept=".pdf,.docx"
+                      accept={ACCEPT_ATTR}
                       onChange={handleFileInput}
                       className="hidden"
                     />
