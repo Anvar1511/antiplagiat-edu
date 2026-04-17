@@ -564,7 +564,7 @@ const CheckPage = () => {
                           )}
 
                           {receiptVerified && (
-                            <div className="flex items-center gap-2 rounded-lg bg-green-500/10 p-3 text-green-600">
+                            <div className="flex items-center gap-2 rounded-lg bg-success/10 p-3 text-success">
                               <CheckCircle className="h-5 w-5" />
                               <span className="text-sm font-medium">To'lov tasdiqlandi!</span>
                             </div>
