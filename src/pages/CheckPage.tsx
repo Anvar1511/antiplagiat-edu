@@ -185,6 +185,7 @@ const CheckPage = () => {
           moduleBreakdown: data.moduleBreakdown,
           extraModules: data.extraModules,
           detectedLanguage: data.detectedLanguage,
+          analyzedText: data.analyzedText,
         },
       });
     } catch (e) {
