@@ -185,24 +185,13 @@ export const generateCertificate = async (data: CertificateData) => {
     doc.text("TEKSHIRUVDAN O'TDI", w / 2, statusY + 3, { align: "center" });
   }
 
-  // QR Code - bottom right area
-  const qrSize = 28;
-  const qrX = w - 55;
-  const qrY = h - 65;
-  doc.addImage(qrDataUrl, "PNG", qrX, qrY, qrSize, qrSize);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(6);
-  doc.setTextColor(130, 130, 130);
-  doc.text("QR kod orqali", qrX + qrSize / 2, qrY + qrSize + 4, { align: "center" });
-  doc.text("tekshiring", qrX + qrSize / 2, qrY + qrSize + 7.5, { align: "center" });
-
   // Standard note
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(130, 130, 130);
   doc.text(
     "Xalqaro standart bo'yicha 70% va undan yuqori originallik ko'rsatkichi maqbul hisoblanadi.",
-    w / 2 - 10,
+    w / 2,
     statusY + 14,
     { align: "center" }
   );
@@ -210,27 +199,34 @@ export const generateCertificate = async (data: CertificateData) => {
   // Bottom decorative line
   doc.setDrawColor(200, 170, 60);
   doc.setLineWidth(0.8);
-  doc.line(40, h - 40, w - 40, h - 40);
+  doc.line(40, h - 32, w - 40, h - 32);
   doc.setLineWidth(0.3);
-  doc.line(40, h - 38, w - 40, h - 38);
+  doc.line(40, h - 30, w - 40, h - 30);
 
-  // Footer
+  // QR Code - bottom left, below decorative line
+  const qrSize = 22;
+  const qrX = 22;
+  const qrY = h - 26;
+  doc.addImage(qrDataUrl, "PNG", qrX, qrY, qrSize, qrSize);
+
+  // Footer center info
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(26, 54, 93);
+  doc.text("antiplagiat-edu.uz", w / 2, h - 23, { align: "center" });
+
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
+  doc.setFontSize(8);
   doc.setTextColor(100, 100, 100);
-  doc.text(`Sana: ${data.date}`, 50, h - 30);
-  doc.text("antiplagiat-edu.uz", w / 2 - 10, h - 30, { align: "center" });
-  doc.text(`ID: ${data.certificateId}`, w - 60, h - 30, { align: "right" });
+  doc.text(`Sana: ${data.date}`, w / 2, h - 17, { align: "center" });
+  doc.text(`Sertifikat ID: ${data.certificateId}`, w / 2, h - 12, { align: "center" });
 
-  // Verification note
+  // Verification note (bottom right)
   doc.setFontSize(7);
-  doc.setTextColor(160, 160, 160);
-  doc.text(
-    "Ushbu sertifikatni tekshirish uchun: antiplagiat-edu.uz/verify/" + data.certificateId,
-    w / 2 - 10,
-    h - 22,
-    { align: "center" }
-  );
+  doc.setTextColor(140, 140, 140);
+  doc.text("QR kod orqali", w - 22, h - 20, { align: "right" });
+  doc.text("haqiqiyligini tekshiring", w - 22, h - 16, { align: "right" });
+  doc.text(`verify/${data.certificateId}`, w - 22, h - 12, { align: "right" });
 
   doc.save(`sertifikat-${data.certificateId}.pdf`);
 
