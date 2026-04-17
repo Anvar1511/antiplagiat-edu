@@ -474,26 +474,48 @@ const CheckPage = () => {
                   </div>
 
                   <div className="space-y-3">
-                    {/* Paynet QR */}
+                    {/* Card transfer */}
                     <div className="rounded-xl border-2 border-primary/30 bg-primary/5 p-5">
                       <div className="flex items-center gap-2 mb-3 justify-center">
-                        <QrCode className="h-5 w-5 text-primary" />
-                        <span className="font-semibold text-primary">Paynet orqali to'lash</span>
+                        <CreditCard className="h-5 w-5 text-primary" />
+                        <span className="font-semibold text-primary">Karta orqali o'tkazma</span>
                       </div>
-                      <div className="flex justify-center mb-3">
-                        <img src={paynetQr} alt="Paynet QR code" className="w-48 h-48 rounded-lg" />
+
+                      <div className="rounded-lg border border-border bg-background p-4 mb-3">
+                        <p className="text-xs text-muted-foreground mb-1">Karta raqami</p>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-lg font-semibold tracking-wider">{CARD_NUMBER}</span>
+                          <Button size="sm" variant="ghost" onClick={copyCard} className="gap-1">
+                            <Copy className="h-3.5 w-3.5" />
+                            Nusxa
+                          </Button>
+                        </div>
+                        <div className="mt-3 border-t border-border pt-2">
+                          <p className="text-xs text-muted-foreground mb-1">Karta egasi</p>
+                          <p className="font-medium">{CARD_HOLDER}</p>
+                        </div>
                       </div>
+
                       <p className="text-xs text-muted-foreground text-center mb-3">
-                        QR kodni skanerlang yoki quyidagi tugmani bosing
+                        Yuqoridagi karta raqamiga aniq summani o'tkazing — keyin chekni yuklang
                       </p>
-                      <Button
-                        className="w-full gap-2"
-                        size="lg"
-                        onClick={() => window.open("https://app.paynet.uz/qr-online/00020101021140440012qr-online.uz01186r0G4EJLzSudwbfNKr0202115204531153038605802UZ5910AO'PAYNET'6008Tashkent610610002164280002uz0106PAYNET0208Toshkent80520012qr-online.uz03097120207070419marketing@paynet.uz6304D1DC", "_blank")}
-                      >
-                        <CreditCard className="h-5 w-5" />
-                        Paynet ilovasida ochish
-                      </Button>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          variant="outline"
+                          className="gap-2"
+                          onClick={() => window.open(`https://payme.uz/`, "_blank")}
+                        >
+                          Payme
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="gap-2"
+                          onClick={() => window.open(`https://click.uz/`, "_blank")}
+                        >
+                          Click
+                        </Button>
+                      </div>
                     </div>
 
                     <div className="relative my-4">
