@@ -128,6 +128,51 @@ const ResultsPage = () => {
     a.click();
   };
 
+  const handleDownloadDetailedReport = async () => {
+    if (!analyzedText || analyzedText.length < 50) {
+      toast({
+        title: "Hisobot tayyorlab bo'lmaydi",
+        description: "Tahlil qilingan matn topilmadi. Iltimos, faylni qaytadan tekshiring.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setGeneratingReport(true);
+    try {
+      const reportId = `RPT-${Date.now().toString(36).toUpperCase()}`;
+      await generateDetailedReport({
+        fileName: state?.fileName || "document.docx",
+        docType: state?.docType || "other",
+        authorName: authorName.trim() || undefined,
+        date: new Date().toISOString().slice(0, 10),
+        reportId,
+        originalityPercent,
+        plagiarismPercent,
+        aiPercent,
+        wordCount,
+        sentencesAnalyzed,
+        sourcesChecked,
+        detectedLanguage,
+        analyzedText,
+        sources,
+        matchedSentences,
+      });
+      toast({
+        title: "Hisobot tayyor!",
+        description: "Batafsil PDF hisobot yuklab olindi.",
+      });
+    } catch (e) {
+      console.error("Report generation error:", e);
+      toast({
+        title: "Xatolik",
+        description: "Hisobot yaratishda xatolik yuz berdi.",
+        variant: "destructive",
+      });
+    } finally {
+      setGeneratingReport(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
