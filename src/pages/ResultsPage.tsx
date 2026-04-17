@@ -23,8 +23,8 @@ const ResultsPage = () => {
     sentencesAnalyzed?: number;
     sourcesChecked?: number;
     databasesUsed?: string[];
-    sources?: Array<{ url: string; title?: string; source?: string; match: number; snippet?: string }>;
-    matchedSentences?: Array<{ sentence: string; match: number; sourceUrl: string; sourceTitle: string }>;
+    sources?: Array<{ url: string; title?: string; source?: string; module?: string; match: number; snippet?: string }>;
+    matchedSentences?: Array<{ sentence: string; match: number; sourceUrl: string; sourceTitle: string; module?: string }>;
     moduleBreakdown?: Array<{ module: string; hits: number; topMatch: number }>;
     extraModules?: Array<{ module: string; hits: number; topMatch: number; description: string; examples: string[] }>;
     detectedLanguage?: string;
