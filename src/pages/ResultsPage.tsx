@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send, Database, BookOpen, FileText, Quote } from "lucide-react";
+import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send, Database, BookOpen, FileText, Quote, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { generateCertificate, getDocTypeLabel } from "@/lib/generateCertificate";
+import { generateDetailedReport } from "@/lib/generateDetailedReport";
 import { generateShareImage } from "@/lib/generateShareImage";
+import { useToast } from "@/hooks/use-toast";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
@@ -28,6 +30,7 @@ const ResultsPage = () => {
     moduleBreakdown?: Array<{ module: string; hits: number; topMatch: number }>;
     extraModules?: Array<{ module: string; hits: number; topMatch: number; description: string; examples: string[] }>;
     detectedLanguage?: string;
+    analyzedText?: string;
   } | null;
 
   const originalityPercent = state?.originalityPercent ?? 72;
@@ -43,10 +46,14 @@ const ResultsPage = () => {
   const extraModules = state?.extraModules ?? [];
   const detectedLanguage = state?.detectedLanguage ?? "en";
 
+  const analyzedText = state?.analyzedText ?? "";
+
+  const { toast } = useToast();
   const [authorName, setAuthorName] = useState("");
   const [certGenerated, setCertGenerated] = useState(false);
   const [certId, setCertId] = useState("");
   const [verifyUrl, setVerifyUrl] = useState("");
+  const [generatingReport, setGeneratingReport] = useState(false);
 
   const docTypeLabel = getDocTypeLabel(state?.docType || "other");
 
@@ -119,6 +126,51 @@ const ResultsPage = () => {
     a.href = dataUrl;
     a.download = filename;
     a.click();
+  };
+
+  const handleDownloadDetailedReport = async () => {
+    if (!analyzedText || analyzedText.length < 50) {
+      toast({
+        title: "Hisobot tayyorlab bo'lmaydi",
+        description: "Tahlil qilingan matn topilmadi. Iltimos, faylni qaytadan tekshiring.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setGeneratingReport(true);
+    try {
+      const reportId = `RPT-${Date.now().toString(36).toUpperCase()}`;
+      await generateDetailedReport({
+        fileName: state?.fileName || "document.docx",
+        docType: state?.docType || "other",
+        authorName: authorName.trim() || undefined,
+        date: new Date().toISOString().slice(0, 10),
+        reportId,
+        originalityPercent,
+        plagiarismPercent,
+        aiPercent,
+        wordCount,
+        sentencesAnalyzed,
+        sourcesChecked,
+        detectedLanguage,
+        analyzedText,
+        sources,
+        matchedSentences,
+      });
+      toast({
+        title: "Hisobot tayyor!",
+        description: "Batafsil PDF hisobot yuklab olindi.",
+      });
+    } catch (e) {
+      console.error("Report generation error:", e);
+      toast({
+        title: "Xatolik",
+        description: "Hisobot yaratishda xatolik yuz berdi.",
+        variant: "destructive",
+      });
+    } finally {
+      setGeneratingReport(false);
+    }
   };
 
   return (
@@ -464,9 +516,23 @@ const ResultsPage = () => {
 
             {/* Actions */}
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Button className="flex-1 gap-2" size="lg">
-                <Download className="h-5 w-5" />
-                PDF hisobot yuklab olish
+              <Button
+                className="flex-1 gap-2"
+                size="lg"
+                onClick={handleDownloadDetailedReport}
+                disabled={generatingReport || !analyzedText}
+              >
+                {generatingReport ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    Hisobot tayyorlanmoqda...
+                  </>
+                ) : (
+                  <>
+                    <FileText className="h-5 w-5" />
+                    Batafsil PDF hisobot (rangli belgilangan)
+                  </>
+                )}
               </Button>
               <Link to="/check" className="flex-1">
                 <Button variant="outline" className="w-full gap-2" size="lg">
