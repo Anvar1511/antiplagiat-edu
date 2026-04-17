@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Menu, X, User, LogOut, History } from "lucide-react";
+import { Menu, X, User, LogOut, History, ShieldCheck } from "lucide-react";
 import logo from "@/assets/logo-full.png";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTelegram } from "@/contexts/TelegramContext";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +17,7 @@ const Navbar = () => {
   const [open, setOpen] = useState(false);
   const { user, signOut } = useAuth();
   const { isTWA } = useTelegram();
+  const { isAdmin } = useIsAdmin();
 
   if (isTWA) {
     return (
@@ -59,6 +61,14 @@ const Navbar = () => {
                     Tarix
                   </Link>
                 </DropdownMenuItem>
+                {isAdmin && (
+                  <DropdownMenuItem asChild>
+                    <Link to="/admin" className="flex items-center gap-2">
+                      <ShieldCheck className="h-4 w-4" />
+                      Admin panel
+                    </Link>
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={signOut} className="flex items-center gap-2">
                   <LogOut className="h-4 w-4" />
                   Chiqish
@@ -89,6 +99,9 @@ const Navbar = () => {
             {user ? (
               <>
                 <Link to="/history" onClick={() => setOpen(false)} className="text-sm py-2">Tarix</Link>
+                {isAdmin && (
+                  <Link to="/admin" onClick={() => setOpen(false)} className="text-sm py-2 font-medium text-primary">Admin panel</Link>
+                )}
                 <button onClick={() => { signOut(); setOpen(false); }} className="text-sm py-2 text-left text-destructive">Chiqish</button>
               </>
             ) : (
