@@ -159,7 +159,7 @@ const ResultsPage = () => {
       });
       toast({
         title: "Hisobot tayyor!",
-        description: "Batafsil PDF hisobot yuklab olindi.",
+        description: "Batafsil PDF hisobot namunaga yaqin formatda yuklab olindi.",
       });
     } catch (e) {
       console.error("Report generation error:", e);

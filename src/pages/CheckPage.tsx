@@ -123,13 +123,59 @@ const CheckPage = () => {
 
       const arrayBuffer = await file.arrayBuffer();
       const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
+      const Y_TOLERANCE = 3;
       let fullText = "";
+
       for (let i = 1; i <= pdf.numPages; i++) {
         const page = await pdf.getPage(i);
         const content = await page.getTextContent();
-        fullText += content.items.map((it: any) => it.str).join(" ") + "\n";
+        const items = (content.items as any[])
+          .filter((item) => item.str?.trim())
+          .map((item) => ({
+            str: item.str,
+            x: item.transform?.[4] ?? 0,
+            y: item.transform?.[5] ?? 0,
+            width: item.width || item.str.length * 5,
+          }));
+
+        const midX = page.getViewport({ scale: 1 }).width / 2;
+        const columns = [
+          items.filter((item) => item.x <= midX + 20),
+          items.filter((item) => item.x > midX + 20),
+        ].filter((column) => column.length > 0);
+
+        const pageText = columns
+          .map((column) => {
+            const lineMap = new Map<number, Array<{ str: string; x: number; width: number }>>();
+            column.forEach((item) => {
+              const y = Math.round(item.y / Y_TOLERANCE) * Y_TOLERANCE;
+              if (!lineMap.has(y)) lineMap.set(y, []);
+              lineMap.get(y)!.push({ str: item.str, x: item.x, width: item.width });
+            });
+
+            return Array.from(lineMap.entries())
+              .sort((a, b) => b[0] - a[0])
+              .map(([, lineItems]) => {
+                lineItems.sort((a, b) => a.x - b.x);
+                let line = "";
+                for (let j = 0; j < lineItems.length; j++) {
+                  if (j > 0 && lineItems[j].x - (lineItems[j - 1].x + lineItems[j - 1].width) > 10) {
+                    line += "  ";
+                  }
+                  line += lineItems[j].str;
+                  if (j < lineItems.length - 1) line += " ";
+                }
+                return line.trim();
+              })
+              .filter(Boolean)
+              .join("\n");
+          })
+          .join("\n\n");
+
+        fullText += pageText + "\n\n";
       }
-      return fullText.trim();
+
+      return fullText.replace(/\n{3,}/g, "\n\n").trim();
     }
 
     if (file.name.toLowerCase().endsWith(".docx")) {

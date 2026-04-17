@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import QRCode from "qrcode";
 import { getDocTypeLabel } from "./generateCertificate";
+import { annotateTextBlocks, formatDate, sanitize } from "./detailedReportUtils";
 
 export interface DetailedReportData {
   fileName: string;
@@ -33,507 +34,369 @@ export interface DetailedReportData {
   }>;
 }
 
-// jsPDF helvetica/times fontlari uchun maxsus belgilarni standartlashtirish
-const sanitize = (s: string): string =>
-  (s || "")
-    .replace(/[\u2018\u2019\u02BB\u02BC`']/g, "'")
-    .replace(/[\u201C\u201D\u201E]/g, '"')
-    .replace(/[\u2013\u2014]/g, "-")
-    .replace(/\u00A0/g, " ");
-
-const formatDate = (raw: string): string => {
-  const m = raw.match(/(\d{4})[^\d]?(\d{1,2})[^\d]?(\d{1,2})/);
-  if (m) return `${m[3].padStart(2, "0")}.${m[2].padStart(2, "0")}.${m[1]}`;
-  return raw;
-};
-
-// Matnni jumlalarga ajratish (edge funksiyasidagi splitSentences bilan bir xil mantiq)
-const splitSentences = (text: string): string[] => {
-  return text
-    .replace(/\s+/g, " ")
-    .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
-};
-
-// Jumlani normalizatsiya qilish (taqqoslash uchun)
-const normSentence = (s: string): string =>
-  s.toLowerCase().replace(/[^a-zа-яё0-9\s]/gi, "").replace(/\s+/g, " ").trim();
-
-interface AnnotatedChunk {
-  text: string;
-  sourceIndex: number; // -1 = original
-  match: number;
-}
-
-// Matnni jumla jumla tahlil qilib, har birini manbaga bog'lash
-const annotateText = (
-  fullText: string,
-  matched: DetailedReportData["matchedSentences"],
-  sourceUrlToIndex: Map<string, number>,
-): AnnotatedChunk[] => {
-  const sentences = splitSentences(fullText);
-  // Matched jumlalarni tezkor qidirish uchun map
-  const matchedMap = new Map<string, { match: number; sourceIndex: number }>();
-  for (const m of matched) {
-    const key = normSentence(m.sentence).slice(0, 80);
-    if (!key) continue;
-    const idx = sourceUrlToIndex.get(m.sourceUrl) ?? -1;
-    matchedMap.set(key, { match: m.match, sourceIndex: idx });
-  }
-
-  return sentences.map<AnnotatedChunk>((sent) => {
-    const key = normSentence(sent).slice(0, 80);
-    const hit = matchedMap.get(key);
-    if (hit) {
-      return { text: sent, sourceIndex: hit.sourceIndex, match: hit.match };
-    }
-    // Fuzzy: agar qisqaroq variant ham matched bo'lsa
-    for (const [mk, mv] of matchedMap) {
-      if (mk.length > 30 && key.includes(mk.slice(0, 50))) {
-        return { text: sent, sourceIndex: mv.sourceIndex, match: mv.match };
-      }
-    }
-    return { text: sent, sourceIndex: -1, match: 0 };
-  });
-};
-
-// Rang jadval (manba indeksiga qarab — ko'p manbali matnlarda har biri o'z rangida)
 const SOURCE_COLORS: Array<[number, number, number]> = [
-  [220, 38, 38],   // qizil
-  [217, 119, 6],   // to'q sariq
-  [180, 83, 9],    // jigarrang-sariq
-  [124, 58, 237],  // binafsha
-  [219, 39, 119],  // pushti
-  [16, 185, 129],  // yashil-ko'k
-  [37, 99, 235],   // ko'k
-  [234, 88, 12],   // qizg'ish
+  [193, 18, 31],
+  [169, 48, 32],
+  [211, 84, 0],
+  [146, 43, 33],
+  [176, 58, 46],
+  [120, 40, 31],
+  [203, 67, 53],
+  [133, 32, 12],
 ];
 
 const colorFor = (idx: number): [number, number, number] => {
-  if (idx < 0) return [40, 40, 40];
+  if (idx < 0) return [34, 34, 34];
   return SOURCE_COLORS[idx % SOURCE_COLORS.length];
 };
+
+const wrapText = (doc: jsPDF, text: string, width: number) =>
+  doc.splitTextToSize(sanitize(text), width) as string[];
 
 export const generateDetailedReport = async (data: DetailedReportData) => {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const W = 210;
   const H = 297;
-  const MARGIN_X = 18;
+  const MARGIN_X = 15;
   const CONTENT_W = W - MARGIN_X * 2;
+  const FOOTER_Y = H - 8;
 
-  // Manba url -> index
   const sourceUrlToIndex = new Map<string, number>();
-  data.sources.forEach((s, i) => sourceUrlToIndex.set(s.url, i));
+  data.sources.forEach((source, index) => sourceUrlToIndex.set(source.url, index));
 
-  // QR
   const verifyUrl = `https://antiplagiat-edu.uz/verify/${data.reportId}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
     width: 300,
     margin: 0,
-    color: { dark: "#0a2540", light: "#ffffff" },
+    color: { dark: "#7f1d1d", light: "#ffffff" },
   });
 
-  // ─────── HEADER (har sahifada) ───────
   let pageNum = 0;
-  const totalPagesPlaceholder = "{TOTAL}";
+  let y = 20;
 
-  const drawHeader = () => {
-    pageNum++;
-    // Logo / nom
-    doc.setFillColor(10, 37, 64);
+  const drawHeader = (title = "Hujjat tekshirish natijalari") => {
+    pageNum += 1;
+    doc.setFillColor(123, 22, 27);
     doc.rect(0, 0, W, 14, "F");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
     doc.setTextColor(255, 255, 255);
+    doc.setFont("times", "bold");
+    doc.setFontSize(13);
     doc.text("ANTIPLAGIAT-EDU.UZ", MARGIN_X, 9);
-    doc.setFont("helvetica", "normal");
+    doc.setFont("times", "italic");
     doc.setFontSize(8);
-    doc.setTextColor(220, 220, 220);
-    doc.text("Hujjat tekshirish hisoboti", W - MARGIN_X, 9, { align: "right" });
+    doc.text(title, W - MARGIN_X, 8.8, { align: "right" });
 
-    // Sahifa raqami pastda
+    doc.setDrawColor(180, 180, 180);
+    doc.setLineWidth(0.2);
+    doc.line(MARGIN_X, 15.5, W - MARGIN_X, 15.5);
+
+    doc.setTextColor(90, 90, 90);
+    doc.setFont("times", "normal");
     doc.setFontSize(8);
-    doc.setTextColor(120, 120, 120);
-    doc.text(
-      `Hisobot ID: ${data.reportId}  •  Sahifa ${pageNum}`,
-      W / 2,
-      H - 6,
-      { align: "center" },
-    );
+    doc.text(`Hisobot ID: ${data.reportId}`, MARGIN_X, FOOTER_Y);
+    doc.text(`Sahifa ${pageNum}`, W - MARGIN_X, FOOTER_Y, { align: "right" });
   };
 
-  let y = 0;
-  const newPage = () => {
+  const newPage = (title?: string) => {
     doc.addPage();
-    drawHeader();
+    drawHeader(title);
     y = 22;
   };
-  const ensureSpace = (h: number) => {
-    if (y + h > H - 14) newPage();
+
+  const ensureSpace = (needed: number, title?: string) => {
+    if (y + needed > H - 18) newPage(title);
+  };
+
+  const drawMetricCard = (
+    x: number,
+    label: string,
+    value: string,
+    subtitle: string,
+    color: [number, number, number],
+  ) => {
+    const boxW = (CONTENT_W - 8) / 3;
+    doc.setDrawColor(198, 198, 198);
+    doc.setFillColor(252, 252, 250);
+    doc.roundedRect(x, y, boxW, 24, 1.5, 1.5, "FD");
+    doc.setFont("times", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(90, 90, 90);
+    doc.text(label, x + boxW / 2, y + 5, { align: "center" });
+    doc.setFontSize(21);
+    doc.setTextColor(...color);
+    doc.text(value, x + boxW / 2, y + 14, { align: "center" });
+    doc.setFont("times", "normal");
+    doc.setFontSize(7);
+    doc.setTextColor(110, 110, 110);
+    doc.text(subtitle, x + boxW / 2, y + 20, { align: "center" });
+  };
+
+  const drawParagraph = (
+    text: string,
+    options?: { color?: [number, number, number]; indent?: number; size?: number; bold?: boolean },
+  ) => {
+    const size = options?.size ?? 10.5;
+    const indent = options?.indent ?? 0;
+    const width = CONTENT_W - indent;
+    const lines = wrapText(doc, text, width);
+    const lineHeight = size * 0.45;
+    ensureSpace(lines.length * lineHeight + 2, "To'liq matn");
+    doc.setFont("times", options?.bold ? "bold" : "normal");
+    doc.setFontSize(size);
+    doc.setTextColor(...(options?.color ?? [30, 30, 30]));
+    doc.text(lines, MARGIN_X + indent, y);
+    y += lines.length * lineHeight + 1.5;
   };
 
   drawHeader();
   y = 22;
 
-  // ═══════════════════════════════════════════════════════════
-  // SAHIFA 1 — XULOSA
-  // ═══════════════════════════════════════════════════════════
+  doc.setFont("times", "bold");
+  doc.setFontSize(18);
+  doc.setTextColor(68, 20, 18);
+  doc.text("HUJJAT TEKSHIRISH NATIJALARI", W / 2, y + 2, { align: "center" });
+  y += 10;
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
-  doc.setTextColor(10, 37, 64);
-  doc.text("Hujjat tekshirish natijalari", MARGIN_X, y + 4);
+  doc.setDrawColor(186, 186, 186);
+  doc.setLineWidth(0.25);
+  doc.rect(MARGIN_X, y, CONTENT_W, 30);
+  doc.addImage(qrDataUrl, "PNG", W - MARGIN_X - 24, y + 4, 20, 20);
+
+  doc.setFont("times", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(50, 50, 50);
+  doc.text("HUJJAT TO'G'RISIDAGI MA'LUMOTLAR", MARGIN_X + 3, y + 5);
+
+  const infoRows: Array<[string, string]> = [
+    ["Tekshiruvchi", data.authorName || "Ko'rsatilmagan"],
+    ["Hujjat turi", getDocTypeLabel(data.docType)],
+    ["Fayl nomi", data.fileName],
+    ["Tekshirilgan sana", formatDate(data.date)],
+    ["Til", data.detectedLanguage.toUpperCase()],
+    ["Gaplar soni", `${data.sentencesAnalyzed}`],
+    ["So'zlar soni", `${data.wordCount.toLocaleString()}`],
+  ];
+
+  let infoY = y + 10;
+  infoRows.forEach(([label, value]) => {
+    doc.setFont("times", "bold");
+    doc.setFontSize(9);
+    doc.text(`${sanitize(label)}:`, MARGIN_X + 3, infoY);
+    doc.setFont("times", "normal");
+    const text = wrapText(doc, value, 112);
+    doc.text(text[0] || "", MARGIN_X + 37, infoY);
+    infoY += 4.2;
+  });
+
+  doc.setFont("times", "italic");
+  doc.setFontSize(7);
+  doc.setTextColor(110, 110, 110);
+  doc.text("QR orqali hisobot haqiqiyligini tekshirish", W - MARGIN_X - 14, y + 26, { align: "center" });
+  y += 38;
+
+  const originalityColor: [number, number, number] =
+    data.originalityPercent >= 70 ? [34, 139, 34] : data.originalityPercent >= 50 ? [181, 101, 29] : [193, 18, 31];
+
+  drawMetricCard(MARGIN_X, "ORIGINALLIK", `${data.originalityPercent}%`, "Original matn ulushi", originalityColor);
+  drawMetricCard(MARGIN_X + (CONTENT_W - 8) / 3 + 4, "O'ZLASHTIRIB OLISHLAR", `${data.plagiarismPercent}%`, "Mos tushgan qism", [193, 18, 31]);
+  drawMetricCard(MARGIN_X + ((CONTENT_W - 8) / 3 + 4) * 2, "AI MATN", `${data.aiPercent}%`, "AI ehtimoli", [132, 53, 142]);
+  y += 30;
+
+  doc.setFont("times", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(75, 75, 75);
+  const explanation = `Originallik — boshqa manbalarda topilmagan matn ulushi. O'zlashtirib olishlar — manbalarga yaqin yoki mos tushgan qismlar. Hisobot namunaviy tekshiruv jadvali va matn ichidagi aniq belgilashlarni ko'rsatadi.`;
+  doc.text(wrapText(doc, explanation, CONTENT_W), MARGIN_X, y);
   y += 12;
 
-  // Meta ma'lumot bloki
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(80, 80, 80);
-  const docLabel = getDocTypeLabel(data.docType);
-  const meta = [
-    ["Tekshiruvchi:", data.authorName || "Ko'rsatilmagan"],
-    ["Hujjat turi:", docLabel],
-    ["Fayl nomi:", data.fileName],
-    ["Tekshirilgan sana:", formatDate(data.date)],
-    ["Til:", data.detectedLanguage.toUpperCase()],
-    ["So'zlar / Jumlalar:", `${data.wordCount.toLocaleString()} / ${data.sentencesAnalyzed}`],
-  ];
-  for (const [k, v] of meta) {
-    doc.setFont("helvetica", "bold");
-    doc.text(sanitize(k), MARGIN_X, y);
-    doc.setFont("helvetica", "normal");
-    doc.text(sanitize(v), MARGIN_X + 38, y);
-    y += 4.5;
-  }
+  doc.setFont("times", "bold");
+  doc.setFontSize(12);
+  doc.setTextColor(68, 20, 18);
+  doc.text(`MANBALAR RO'YXATI (${data.sources.length})`, MARGIN_X, y);
   y += 3;
 
-  // QR kod (o'ng yuqori)
-  doc.addImage(qrDataUrl, "PNG", W - MARGIN_X - 22, 22, 22, 22);
-  doc.setFontSize(7);
-  doc.setTextColor(100, 100, 100);
-  doc.text("Haqiqiyligini tekshirish", W - MARGIN_X - 11, 47, { align: "center" });
-
-  // ─────── KATTA NATIJA KARTOCHKALARI ───────
-  const cardY = y + 2;
-  const cardH = 28;
-  const cardW = (CONTENT_W - 6) / 3;
-
-  const drawCard = (
-    x: number,
-    label: string,
-    value: string,
-    color: [number, number, number],
-    sub: string,
-  ) => {
-    // ramka
-    doc.setFillColor(248, 250, 252);
-    doc.rect(x, cardY, cardW, cardH, "F");
-    doc.setDrawColor(220, 220, 220);
-    doc.setLineWidth(0.2);
-    doc.rect(x, cardY, cardW, cardH);
-    // label
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(100, 100, 100);
-    doc.text(label, x + cardW / 2, cardY + 5, { align: "center" });
-    // qiymat
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(22);
-    doc.setTextColor(...color);
-    doc.text(value, x + cardW / 2, cardY + 17, { align: "center" });
-    // sub
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7);
-    doc.setTextColor(120, 120, 120);
-    doc.text(sub, x + cardW / 2, cardY + 24, { align: "center" });
-  };
-
-  const origColor: [number, number, number] =
-    data.originalityPercent >= 70 ? [22, 163, 74] : data.originalityPercent >= 50 ? [217, 119, 6] : [220, 38, 38];
-
-  drawCard(MARGIN_X, "ORIGINALLIK", `${data.originalityPercent}%`, origColor, "Mustaqil yozilgan");
-  drawCard(MARGIN_X + cardW + 3, "PLAGIAT", `${data.plagiarismPercent}%`, [220, 38, 38], "Mos kelgan qism");
-  drawCard(MARGIN_X + (cardW + 3) * 2, "AI MATN", `${data.aiPercent}%`, [124, 58, 237], "Sun'iy intellekt");
-
-  y = cardY + cardH + 6;
-
-  // Originallik chizig'i
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.setTextColor(40, 40, 40);
-  doc.text("Originallik shkalasi", MARGIN_X, y);
-  y += 3;
-  const barH = 5;
-  doc.setFillColor(230, 230, 230);
-  doc.rect(MARGIN_X, y, CONTENT_W, barH, "F");
-  const origW = (CONTENT_W * data.originalityPercent) / 100;
-  doc.setFillColor(...origColor);
-  doc.rect(MARGIN_X, y, origW, barH, "F");
-  doc.setFillColor(220, 38, 38);
-  doc.rect(MARGIN_X + origW, y, CONTENT_W - origW, barH, "F");
-  y += barH + 2;
-  doc.setFontSize(7);
-  doc.setTextColor(80, 80, 80);
-  doc.text(`Original: ${data.originalityPercent}%`, MARGIN_X, y + 2);
-  doc.text(`Plagiat: ${data.plagiarismPercent}%`, W - MARGIN_X, y + 2, { align: "right" });
-  y += 7;
-
-  // ─────── MANBALAR JADVALI ───────
-  ensureSpace(20);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  doc.setTextColor(10, 37, 64);
-  doc.text(`Topilgan manbalar (${data.sources.length})`, MARGIN_X, y);
-  y += 2;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(100, 100, 100);
-  doc.text(
-    "Hujjatdagi qaysi qism qaysi manbadan ekanligi keyingi sahifalarda rangli belgilangan.",
-    MARGIN_X,
-    y + 4,
-  );
-  y += 8;
-
-  // Jadval header
-  const colNo = 8;
-  const colMatch = 14;
-  const colTitle = CONTENT_W - colNo - colMatch - 32;
-  const colModule = 32;
-
-  doc.setFillColor(10, 37, 64);
-  doc.rect(MARGIN_X, y, CONTENT_W, 6, "F");
-  doc.setFont("helvetica", "bold");
+  doc.setFillColor(123, 22, 27);
+  doc.rect(MARGIN_X, y, CONTENT_W, 7, "F");
+  doc.setFont("times", "bold");
   doc.setFontSize(8);
   doc.setTextColor(255, 255, 255);
-  doc.text("№", MARGIN_X + 2, y + 4);
-  doc.text("Mos %", MARGIN_X + colNo + 2, y + 4);
-  doc.text("Manba", MARGIN_X + colNo + colMatch + 2, y + 4);
-  doc.text("Qidiruv moduli", MARGIN_X + colNo + colMatch + colTitle + 2, y + 4);
-  y += 6;
+  doc.text("№", MARGIN_X + 2, y + 4.5);
+  doc.text("Ulushi", MARGIN_X + 16, y + 4.5);
+  doc.text("Manba", MARGIN_X + 32, y + 4.5);
+  doc.text("Qidiruv moduli", W - MARGIN_X - 40, y + 4.5);
+  y += 7;
 
   if (data.sources.length === 0) {
-    doc.setFont("helvetica", "italic");
-    doc.setFontSize(9);
-    doc.setTextColor(22, 163, 74);
-    doc.text(
-      "Hech qanday sezilarli mos manba topilmadi — matn yuqori darajada original.",
-      W / 2,
-      y + 8,
-      { align: "center" },
-    );
+    doc.setFont("times", "italic");
+    doc.setTextColor(34, 139, 34);
+    doc.setFontSize(10);
+    doc.text("Sezilarli matnli moslik topilmadi.", W / 2, y + 8, { align: "center" });
     y += 16;
   } else {
-    data.sources.forEach((src, i) => {
-      ensureSpace(14);
-      const rowH = 11;
-      // Zebra
-      if (i % 2 === 0) {
-        doc.setFillColor(248, 250, 252);
-        doc.rect(MARGIN_X, y, CONTENT_W, rowH, "F");
+    data.sources.forEach((source, index) => {
+      const rowTop = y;
+      const sourceTitle = sanitize(source.title || source.url);
+      const sourceUrl = sanitize(source.url);
+      const module = sanitize(source.module || source.source || "Web");
+      const titleLines = wrapText(doc, sourceTitle, 80);
+      const urlLines = wrapText(doc, sourceUrl, 80).slice(0, 2);
+      const moduleLines = wrapText(doc, module, 36).slice(0, 3);
+      const rowHeight = Math.max(11, 4 + (titleLines.length + urlLines.length) * 3.8, 4 + moduleLines.length * 3.8);
+      ensureSpace(rowHeight + 2);
+
+      if (index % 2 === 0) {
+        doc.setFillColor(250, 248, 245);
+        doc.rect(MARGIN_X, rowTop, CONTENT_W, rowHeight, "F");
       }
-      // Rang chap chiziqcha (manba rangi)
-      const c = colorFor(i);
-      doc.setFillColor(...c);
-      doc.rect(MARGIN_X, y, 1.5, rowH, "F");
+      const sourceColor = colorFor(index);
+      doc.setFillColor(...sourceColor);
+      doc.rect(MARGIN_X, rowTop, 1.6, rowHeight, "F");
 
-      // №
-      doc.setFont("helvetica", "bold");
+      doc.setFont("times", "bold");
+      doc.setTextColor(45, 45, 45);
       doc.setFontSize(8);
-      doc.setTextColor(60, 60, 60);
-      doc.text(`[${String(i + 1).padStart(2, "0")}]`, MARGIN_X + 2, y + 4);
+      doc.text(`[${String(index + 1).padStart(2, "0")}]`, MARGIN_X + 2.5, rowTop + 4.5);
 
-      // Mos %
-      const matchColor: [number, number, number] =
-        src.match >= 50 ? [220, 38, 38] : src.match >= 20 ? [217, 119, 6] : [100, 100, 100];
-      doc.setFillColor(...matchColor);
-      doc.roundedRect(MARGIN_X + colNo, y + 1.5, 12, 5, 1, 1, "F");
+      doc.setFillColor(...sourceColor);
+      doc.roundedRect(MARGIN_X + 13, rowTop + 1.8, 14, 5.4, 1, 1, "F");
       doc.setTextColor(255, 255, 255);
-      doc.setFontSize(7);
-      doc.text(`${src.match}%`, MARGIN_X + colNo + 6, y + 5, { align: "center" });
+      doc.setFontSize(7.5);
+      doc.text(`${source.match}%`, MARGIN_X + 20, rowTop + 5.5, { align: "center" });
 
-      // Title + url
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8);
-      doc.setTextColor(20, 20, 20);
-      const title = sanitize(src.title || "Manba");
-      const titleLines = doc.splitTextToSize(title, colTitle - 4);
-      doc.text(titleLines[0] || "", MARGIN_X + colNo + colMatch + 2, y + 4);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(6.5);
+      doc.setFont("times", "bold");
+      doc.setTextColor(30, 30, 30);
+      doc.setFontSize(8.5);
+      doc.text(titleLines, MARGIN_X + 32, rowTop + 4.3);
+      doc.setFont("times", "normal");
       doc.setTextColor(37, 99, 235);
-      const urlShort = src.url.length > 80 ? src.url.slice(0, 78) + "..." : src.url;
-      doc.text(urlShort, MARGIN_X + colNo + colMatch + 2, y + 8);
-      doc.setTextColor(100, 100, 100);
-      doc.text(`[${src.source || "Web"}]`, MARGIN_X + colNo + colMatch + 2, y + 10.5);
+      doc.setFontSize(6.5);
+      doc.text(urlLines, MARGIN_X + 32, rowTop + 4.3 + titleLines.length * 3.6);
 
-      // Module
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7);
-      doc.setTextColor(80, 80, 80);
-      const modLines = doc.splitTextToSize(sanitize(src.module || "—"), colModule - 2);
-      doc.text(modLines.slice(0, 2), MARGIN_X + colNo + colMatch + colTitle + 2, y + 4);
+      doc.setFont("times", "normal");
+      doc.setTextColor(85, 85, 85);
+      doc.setFontSize(7.2);
+      doc.text(moduleLines, W - MARGIN_X - 40, rowTop + 4.3);
 
-      y += rowH;
+      y += rowHeight + 1;
     });
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // SAHIFA 2+ — TO'LIQ MATN (RANGLI BELGILANGAN)
-  // ═══════════════════════════════════════════════════════════
-
-  newPage();
-
-  doc.setFont("helvetica", "bold");
+  newPage("Belgilangan to'liq matn");
+  doc.setFont("times", "bold");
   doc.setFontSize(14);
-  doc.setTextColor(10, 37, 64);
-  doc.text("Hujjatning to'liq matni", MARGIN_X, y + 2);
-  y += 7;
+  doc.setTextColor(68, 20, 18);
+  doc.text("TO'LIQ MATN VA MANBA BELGILARI", MARGIN_X, y + 1);
+  y += 8;
 
-  // Legenda
-  doc.setFillColor(254, 242, 242);
-  doc.setDrawColor(220, 38, 38);
-  doc.setLineWidth(0.3);
-  doc.rect(MARGIN_X, y, CONTENT_W, 12, "FD");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  doc.setTextColor(40, 40, 40);
-  doc.text("Belgilash tizimi:", MARGIN_X + 2, y + 4);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(7);
-  doc.setTextColor(60, 60, 60);
-  doc.text(
-    "Qizil/rangli matn — boshqa manbadan topilgan qism. [01], [02] ... — manbalar ro'yxatidagi raqam.",
-    MARGIN_X + 2,
-    y + 8,
-  );
-  doc.text(
-    "Qora matn — hujjatning original (mustaqil yozilgan) qismi.",
-    MARGIN_X + 2,
-    y + 11,
-  );
-  y += 16;
+  doc.setDrawColor(193, 18, 31);
+  doc.setFillColor(255, 247, 247);
+  doc.rect(MARGIN_X, y, CONTENT_W, 16, "FD");
+  doc.setFont("times", "bold");
+  doc.setFontSize(8.5);
+  doc.setTextColor(70, 70, 70);
+  doc.text("Belgilash tartibi", MARGIN_X + 3, y + 4.5);
+  doc.setFont("times", "normal");
+  doc.setFontSize(7.5);
+  doc.text(wrapText(doc, "Qizil rang bilan ajratilgan matn boshqa manbalarga yaqin bo'lgan qism. Har bir bo'lak yonidagi [01], [02] kabi kodlar yuqoridagi manbalar jadvalidagi raqamga mos keladi.", CONTENT_W - 6), MARGIN_X + 3, y + 8.5);
+  y += 22;
 
-  // Annotated matn
-  const annotated = annotateText(data.analyzedText, data.matchedSentences, sourceUrlToIndex);
+  const annotatedBlocks = annotateTextBlocks(data.analyzedText, data.matchedSentences, sourceUrlToIndex);
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  const lineH = 4.2;
+  annotatedBlocks.forEach((block) => {
+    const matched = block.sourceIndex >= 0;
+    const blockColor = matched ? colorFor(block.sourceIndex) : [30, 30, 30] as [number, number, number];
 
-  // X kursori (chap), satr bo'yicha so'z-so'z chizamiz (rangli jumla uchun)
-  let x = MARGIN_X;
-  const rightEdge = W - MARGIN_X;
-
-  const writeWord = (word: string, color: [number, number, number], underline: boolean) => {
-    doc.setTextColor(...color);
-    const ww = doc.getTextWidth(word + " ");
-    if (x + ww > rightEdge) {
-      x = MARGIN_X;
-      y += lineH;
-      ensureSpace(lineH);
+    if (block.isHeading) {
+      ensureSpace(8, "Belgilangan to'liq matn");
+      doc.setFont("times", "bold");
+      doc.setFontSize(11.5);
+      doc.setTextColor(50, 50, 50);
+      doc.text(wrapText(doc, block.text, CONTENT_W), MARGIN_X, y);
+      y += 6.5;
+      return;
     }
-    doc.text(word, x, y);
-    if (underline) {
-      doc.setDrawColor(...color);
-      doc.setLineWidth(0.2);
-      doc.line(x, y + 0.8, x + doc.getTextWidth(word), y + 0.8);
+
+    if (matched) {
+      doc.setFillColor(...blockColor);
+      doc.roundedRect(MARGIN_X, y - 1.5, 16, 5.5, 1, 1, "F");
+      doc.setFont("times", "bold");
+      doc.setFontSize(7.5);
+      doc.setTextColor(255, 255, 255);
+      doc.text(`[${String(block.sourceIndex + 1).padStart(2, "0")}]`, MARGIN_X + 8, y + 2, { align: "center" });
+
+      if (block.match > 0) {
+        doc.setTextColor(...blockColor);
+        doc.setFont("times", "italic");
+        doc.setFontSize(7.5);
+        doc.text(`${block.match}% mos`, MARGIN_X + 20, y + 2);
+      }
+      y += 6;
     }
-    x += ww;
-  };
 
-  ensureSpace(lineH);
+    drawParagraph(block.text, {
+      color: matched ? blockColor : [30, 30, 30],
+      size: 10.5,
+    });
 
-  for (const chunk of annotated) {
-    const color = colorFor(chunk.sourceIndex);
-    const isMatched = chunk.sourceIndex >= 0;
-    // Manba raqami marker (boshida)
-    if (isMatched) {
-      doc.setFont("helvetica", "bold");
-      writeWord(`[${String(chunk.sourceIndex + 1).padStart(2, "0")}]`, color, false);
-      doc.setFont("helvetica", "normal");
+    if (matched && block.sourceTitle) {
+      doc.setFont("times", "italic");
+      doc.setFontSize(7.5);
+      doc.setTextColor(110, 110, 110);
+      doc.text(wrapText(doc, `Manba: ${block.sourceTitle}`, CONTENT_W - 4), MARGIN_X + 4, y);
+      y += 4.5;
     }
-    const words = sanitize(chunk.text).split(/\s+/);
-    for (const w of words) {
-      if (!w) continue;
-      writeWord(w, color, isMatched);
-    }
-  }
-
-  // ═══════════════════════════════════════════════════════════
-  // OXIRGI SAHIFA — STATISTIKA / IMZO
-  // ═══════════════════════════════════════════════════════════
-
-  newPage();
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.setTextColor(10, 37, 64);
-  doc.text("Tekshiruv statistikasi va xulosa", MARGIN_X, y + 2);
-  y += 10;
-
-  // Statistika quti
-  const statRows: Array<[string, string]> = [
-    ["Tekshirilgan jumlalar soni", `${data.sentencesAnalyzed}`],
-    ["Manbaga mos kelgan jumlalar", `${data.matchedSentences.length}`],
-    ["Qidirilgan manbalar (ko'rilgan)", `${data.sourcesChecked}`],
-    ["Topilgan mos manbalar", `${data.sources.length}`],
-    ["Qidiruv modullari soni", `15 ta`],
-  ];
-  doc.setDrawColor(200, 200, 200);
-  doc.setLineWidth(0.2);
-  doc.rect(MARGIN_X, y, CONTENT_W, statRows.length * 7 + 2);
-  statRows.forEach(([k, v], i) => {
-    const ry = y + 2 + i * 7;
-    if (i % 2 === 0) {
-      doc.setFillColor(248, 250, 252);
-      doc.rect(MARGIN_X + 0.2, ry - 1.5, CONTENT_W - 0.4, 7, "F");
-    }
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.setTextColor(70, 70, 70);
-    doc.text(sanitize(k), MARGIN_X + 3, ry + 3);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(10, 37, 64);
-    doc.text(sanitize(v), W - MARGIN_X - 3, ry + 3, { align: "right" });
   });
-  y += statRows.length * 7 + 8;
 
-  // Xulosa matni
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  doc.setTextColor(10, 37, 64);
-  doc.text("Yakuniy xulosa", MARGIN_X, y);
-  y += 5;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.setTextColor(40, 40, 40);
+  newPage("Yakuniy xulosa");
+  doc.setFont("times", "bold");
+  doc.setFontSize(14);
+  doc.setTextColor(68, 20, 18);
+  doc.text("YAKUNIY XULOSA", MARGIN_X, y + 1);
+  y += 9;
+
+  doc.setDrawColor(186, 186, 186);
+  doc.rect(MARGIN_X, y, CONTENT_W, 42);
+  const statRows: Array<[string, string]> = [
+    ["Tekshirilgan gaplar soni", `${data.sentencesAnalyzed}`],
+    ["Moslik topilgan bo'laklar", `${data.matchedSentences.length}`],
+    ["Ko'rilgan manbalar", `${data.sourcesChecked}`],
+    ["Topilgan manbalar", `${data.sources.length}`],
+    ["Originallik", `${data.originalityPercent}%`],
+    ["AI ehtimoli", `${data.aiPercent}%`],
+  ];
+
+  statRows.forEach(([label, value], index) => {
+    const rowY = y + 3 + index * 6.3;
+    if (index % 2 === 0) {
+      doc.setFillColor(250, 248, 245);
+      doc.rect(MARGIN_X + 0.3, rowY - 2.5, CONTENT_W - 0.6, 6, "F");
+    }
+    doc.setFont("times", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(65, 65, 65);
+    doc.text(label, MARGIN_X + 3, rowY + 1);
+    doc.setFont("times", "bold");
+    doc.setTextColor(68, 20, 18);
+    doc.text(value, W - MARGIN_X - 3, rowY + 1, { align: "right" });
+  });
+  y += 50;
+
   const conclusion =
     data.originalityPercent >= 70
-      ? `Hujjatning originallik darajasi (${data.originalityPercent}%) belgilangan me'yorga (70%) javob beradi. Tekshiruv ${data.sources.length} ta manbada amalga oshirildi va ${data.matchedSentences.length} ta jumlada o'xshashlik topildi. Mazkur ish antiplagiat tekshiruvidan muvaffaqiyatli o'tdi.`
-      : `Diqqat: hujjatning originallik darajasi (${data.originalityPercent}%) belgilangan me'yordan (70%) past. ${data.matchedSentences.length} ta jumla tashqi manbalardan topildi. Yuqorida belgilangan rangli qismlarni qayta ishlash va o'z so'zlaringiz bilan qayta yozish tavsiya etiladi.`;
-  const lines = doc.splitTextToSize(sanitize(conclusion), CONTENT_W);
-  doc.text(lines, MARGIN_X, y);
-  y += lines.length * 4.5 + 8;
+      ? `Hujjatning originallik darajasi ${data.originalityPercent}% bo'lib, maqbul me'yorga javob beradi. Topilgan mos qismlar yuqorida manbalar kesimida ko'rsatildi. Qizil bilan ajratilgan bo'laklar qayta ko'rib chiqilsa, hujjat yanada mustahkam akademik ko'rinishga ega bo'ladi.`
+      : `Hujjatning originallik darajasi ${data.originalityPercent}% bo'lib, qayta ishlash tavsiya etiladi. Yuqorida qizil bilan ajratilgan qismlar va manba kodlari asosida har bir bo'lakni alohida tahrirlash yoki to'g'ri iqtibos bilan berish kerak.`;
 
-  // Imzo qatori
+  drawParagraph(conclusion, { size: 10.5 });
+
   doc.setDrawColor(120, 120, 120);
-  doc.setLineWidth(0.3);
-  doc.line(MARGIN_X, H - 30, MARGIN_X + 60, H - 30);
-  doc.setFont("helvetica", "italic");
+  doc.line(MARGIN_X, H - 34, MARGIN_X + 62, H - 34);
+  doc.setFont("times", "italic");
   doc.setFontSize(8);
   doc.setTextColor(100, 100, 100);
-  doc.text("Antiplagiat-Edu tizimi rasmiy tasdiqladi", MARGIN_X, H - 26);
-  doc.text(`Sana: ${formatDate(data.date)}`, MARGIN_X, H - 22);
-
-  // O'ngda QR
-  doc.addImage(qrDataUrl, "PNG", W - MARGIN_X - 22, H - 38, 22, 22);
-  doc.setFontSize(7);
-  doc.text("Tekshirish", W - MARGIN_X - 11, H - 14, { align: "center" });
-
-  // Total pages — barcha sahifalarga yozish (skip - hozir ID yetarli)
-  // (jsPDF da retro-update qilish murakkab — bo'sh qoldiramiz)
+  doc.text("Antiplagiat-Edu tizimi tomonidan tasdiqlangan", MARGIN_X, H - 29);
+  doc.text(`Sana: ${formatDate(data.date)}`, MARGIN_X, H - 24);
+  doc.addImage(qrDataUrl, "PNG", W - MARGIN_X - 24, H - 42, 22, 22);
+  doc.text("Tekshirish", W - MARGIN_X - 13, H - 16, { align: "center" });
 
   doc.save(`hisobot-${data.reportId}.pdf`);
   return { reportId: data.reportId, verifyUrl };
