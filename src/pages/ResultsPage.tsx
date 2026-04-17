@@ -25,6 +25,9 @@ const ResultsPage = () => {
     databasesUsed?: string[];
     sources?: Array<{ url: string; title?: string; source?: string; match: number; snippet?: string }>;
     matchedSentences?: Array<{ sentence: string; match: number; sourceUrl: string; sourceTitle: string }>;
+    moduleBreakdown?: Array<{ module: string; hits: number; topMatch: number }>;
+    extraModules?: Array<{ module: string; hits: number; topMatch: number; description: string; examples: string[] }>;
+    detectedLanguage?: string;
   } | null;
 
   const originalityPercent = state?.originalityPercent ?? 72;
@@ -33,9 +36,12 @@ const ResultsPage = () => {
   const wordCount = state?.wordCount ?? 0;
   const sentencesAnalyzed = state?.sentencesAnalyzed ?? 0;
   const sourcesChecked = state?.sourcesChecked ?? 0;
-  const databasesUsed = state?.databasesUsed ?? ["Crossref", "OpenAlex", "Wikipedia", "Google Books", "Archive.org"];
+  const databasesUsed = state?.databasesUsed ?? [];
   const sources = state?.sources ?? [];
   const matchedSentences = state?.matchedSentences ?? [];
+  const moduleBreakdown = state?.moduleBreakdown ?? [];
+  const extraModules = state?.extraModules ?? [];
+  const detectedLanguage = state?.detectedLanguage ?? "en";
 
   const [authorName, setAuthorName] = useState("");
   const [certGenerated, setCertGenerated] = useState(false);
