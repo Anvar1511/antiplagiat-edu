@@ -115,23 +115,31 @@ const CheckPage = () => {
   };
 
   const extractTextFromFile = async (file: File): Promise<string> => {
-    // For now, read text content. For DOCX/PDF, we extract what we can.
-    if (file.name.endsWith(".pdf")) {
-      // Simple text extraction - read as text
-      return await file.text();
+    if (file.name.toLowerCase().endsWith(".pdf")) {
+      const pdfjs = await import("pdfjs-dist");
+      // @ts-ignore - worker URL import
+      const workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+      pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
+      let fullText = "";
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        fullText += content.items.map((it: any) => it.str).join(" ") + "\n";
+      }
+      return fullText.trim();
     }
-    // For docx, read raw text (basic extraction)
-    const arrayBuffer = await file.arrayBuffer();
-    const uint8Array = new Uint8Array(arrayBuffer);
-    // Extract text between XML tags in docx
-    const decoder = new TextDecoder();
-    const rawText = decoder.decode(uint8Array);
-    // Simple regex to extract text from docx XML
-    const textParts = rawText.match(/<w:t[^>]*>([^<]+)<\/w:t>/g);
-    if (textParts) {
-      return textParts.map(t => t.replace(/<[^>]+>/g, "")).join(" ");
+
+    if (file.name.toLowerCase().endsWith(".docx")) {
+      const mammoth = await import("mammoth");
+      const arrayBuffer = await file.arrayBuffer();
+      const result = await mammoth.extractRawText({ arrayBuffer });
+      return result.value.trim();
     }
-    return rawText.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+
+    return await file.text();
   };
 
   const handleStartCheck = async () => {
