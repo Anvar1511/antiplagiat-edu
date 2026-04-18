@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { CheckCircle2, XCircle, Loader2, FileText, Calendar, Hash, ShieldCheck } from "lucide-react";
+import { CheckCircle2, XCircle, Loader2, FileText, Calendar, Hash, ShieldCheck, Download, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -14,6 +14,8 @@ interface VerifyResult {
   originality_percent: number | null;
   ai_percent: number | null;
   created_at: string;
+  user_id: string;
+  author_name: string | null;
 }
 
 const VerifyPage = () => {
@@ -21,6 +23,7 @@ const VerifyPage = () => {
   const [loading, setLoading] = useState(true);
   const [result, setResult] = useState<VerifyResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const verify = async () => {
@@ -33,7 +36,7 @@ const VerifyPage = () => {
       try {
         const { data, error: dbError } = await supabase
           .from("check_history")
-          .select("id, file_name, doc_type, originality_percent, ai_percent, created_at")
+          .select("id, file_name, doc_type, originality_percent, ai_percent, created_at, user_id, author_name")
           .eq("id", reportId)
           .maybeSingle();
 
@@ -41,7 +44,19 @@ const VerifyPage = () => {
         if (!data) {
           setError("Bunday hisobot topilmadi. ID noto'g'ri yoki bekor qilingan bo'lishi mumkin.");
         } else {
-          setResult(data);
+          const row = data as unknown as VerifyResult;
+          setResult(row);
+          // Sertifikat PDF havolasi (public bucket) — {user_id}/{cert_id}.pdf
+          const path = `${row.user_id}/${row.id}.pdf`;
+          const { data: pub } = supabase.storage.from("certificates").getPublicUrl(path);
+          if (pub?.publicUrl) {
+            try {
+              const head = await fetch(pub.publicUrl, { method: "HEAD" });
+              if (head.ok) setPdfUrl(pub.publicUrl);
+            } catch {
+              // ignore
+            }
+          }
         }
       } catch (e) {
         console.error(e);
@@ -143,7 +158,39 @@ const VerifyPage = () => {
                       </div>
                       <p className="font-mono text-xs break-all">{result.id}</p>
                     </div>
+
+                    {result.author_name && (
+                      <div className="bg-muted/30 rounded-lg p-4 sm:col-span-2">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+                          <User className="w-3.5 h-3.5" />
+                          MUALLIF
+                        </div>
+                        <p className="font-medium text-sm">{result.author_name}</p>
+                      </div>
+                    )}
                   </div>
+
+                  {pdfUrl && (
+                    <div className="border border-border rounded-lg overflow-hidden">
+                      <div className="bg-muted/40 px-4 py-3 flex items-center justify-between gap-3 border-b border-border">
+                        <div className="flex items-center gap-2 text-sm font-medium">
+                          <FileText className="w-4 h-4 text-primary" />
+                          Rasmiy sertifikat
+                        </div>
+                        <Button asChild size="sm" variant="outline" className="gap-1.5">
+                          <a href={pdfUrl} download={`sertifikat-${result.id}.pdf`} target="_blank" rel="noreferrer">
+                            <Download className="w-3.5 h-3.5" />
+                            Yuklab olish
+                          </a>
+                        </Button>
+                      </div>
+                      <iframe
+                        src={pdfUrl}
+                        title="Sertifikat"
+                        className="w-full h-[600px] bg-white"
+                      />
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="border border-border rounded-lg p-4 text-center">

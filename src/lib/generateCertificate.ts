@@ -56,7 +56,10 @@ const formatDateLong = (raw: string): string => {
   return `${y}-yil ${d}-${MONTHS[mo - 1]}`;
 };
 
-export const generateCertificate = async (data: CertificateData) => {
+export const generateCertificate = async (
+  data: CertificateData,
+  options?: { skipDownload?: boolean }
+) => {
   // PORTRAIT (rasmiy hujjat shaklida — A4 vertikal, notarial guvohnoma kabi)
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const w = 210;
@@ -400,6 +403,9 @@ export const generateCertificate = async (data: CertificateData) => {
     { align: "center" },
   );
 
-  doc.save(`sertifikat-${data.certificateId}.pdf`);
-  return { certificateId: data.certificateId, verifyUrl };
+  if (!options?.skipDownload) {
+    doc.save(`sertifikat-${data.certificateId}.pdf`);
+  }
+  const blob = doc.output("blob");
+  return { certificateId: data.certificateId, verifyUrl, blob };
 };
