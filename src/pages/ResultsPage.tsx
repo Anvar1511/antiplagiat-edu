@@ -530,10 +530,14 @@ const ResultsPage = () => {
                       className="w-full gap-2 bg-success hover:bg-success/90"
                       size="lg"
                       onClick={handleGenerateCert}
-                      disabled={!authorName.trim()}
+                      disabled={!authorName.trim() || generatingCert}
                     >
-                      <Award className="h-5 w-5" />
-                      Sertifikatni yuklab olish (Bepul)
+                      {generatingCert ? (
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                      ) : (
+                        <Award className="h-5 w-5" />
+                      )}
+                      {generatingCert ? "Yaratilmoqda..." : "Sertifikatni yuklab olish (Bepul)"}
                     </Button>
                   </div>
                 ) : (
