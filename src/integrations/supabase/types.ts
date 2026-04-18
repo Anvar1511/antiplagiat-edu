@@ -65,6 +65,8 @@ export type Database = {
       check_history: {
         Row: {
           ai_percent: number | null
+          author_name: string | null
+          certificate_url: string | null
           created_at: string
           doc_type: string
           file_name: string
@@ -75,6 +77,8 @@ export type Database = {
         }
         Insert: {
           ai_percent?: number | null
+          author_name?: string | null
+          certificate_url?: string | null
           created_at?: string
           doc_type: string
           file_name: string
@@ -85,6 +89,8 @@ export type Database = {
         }
         Update: {
           ai_percent?: number | null
+          author_name?: string | null
+          certificate_url?: string | null
           created_at?: string
           doc_type?: string
           file_name?: string
