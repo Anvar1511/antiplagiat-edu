@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { CheckCircle2, XCircle, Loader2, FileText, Calendar, Hash, ShieldCheck } from "lucide-react";
+import { CheckCircle2, XCircle, Loader2, FileText, Calendar, Hash, ShieldCheck, Download, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -14,6 +14,8 @@ interface VerifyResult {
   originality_percent: number | null;
   ai_percent: number | null;
   created_at: string;
+  user_id: string;
+  author_name: string | null;
 }
 
 const VerifyPage = () => {
