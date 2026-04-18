@@ -158,7 +158,39 @@ const VerifyPage = () => {
                       </div>
                       <p className="font-mono text-xs break-all">{result.id}</p>
                     </div>
+
+                    {result.author_name && (
+                      <div className="bg-muted/30 rounded-lg p-4 sm:col-span-2">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+                          <User className="w-3.5 h-3.5" />
+                          MUALLIF
+                        </div>
+                        <p className="font-medium text-sm">{result.author_name}</p>
+                      </div>
+                    )}
                   </div>
+
+                  {pdfUrl && (
+                    <div className="border border-border rounded-lg overflow-hidden">
+                      <div className="bg-muted/40 px-4 py-3 flex items-center justify-between gap-3 border-b border-border">
+                        <div className="flex items-center gap-2 text-sm font-medium">
+                          <FileText className="w-4 h-4 text-primary" />
+                          Rasmiy sertifikat
+                        </div>
+                        <Button asChild size="sm" variant="outline" className="gap-1.5">
+                          <a href={pdfUrl} download={`sertifikat-${result.id}.pdf`} target="_blank" rel="noreferrer">
+                            <Download className="w-3.5 h-3.5" />
+                            Yuklab olish
+                          </a>
+                        </Button>
+                      </div>
+                      <iframe
+                        src={pdfUrl}
+                        title="Sertifikat"
+                        className="w-full h-[600px] bg-white"
+                      />
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="border border-border rounded-lg p-4 text-center">
