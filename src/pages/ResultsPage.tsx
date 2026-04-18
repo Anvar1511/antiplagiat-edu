@@ -8,6 +8,8 @@ import { generateCertificate, getDocTypeLabel } from "@/lib/generateCertificate"
 import { generateDetailedReport } from "@/lib/generateDetailedReport";
 import { generateShareImage } from "@/lib/generateShareImage";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
@@ -49,11 +51,13 @@ const ResultsPage = () => {
   const analyzedText = state?.analyzedText ?? "";
 
   const { toast } = useToast();
+  const { user } = useAuth();
   const [authorName, setAuthorName] = useState("");
   const [certGenerated, setCertGenerated] = useState(false);
   const [certId, setCertId] = useState("");
   const [verifyUrl, setVerifyUrl] = useState("");
   const [generatingReport, setGeneratingReport] = useState(false);
+  const [generatingCert, setGeneratingCert] = useState(false);
 
   const docTypeLabel = getDocTypeLabel(state?.docType || "other");
 
@@ -67,19 +71,84 @@ const ResultsPage = () => {
 
   const handleGenerateCert = async () => {
     if (!authorName.trim()) return;
-    const id = `APE-${Date.now().toString(36).toUpperCase()}`;
-    const result = await generateCertificate({
-      fileName: state?.fileName || "document.docx",
-      docType: docTypeLabel,
-      originalityPercent,
-      aiPercent,
-      date: new Date().toLocaleDateString("uz-UZ", { year: "numeric", month: "long", day: "numeric" }),
-      certificateId: id,
-      authorName: authorName.trim(),
-    });
-    setCertId(result.certificateId);
-    setVerifyUrl(result.verifyUrl);
-    setCertGenerated(true);
+    if (!user) {
+      toast({
+        title: "Tizimga kiring",
+        description: "Sertifikat olish uchun avval tizimga kiring.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setGeneratingCert(true);
+    try {
+      // 1) check_history yozuvi yaratamiz — UUID = sertifikat ID
+      const { data: history, error: histErr } = await supabase
+        .from("check_history")
+        .insert({
+          user_id: user.id,
+          file_name: state?.fileName || "document.docx",
+          doc_type: state?.docType || "other",
+          originality_percent: originalityPercent,
+          ai_percent: aiPercent,
+          price: 0,
+          author_name: authorName.trim(),
+        })
+        .select("id")
+        .single();
+
+      if (histErr || !history) throw histErr || new Error("Yozuv yaratilmadi");
+
+      const id = history.id;
+
+      // 2) PDF generatsiya (avtomatik yuklanmaydi — biz qo'lda yuklaymiz)
+      const result = await generateCertificate({
+        fileName: state?.fileName || "document.docx",
+        docType: docTypeLabel,
+        originalityPercent,
+        aiPercent,
+        date: new Date().toLocaleDateString("uz-UZ", { year: "numeric", month: "long", day: "numeric" }),
+        certificateId: id,
+        authorName: authorName.trim(),
+      }, { skipDownload: true });
+
+      // 3) Storage'ga yuklash: {user_id}/{cert_id}.pdf (public bucket)
+      const path = `${user.id}/${id}.pdf`;
+      const { error: upErr } = await supabase.storage
+        .from("certificates")
+        .upload(path, result.blob, {
+          contentType: "application/pdf",
+          upsert: true,
+        });
+      if (upErr) {
+        console.error("Upload error:", upErr);
+        toast({
+          title: "Diqqat",
+          description: "Sertifikat yuklab olindi, lekin QR orqali ko'rsatish uchun saqlanmadi.",
+          variant: "destructive",
+        });
+      }
+
+      // 4) Brauzerga ham yuklab beramiz
+      const blobUrl = URL.createObjectURL(result.blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = `sertifikat-${id}.pdf`;
+      a.click();
+      URL.revokeObjectURL(blobUrl);
+
+      setCertId(id);
+      setVerifyUrl(result.verifyUrl);
+      setCertGenerated(true);
+    } catch (e: any) {
+      console.error("Cert generation error:", e);
+      toast({
+        title: "Xatolik",
+        description: e?.message || "Sertifikat yaratishda xatolik yuz berdi.",
+        variant: "destructive",
+      });
+    } finally {
+      setGeneratingCert(false);
+    }
   };
 
   const getShareImageData = async () => {
