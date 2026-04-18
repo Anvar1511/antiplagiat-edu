@@ -35,7 +35,7 @@ const VerifyPage = () => {
       try {
         const { data, error: dbError } = await supabase
           .from("check_history")
-          .select("id, file_name, doc_type, originality_percent, ai_percent, created_at")
+          .select("id, file_name, doc_type, originality_percent, ai_percent, created_at, user_id, author_name")
           .eq("id", reportId)
           .maybeSingle();
 
@@ -43,7 +43,19 @@ const VerifyPage = () => {
         if (!data) {
           setError("Bunday hisobot topilmadi. ID noto'g'ri yoki bekor qilingan bo'lishi mumkin.");
         } else {
-          setResult(data);
+          const row = data as unknown as VerifyResult;
+          setResult(row);
+          // Sertifikat PDF havolasi (public bucket) — {user_id}/{cert_id}.pdf
+          const path = `${row.user_id}/${row.id}.pdf`;
+          const { data: pub } = supabase.storage.from("certificates").getPublicUrl(path);
+          if (pub?.publicUrl) {
+            try {
+              const head = await fetch(pub.publicUrl, { method: "HEAD" });
+              if (head.ok) setPdfUrl(pub.publicUrl);
+            } catch {
+              // ignore
+            }
+          }
         }
       } catch (e) {
         console.error(e);
