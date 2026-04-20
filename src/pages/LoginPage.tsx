@@ -83,8 +83,8 @@ const LoginPage = () => {
 
   // New user: verify OTP + create account with password
   const handleRegister = async () => {
-    if (otp.length !== 6) {
-      toast({ title: "Xato", description: "6 raqamli kodni kiriting", variant: "destructive" });
+    if (otp.length !== 5) {
+      toast({ title: "Xato", description: "5 raqamli kodni kiriting", variant: "destructive" });
       return;
     }
     if (password.length < 6) {
@@ -202,9 +202,9 @@ const LoginPage = () => {
                     type="text"
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                    placeholder="123456"
+                    placeholder="12345"
                     className="pl-10 text-center text-lg tracking-widest"
-                    maxLength={6}
+                    maxLength={5}
                   />
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">{phone} raqamiga yuborildi</p>
