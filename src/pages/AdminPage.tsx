@@ -47,11 +47,25 @@ interface UserRow {
 }
 
 const defaultPrices = {
-  referat: 5000,
-  kursach: 10000,
-  diplom: 20000,
-  magistr: 30000,
-  ai_check: 3000,
+  course: 30000,
+  diploma_graduate: 45000,
+  diploma_master: 45000,
+  essay: 20000,
+  article: 20000,
+  slides: 20000,
+  thesis: 20000,
+  other: 25000,
+};
+
+const priceLabels: Record<string, string> = {
+  course: "Kurs ishi",
+  diploma_graduate: "Bitiruv malakaviy ish",
+  diploma_master: "Magistrlik dissertatsiyasi",
+  essay: "Esse",
+  article: "Ilmiy maqola",
+  slides: "Taqdimot (slayd)",
+  thesis: "Tezis",
+  other: "Boshqalar (DOC, PPT va b.)",
 };
 
 const AdminPage = () => {
