@@ -188,6 +188,19 @@ export type Database = {
         }
         Returns: boolean
       }
+      verify_certificate: {
+        Args: { _id: string }
+        Returns: {
+          ai_percent: number
+          author_name: string
+          created_at: string
+          doc_type: string
+          file_name: string
+          id: string
+          originality_percent: number
+          user_id: string
+        }[]
+      }
     }
     Enums: {
       app_role: "admin" | "user"
