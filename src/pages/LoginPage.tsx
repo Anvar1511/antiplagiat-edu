@@ -1,82 +1,118 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Phone, ArrowRight, Shield, Loader2 } from "lucide-react";
+import { Phone, ArrowRight, Shield, Loader2, Lock, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
+type Mode = "phone" | "password" | "register-otp";
+
+const phoneToEmail = (phone: string) =>
+  `${phone.replace("+", "")}@antiplagiat-edu.uz`;
+
 const LoginPage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [phone, setPhone] = useState("+998");
+  const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
-  const [step, setStep] = useState<"phone" | "otp">("phone");
+  const [mode, setMode] = useState<Mode>("phone");
+  const [isNewUser, setIsNewUser] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleSendOTP = async () => {
+  // Step 1: check if phone exists -> route to login or register
+  const handlePhoneNext = async () => {
     if (phone.length < 13) {
       toast({ title: "Xato", description: "Telefon raqamni to'liq kiriting", variant: "destructive" });
       return;
     }
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("send-otp", {
-        body: { phone },
-      });
+      const { data, error } = await supabase.functions.invoke("check-phone", { body: { phone } });
+      if (error) throw error;
 
-      if (error) {
-        toast({ title: "Xato", description: "SMS yuborishda xatolik yuz berdi", variant: "destructive" });
-        setLoading(false);
-        return;
+      if (data?.exists) {
+        // Existing user -> ask password
+        setIsNewUser(false);
+        setMode("password");
+      } else {
+        // New user -> send OTP for first-time registration
+        const { data: sendData, error: sendErr } = await supabase.functions.invoke("send-otp", {
+          body: { phone },
+        });
+        if (sendErr || sendData?.error) {
+          toast({
+            title: "Xato",
+            description: sendData?.error || "SMS yuborishda xatolik",
+            variant: "destructive",
+          });
+          setLoading(false);
+          return;
+        }
+        setIsNewUser(true);
+        setMode("register-otp");
+        toast({ title: "Kod yuborildi", description: "SMS kodni kiriting" });
       }
-
-      if (data?.error) {
-        toast({ title: "Xato", description: data.error, variant: "destructive" });
-        setLoading(false);
-        return;
-      }
-
-      toast({ title: "Kod yuborildi", description: "SMS kodni kiriting" });
-      setStep("otp");
-    } catch {
+    } catch (e) {
       toast({ title: "Xato", description: "Tarmoq xatosi", variant: "destructive" });
     }
     setLoading(false);
   };
 
-  const handleVerifyOTP = async () => {
-    if (otp.length < 6) {
-      toast({ title: "Xato", description: "6 raqamli kodni kiriting", variant: "destructive" });
+  // Existing user login with password
+  const handlePasswordLogin = async () => {
+    if (password.length < 6) {
+      toast({ title: "Xato", description: "Parol kamida 6 ta belgi", variant: "destructive" });
       return;
     }
     setLoading(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("verify-otp", {
-        body: { phone, code: otp },
-      });
-
-      if (error || data?.error) {
-        toast({ title: "Xato", description: data?.error || "Tasdiqlashda xatolik", variant: "destructive" });
-        setLoading(false);
-        return;
-      }
-
-      if (data?.session) {
-        // Set session from the returned tokens
-        await supabase.auth.setSession({
-          access_token: data.session.access_token,
-          refresh_token: data.session.refresh_token,
-        });
-
-        toast({ title: "Muvaffaqiyat!", description: "Tizimga kirdingiz" });
-        navigate("/");
-      }
-    } catch {
-      toast({ title: "Xato", description: "Tarmoq xatosi", variant: "destructive" });
+    const { error } = await supabase.auth.signInWithPassword({
+      email: phoneToEmail(phone),
+      password,
+    });
+    if (error) {
+      toast({ title: "Xato", description: "Telefon yoki parol noto'g'ri", variant: "destructive" });
+      setLoading(false);
+      return;
     }
-    setLoading(false);
+    toast({ title: "Muvaffaqiyat!", description: "Tizimga kirdingiz" });
+    navigate("/");
+  };
+
+  // New user: verify OTP + create account with password
+  const handleRegister = async () => {
+    if (otp.length !== 6) {
+      toast({ title: "Xato", description: "6 raqamli kodni kiriting", variant: "destructive" });
+      return;
+    }
+    if (password.length < 6) {
+      toast({ title: "Xato", description: "Parol kamida 6 ta belgi bo'lsin", variant: "destructive" });
+      return;
+    }
+    setLoading(true);
+    const { data, error } = await supabase.functions.invoke("verify-otp", {
+      body: { phone, code: otp, password },
+    });
+    if (error || data?.error) {
+      toast({ title: "Xato", description: data?.error || "Tasdiqlashda xatolik", variant: "destructive" });
+      setLoading(false);
+      return;
+    }
+    // Auto sign-in after successful registration
+    const { error: signErr } = await supabase.auth.signInWithPassword({
+      email: phoneToEmail(phone),
+      password,
+    });
+    if (signErr) {
+      toast({ title: "Xato", description: "Avtomatik kirish xato. Qaytadan kiring.", variant: "destructive" });
+      setMode("password");
+      setLoading(false);
+      return;
+    }
+    toast({ title: "Muvaffaqiyat!", description: "Ro'yxatdan o'tdingiz" });
+    navigate("/");
   };
 
   return (
@@ -90,14 +126,20 @@ const LoginPage = () => {
           <div className="mb-4 inline-flex rounded-full bg-primary/10 p-3">
             <Shield className="h-8 w-8 text-primary" />
           </div>
-          <h1 className="text-2xl font-bold">Kirish</h1>
+          <h1 className="text-2xl font-bold">
+            {mode === "phone" ? "Kirish / Ro'yxatdan o'tish" : isNewUser ? "Ro'yxatdan o'tish" : "Kirish"}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Telefon raqamingiz orqali tizimga kiring
+            {mode === "phone"
+              ? "Telefon raqamingizni kiriting"
+              : isNewUser
+                ? "SMS kod va yangi parol o'rnating"
+                : "Parolingizni kiriting"}
           </p>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-          {step === "phone" ? (
+          {mode === "phone" && (
             <div className="space-y-4">
               <div>
                 <label className="mb-1.5 block text-sm font-medium">Telefon raqam</label>
@@ -114,31 +156,78 @@ const LoginPage = () => {
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">Masalan: +998901234567</p>
               </div>
-              <Button className="w-full gap-2" onClick={handleSendOTP} disabled={loading}>
+              <Button className="w-full gap-2" onClick={handlePhoneNext} disabled={loading}>
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-                Kodni yuborish
+                Davom etish
               </Button>
             </div>
-          ) : (
+          )}
+
+          {mode === "password" && (
+            <div className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-sm font-medium">Parol</label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Parolingiz"
+                    className="pl-10"
+                    onKeyDown={(e) => e.key === "Enter" && handlePasswordLogin()}
+                  />
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{phone}</p>
+              </div>
+              <Button className="w-full" onClick={handlePasswordLogin} disabled={loading}>
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Kirish"}
+              </Button>
+              <button
+                onClick={() => { setMode("phone"); setPassword(""); }}
+                className="w-full text-center text-sm text-muted-foreground hover:text-foreground"
+              >
+                ← Raqamni o'zgartirish
+              </button>
+            </div>
+          )}
+
+          {mode === "register-otp" && (
             <div className="space-y-4">
               <div>
                 <label className="mb-1.5 block text-sm font-medium">SMS kod</label>
-                <Input
-                  type="text"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                  placeholder="123456"
-                  className="text-center text-lg tracking-widest"
-                  maxLength={6}
-                />
-                <p className="mt-1 text-xs text-muted-foreground">{phone} raqamiga yuborilgan kodni kiriting</p>
+                <div className="relative">
+                  <KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    type="text"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                    placeholder="123456"
+                    className="pl-10 text-center text-lg tracking-widest"
+                    maxLength={6}
+                  />
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{phone} raqamiga yuborildi</p>
               </div>
-              <Button className="w-full gap-2" onClick={handleVerifyOTP} disabled={loading}>
-                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Tasdiqlash
+              <div>
+                <label className="mb-1.5 block text-sm font-medium">Yangi parol</label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Kamida 6 ta belgi"
+                    className="pl-10"
+                  />
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">Keyingi safar parol bilan kirasiz</p>
+              </div>
+              <Button className="w-full" onClick={handleRegister} disabled={loading}>
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Ro'yxatdan o'tish"}
               </Button>
               <button
-                onClick={() => { setStep("phone"); setOtp(""); }}
+                onClick={() => { setMode("phone"); setOtp(""); setPassword(""); }}
                 className="w-full text-center text-sm text-muted-foreground hover:text-foreground"
               >
                 ← Raqamni o'zgartirish
