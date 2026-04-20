@@ -306,7 +306,7 @@ const AdminPage = () => {
                 <div className="grid gap-4 sm:grid-cols-2">
                   {Object.entries(prices).map(([key, val]) => (
                     <div key={key}>
-                      <Label className="capitalize">{key.replace("_", " ")}</Label>
+                      <Label>{priceLabels[key] || key}</Label>
                       <Input
                         type="number"
                         value={val}
