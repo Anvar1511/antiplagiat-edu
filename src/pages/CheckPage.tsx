@@ -282,8 +282,23 @@ const CheckPage = () => {
 
       if (error) throw error;
 
-      // Mark free check as used (only when signed in and was free-eligible)
-      if (user && isFreeEligible) {
+      const wasFree = testMode || isFreeEligible;
+      const priceCharged = wasFree ? 0 : (selectedDoc?.priceNum || 0);
+
+      // Save to check history
+      if (user) {
+        await supabase.from("check_history").insert({
+          user_id: user.id,
+          file_name: file.name,
+          doc_type: selectedDoc?.label || docType,
+          originality_percent: data.originalityPercent ?? null,
+          ai_percent: data.aiPercent ?? null,
+          price: priceCharged,
+        });
+      }
+
+      // Mark free check as used (only when signed in and was free-eligible, not test mode/admin)
+      if (user && isFreeEligible && !testMode) {
         await supabase
           .from("profiles")
           .update({ free_ai_used: true })
