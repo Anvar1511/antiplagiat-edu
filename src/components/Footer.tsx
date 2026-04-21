@@ -1,4 +1,5 @@
 import logo from "@/assets/logo-full.png";
+import { MessageCircle } from "lucide-react";
 
 const Footer = () => {
   return (
@@ -9,8 +10,17 @@ const Footer = () => {
             <img src={logo} alt="antiplagiat-edu.uz" className="h-6 w-6" />
             <span className="font-semibold">antiplagiat-edu.uz</span>
           </div>
+          <a
+            href="https://t.me/janob_targetolog_anvar"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 rounded-full border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-secondary transition-colors"
+          >
+            <MessageCircle className="h-4 w-4 text-primary" />
+            Support: @janob_targetolog_anvar
+          </a>
           <p className="text-sm text-muted-foreground">
-            © {new Date().getFullYear()} antiplagiat-edu.uz — Barcha huquqlar himoyalangan
+            © {new Date().getFullYear()} antiplagiat-edu.uz
           </p>
         </div>
       </div>
