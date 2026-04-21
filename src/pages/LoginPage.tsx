@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Phone, ArrowRight, Shield, Loader2, Lock, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,8 @@ const phoneToEmail = (phone: string) =>
 
 const LoginPage = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectTo = searchParams.get("redirect") || "/";
   const { toast } = useToast();
   const [phone, setPhone] = useState("+998");
   const [password, setPassword] = useState("");
@@ -78,7 +80,7 @@ const LoginPage = () => {
       return;
     }
     toast({ title: "Muvaffaqiyat!", description: "Tizimga kirdingiz" });
-    navigate("/");
+    navigate(redirectTo);
   };
 
   // New user: verify OTP + create account with password
@@ -112,7 +114,7 @@ const LoginPage = () => {
       return;
     }
     toast({ title: "Muvaffaqiyat!", description: "Ro'yxatdan o'tdingiz" });
-    navigate("/");
+    navigate(redirectTo);
   };
 
   return (

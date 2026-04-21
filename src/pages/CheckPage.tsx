@@ -37,7 +37,7 @@ const CheckPage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { testMode } = useTestMode();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [step, setStep] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [docType, setDocType] = useState<string | null>(null);
@@ -48,6 +48,13 @@ const CheckPage = () => {
   const [checking, setChecking] = useState(false);
   const [receiptVerified, setReceiptVerified] = useState(false);
   const [freeUsed, setFreeUsed] = useState<boolean | null>(null);
+
+  // Require login before using the checker
+  useEffect(() => {
+    if (!authLoading && !user) {
+      navigate("/login?redirect=/check", { replace: true });
+    }
+  }, [authLoading, user, navigate]);
 
   useEffect(() => {
     const fetchFreeStatus = async () => {
