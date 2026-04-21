@@ -80,7 +80,7 @@ const LoginPage = () => {
       return;
     }
     toast({ title: "Muvaffaqiyat!", description: "Tizimga kirdingiz" });
-    navigate("/");
+    navigate(redirectTo);
   };
 
   // New user: verify OTP + create account with password
@@ -114,7 +114,7 @@ const LoginPage = () => {
       return;
     }
     toast({ title: "Muvaffaqiyat!", description: "Ro'yxatdan o'tdingiz" });
-    navigate("/");
+    navigate(redirectTo);
   };
 
   return (
