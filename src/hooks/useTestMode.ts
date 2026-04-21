@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
 
 export const useTestMode = () => {
-  const [testMode, setTestMode] = useState<boolean>(true);
+  const { user } = useAuth();
+  const { isAdmin, loading: adminLoading } = useIsAdmin();
+  const [dbTestMode, setDbTestMode] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -14,12 +18,14 @@ export const useTestMode = () => {
       .maybeSingle()
       .then(({ data }) => {
         if (mounted) {
-          setTestMode(data?.value === true);
+          setDbTestMode(data?.value === true);
           setLoading(false);
         }
       });
     return () => { mounted = false; };
   }, []);
 
-  return { testMode, loading };
+  // Admins always get free checks regardless of the global test mode
+  const testMode = isAdmin || dbTestMode;
+  return { testMode, loading: loading || adminLoading, isAdmin };
 };
