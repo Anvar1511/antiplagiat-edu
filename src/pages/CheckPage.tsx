@@ -473,7 +473,6 @@ const CheckPage = () => {
                       }`}
                     >
                       <span className="font-medium">{dt.label}</span>
-                      <span className="text-sm font-semibold text-primary">{dt.price} UZS</span>
                     </button>
                   ))}
                 </div>
@@ -489,11 +488,6 @@ const CheckPage = () => {
                     : "To'lovga o'tish"}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
-                {testMode && (
-                  <p className="mt-3 text-center text-xs text-success">
-                    🎁 Test rejimi yoqilgan — to'lovsiz tekshiriladi
-                  </p>
-                )}
                 {!testMode && isFreeEligible && (
                   <p className="mt-3 text-center text-xs text-success">
                     🎁 Birinchi tekshiruv bepul — to'lovsiz tekshiriladi
