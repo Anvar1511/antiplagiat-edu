@@ -13,10 +13,9 @@ import { useAuth } from "@/contexts/AuthContext";
 const CARD_NUMBER = "5614 6822 0313 4871";
 const CARD_HOLDER = "Mavlonov Oybek";
 
-// Payme: 27,000 so'm = 2,700,000 tiyin
+// Payme: 27,000 so'm = 2,700,000 tiyin (single fixed price for all checks)
 const PAYME_AMOUNT_TIYIN = 2_700_000;
-// Get this from Payme cabinet → app_settings later. For now read from env-injected value.
-const PAYME_MERCHANT_ID = (import.meta.env.VITE_PAYME_MERCHANT_ID as string) || "";
+const PAYME_PRICE_LABEL = "27,000";
 
 const docTypes = [
   { id: "course", label: "Kurs ishi", price: "30,000", priceNum: 30000 },
@@ -53,6 +52,8 @@ const CheckPage = () => {
   const [checking, setChecking] = useState(false);
   const [receiptVerified, setReceiptVerified] = useState(false);
   const [freeUsed, setFreeUsed] = useState<boolean | null>(null);
+  const [paidChecks, setPaidChecks] = useState<number>(0);
+  const [paymeMerchantId, setPaymeMerchantId] = useState<string>("");
 
   // Require login before using the checker
   useEffect(() => {
@@ -65,19 +66,37 @@ const CheckPage = () => {
     const fetchFreeStatus = async () => {
       if (!user) {
         setFreeUsed(null);
+        setPaidChecks(0);
         return;
       }
       const { data } = await supabase
         .from("profiles")
-        .select("free_ai_used")
+        .select("free_ai_used, paid_checks")
         .eq("user_id", user.id)
         .maybeSingle();
       setFreeUsed(Boolean(data?.free_ai_used));
+      setPaidChecks(Number(data?.paid_checks ?? 0));
     };
     fetchFreeStatus();
   }, [user]);
 
+  // Load Payme MERCHANT_ID from app_settings (admin sets it once)
+  useEffect(() => {
+    supabase
+      .from("app_settings")
+      .select("value")
+      .eq("key", "payme_merchant_id")
+      .maybeSingle()
+      .then(({ data }) => {
+        const v = data?.value;
+        if (typeof v === "string") setPaymeMerchantId(v);
+        else if (v && typeof (v as any).id === "string") setPaymeMerchantId((v as any).id);
+      });
+  }, []);
+
   const isFreeEligible = freeUsed === false;
+  const hasPaidCredit = paidChecks > 0;
+  const canCheckForFree = testMode || isFreeEligible || hasPaidCredit;
 
   const isAcceptedFile = (name: string) =>
     ACCEPTED_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext));
