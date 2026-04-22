@@ -18,14 +18,14 @@ const PAYME_AMOUNT_TIYIN = 2_700_000;
 const PAYME_PRICE_LABEL = "27,000";
 
 const docTypes = [
-  { id: "course", label: "Kurs ishi", price: "30,000", priceNum: 30000 },
-  { id: "diploma_graduate", label: "Bitiruv malakaviy ish", price: "45,000", priceNum: 45000 },
-  { id: "diploma_master", label: "Magistrlik dissertatsiyasi", price: "45,000", priceNum: 45000 },
-  { id: "essay", label: "Esse", price: "20,000", priceNum: 20000 },
-  { id: "article", label: "Ilmiy maqola", price: "20,000", priceNum: 20000 },
-  { id: "slides", label: "Taqdimot (slayd)", price: "20,000", priceNum: 20000 },
-  { id: "thesis", label: "Tezis", price: "20,000", priceNum: 20000 },
-  { id: "other", label: "Boshqalar (DOC, PPT, PPTX va b.)", price: "25,000", priceNum: 25000 },
+  { id: "course", label: "Kurs ishi", price: "27,000", priceNum: 27000 },
+  { id: "diploma_graduate", label: "Bitiruv malakaviy ish", price: "27,000", priceNum: 27000 },
+  { id: "diploma_master", label: "Magistrlik dissertatsiyasi", price: "27,000", priceNum: 27000 },
+  { id: "essay", label: "Esse", price: "27,000", priceNum: 27000 },
+  { id: "article", label: "Ilmiy maqola", price: "27,000", priceNum: 27000 },
+  { id: "slides", label: "Taqdimot (slayd)", price: "27,000", priceNum: 27000 },
+  { id: "thesis", label: "Tezis", price: "27,000", priceNum: 27000 },
+  { id: "other", label: "Boshqalar (DOC, PPT, PPTX va b.)", price: "27,000", priceNum: 27000 },
 ];
 
 const ACCEPTED_EXTENSIONS = [".pdf", ".docx", ".doc", ".ppt", ".pptx", ".odt", ".rtf", ".txt"];
