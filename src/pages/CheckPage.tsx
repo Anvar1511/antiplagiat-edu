@@ -13,6 +13,10 @@ import { useAuth } from "@/contexts/AuthContext";
 const CARD_NUMBER = "5614 6822 0313 4871";
 const CARD_HOLDER = "Mavlonov Oybek";
 
+// Payme: 27,000 so'm = 2,700,000 tiyin (single fixed price for all checks)
+const PAYME_AMOUNT_TIYIN = 2_700_000;
+const PAYME_PRICE_LABEL = "27,000";
+
 const docTypes = [
   { id: "course", label: "Kurs ishi", price: "30,000", priceNum: 30000 },
   { id: "diploma_graduate", label: "Bitiruv malakaviy ish", price: "45,000", priceNum: 45000 },
@@ -48,6 +52,8 @@ const CheckPage = () => {
   const [checking, setChecking] = useState(false);
   const [receiptVerified, setReceiptVerified] = useState(false);
   const [freeUsed, setFreeUsed] = useState<boolean | null>(null);
+  const [paidChecks, setPaidChecks] = useState<number>(0);
+  const [paymeMerchantId, setPaymeMerchantId] = useState<string>("");
 
   // Require login before using the checker
   useEffect(() => {
@@ -60,19 +66,41 @@ const CheckPage = () => {
     const fetchFreeStatus = async () => {
       if (!user) {
         setFreeUsed(null);
+        setPaidChecks(0);
         return;
       }
       const { data } = await supabase
         .from("profiles")
-        .select("free_ai_used")
+        .select("free_ai_used, paid_checks")
         .eq("user_id", user.id)
         .maybeSingle();
       setFreeUsed(Boolean(data?.free_ai_used));
+      setPaidChecks(Number(data?.paid_checks ?? 0));
     };
     fetchFreeStatus();
+    // Re-fetch when user returns to the tab (e.g. after Payme payment)
+    const onFocus = () => fetchFreeStatus();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   }, [user]);
 
+  // Load Payme MERCHANT_ID from app_settings (admin sets it once)
+  useEffect(() => {
+    supabase
+      .from("app_settings")
+      .select("value")
+      .eq("key", "payme_merchant_id")
+      .maybeSingle()
+      .then(({ data }) => {
+        const v = data?.value;
+        if (typeof v === "string") setPaymeMerchantId(v);
+        else if (v && typeof (v as any).id === "string") setPaymeMerchantId((v as any).id);
+      });
+  }, []);
+
   const isFreeEligible = freeUsed === false;
+  const hasPaidCredit = paidChecks > 0;
+  const canCheckForFree = testMode || isFreeEligible || hasPaidCredit;
 
   const isAcceptedFile = (name: string) =>
     ACCEPTED_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext));
@@ -304,6 +332,13 @@ const CheckPage = () => {
           .update({ free_ai_used: true })
           .eq("user_id", user.id);
         setFreeUsed(true);
+      } else if (user && !testMode && !isFreeEligible && hasPaidCredit) {
+        // Consume one paid credit
+        await supabase
+          .from("profiles")
+          .update({ paid_checks: Math.max(0, paidChecks - 1) })
+          .eq("user_id", user.id);
+        setPaidChecks((p) => Math.max(0, p - 1));
       }
 
       navigate("/results", {
@@ -447,10 +482,10 @@ const CheckPage = () => {
                   className="mt-8 w-full gap-2"
                   size="lg"
                   disabled={!docType || checking}
-                  onClick={() => (testMode || isFreeEligible) ? handleStartCheck() : setStep(2)}
+                  onClick={() => canCheckForFree ? handleStartCheck() : setStep(2)}
                 >
-                  {testMode || isFreeEligible
-                    ? (checking ? "Tekshirilmoqda..." : "Bepul tekshirishni boshlash")
+                  {canCheckForFree
+                    ? (checking ? "Tekshirilmoqda..." : (hasPaidCredit && !testMode && !isFreeEligible ? "Tekshirishni boshlash" : "Bepul tekshirishni boshlash"))
                     : "To'lovga o'tish"}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -462,6 +497,11 @@ const CheckPage = () => {
                 {!testMode && isFreeEligible && (
                   <p className="mt-3 text-center text-xs text-success">
                     🎁 Birinchi tekshiruv bepul — to'lovsiz tekshiriladi
+                  </p>
+                )}
+                {!testMode && !isFreeEligible && hasPaidCredit && (
+                  <p className="mt-3 text-center text-xs text-success">
+                    ✅ Sizda {paidChecks} ta to'langan tekshiruv mavjud
                   </p>
                 )}
               </motion.div>
@@ -490,12 +530,43 @@ const CheckPage = () => {
                     <div className="border-t border-border pt-2 flex justify-between">
                       <span className="font-medium">Jami:</span>
                       <span className="text-lg font-bold text-primary">
-                        {docTypes.find((d) => d.id === docType)?.price} UZS
+                        {PAYME_PRICE_LABEL} UZS
                       </span>
                     </div>
                   </div>
 
                   <div className="space-y-3">
+                    {/* Payme online checkout — recommended */}
+                    <div className="rounded-xl border-2 border-success/40 bg-success/5 p-5">
+                      <div className="flex items-center gap-2 mb-3 justify-center">
+                        <CreditCard className="h-5 w-5 text-success" />
+                        <span className="font-semibold text-success">Payme orqali onlayn to'lov (tavsiya etiladi)</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground text-center mb-3">
+                        To'lov tasdiqlangach, hisobingizga avtomatik 1 ta tekshiruv qo'shiladi — chek yuklash shart emas.
+                      </p>
+                      <Button
+                        className="w-full gap-2 bg-success hover:bg-success/90 text-primary-foreground"
+                        size="lg"
+                        disabled={!user || !paymeMerchantId}
+                        onClick={() => {
+                          if (!user || !paymeMerchantId) return;
+                          // Build Payme checkout URL: base64( "m=MID;ac.user_id=UUID;a=AMOUNT;c=CALLBACK" )
+                          const callback = `${window.location.origin}/check`;
+                          const raw = `m=${paymeMerchantId};ac.user_id=${user.id};a=${PAYME_AMOUNT_TIYIN};c=${callback}`;
+                          const encoded = btoa(raw);
+                          window.location.href = `https://checkout.paycom.uz/${encoded}`;
+                        }}
+                      >
+                        {paymeMerchantId ? "Payme orqali to'lash — 27,000 so'm" : "Payme sozlanmagan (admin sozlashi kerak)"}
+                      </Button>
+                    </div>
+
+                    <div className="relative my-4">
+                      <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
+                      <div className="relative flex justify-center"><span className="bg-background px-3 text-xs text-muted-foreground">yoki karta orqali</span></div>
+                    </div>
+
                     {/* Card transfer */}
                     <div className="rounded-xl border-2 border-primary/30 bg-primary/5 p-5">
                       <div className="flex items-center gap-2 mb-3 justify-center">
