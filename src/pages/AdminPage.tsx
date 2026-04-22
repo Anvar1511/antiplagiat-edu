@@ -81,6 +81,8 @@ const AdminPage = () => {
   const [checks, setChecks] = useState<CheckRow[]>([]);
   const [users, setUsers] = useState<UserRow[]>([]);
   const [tab, setTab] = useState<"stats" | "checks" | "users" | "settings">("stats");
+  const [userFilter, setUserFilter] = useState<string | null>(null);
+  const [checkSearch, setCheckSearch] = useState("");
 
   useEffect(() => {
     if (!isAdmin) return;
