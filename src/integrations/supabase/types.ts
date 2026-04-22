@@ -101,6 +101,57 @@ export type Database = {
         }
         Relationships: []
       }
+      payme_transactions: {
+        Row: {
+          amount: number
+          cancel_time: number
+          create_time: number
+          created_at: string
+          id: string
+          paycom_time: number
+          paycom_time_datetime: string
+          paycom_transaction_id: string
+          perform_time: number
+          reason: number | null
+          receipt_id: string | null
+          state: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          cancel_time?: number
+          create_time?: number
+          created_at?: string
+          id?: string
+          paycom_time: number
+          paycom_time_datetime: string
+          paycom_transaction_id: string
+          perform_time?: number
+          reason?: number | null
+          receipt_id?: string | null
+          state?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          cancel_time?: number
+          create_time?: number
+          created_at?: string
+          id?: string
+          paycom_time?: number
+          paycom_time_datetime?: string
+          paycom_transaction_id?: string
+          perform_time?: number
+          reason?: number | null
+          receipt_id?: string | null
+          state?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       phone_otps: {
         Row: {
           code: string
@@ -133,6 +184,7 @@ export type Database = {
           created_at: string
           free_ai_used: boolean
           id: string
+          paid_checks: number
           phone: string | null
           updated_at: string
           user_id: string
@@ -141,6 +193,7 @@ export type Database = {
           created_at?: string
           free_ai_used?: boolean
           id?: string
+          paid_checks?: number
           phone?: string | null
           updated_at?: string
           user_id: string
@@ -149,6 +202,7 @@ export type Database = {
           created_at?: string
           free_ai_used?: boolean
           id?: string
+          paid_checks?: number
           phone?: string | null
           updated_at?: string
           user_id?: string
