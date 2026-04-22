@@ -78,6 +78,10 @@ const CheckPage = () => {
       setPaidChecks(Number(data?.paid_checks ?? 0));
     };
     fetchFreeStatus();
+    // Re-fetch when user returns to the tab (e.g. after Payme payment)
+    const onFocus = () => fetchFreeStatus();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   }, [user]);
 
   // Load Payme MERCHANT_ID from app_settings (admin sets it once)
