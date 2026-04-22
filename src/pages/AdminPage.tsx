@@ -212,33 +212,93 @@ const AdminPage = () => {
           )}
 
           {tab === "checks" && (
-            <div className="rounded-xl border border-border overflow-hidden">
+            <div className="space-y-3">
+              <div className="flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between">
+                <Input
+                  placeholder="Fayl nomi yoki telefon bo'yicha qidirish..."
+                  value={checkSearch}
+                  onChange={(e) => setCheckSearch(e.target.value)}
+                  className="max-w-sm"
+                />
+                {userFilter && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="text-muted-foreground">Filter:</span>
+                    <span className="font-medium">
+                      {users.find((u) => u.user_id === userFilter)?.phone || userFilter.slice(0, 8)}
+                    </span>
+                    <Button size="sm" variant="ghost" onClick={() => setUserFilter(null)}>
+                      Tozalash
+                    </Button>
+                  </div>
+                )}
+              </div>
+              <div className="rounded-xl border border-border overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Fayl</TableHead>
+                    <TableHead>Muallif</TableHead>
+                    <TableHead>Telefon</TableHead>
                     <TableHead>Turi</TableHead>
                     <TableHead>Originallik</TableHead>
                     <TableHead>AI</TableHead>
                     <TableHead>Narx</TableHead>
                     <TableHead>Sana</TableHead>
+                    <TableHead className="text-right">Sertifikat</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {checks.length === 0 ? (
-                    <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">Tekshiruvlar yo'q</TableCell></TableRow>
-                  ) : checks.map((c) => (
+                  {(() => {
+                    const filtered = checks.filter((c) => {
+                      if (userFilter && c.user_id !== userFilter) return false;
+                      if (checkSearch.trim()) {
+                        const q = checkSearch.toLowerCase();
+                        const phone = users.find((u) => u.user_id === c.user_id)?.phone || "";
+                        return c.file_name.toLowerCase().includes(q) || phone.includes(q) || (c.author_name || "").toLowerCase().includes(q);
+                      }
+                      return true;
+                    });
+                    if (filtered.length === 0) {
+                      return (
+                        <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">Tekshiruvlar yo'q</TableCell></TableRow>
+                      );
+                    }
+                    return filtered.map((c) => {
+                      const phone = users.find((u) => u.user_id === c.user_id)?.phone || "—";
+                      return (
                     <TableRow key={c.id}>
-                      <TableCell className="max-w-[200px] truncate">{c.file_name}</TableCell>
-                      <TableCell>{c.doc_type}</TableCell>
+                      <TableCell className="max-w-[180px] truncate">{c.file_name}</TableCell>
+                      <TableCell className="max-w-[140px] truncate">{c.author_name || "—"}</TableCell>
+                      <TableCell className="font-mono text-xs">{phone}</TableCell>
+                      <TableCell>{priceLabels[c.doc_type] || c.doc_type}</TableCell>
                       <TableCell>{c.originality_percent ?? "-"}%</TableCell>
                       <TableCell>{c.ai_percent ?? "-"}%</TableCell>
                       <TableCell>{c.price.toLocaleString()}</TableCell>
                       <TableCell>{new Date(c.created_at).toLocaleDateString("uz-UZ")}</TableCell>
+                      <TableCell className="text-right">
+                        {c.certificate_url ? (
+                          <Button asChild size="sm" variant="outline">
+                            <a href={c.certificate_url} target="_blank" rel="noopener noreferrer">
+                              <ExternalLink className="h-3 w-3 mr-1" />
+                              Ochish
+                            </a>
+                          </Button>
+                        ) : (
+                          <Button asChild size="sm" variant="ghost">
+                            <a href={`/verify?id=${c.id}`} target="_blank" rel="noopener noreferrer">
+                              <Eye className="h-3 w-3 mr-1" />
+                              Verify
+                            </a>
+                          </Button>
+                        )}
+                      </TableCell>
                     </TableRow>
-                  ))}
+                      );
+                    });
+                  })()}
                 </TableBody>
               </Table>
+              </div>
             </div>
           )}
 
