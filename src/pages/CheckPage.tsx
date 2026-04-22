@@ -546,7 +546,7 @@ const CheckPage = () => {
                         To'lov tasdiqlangach, hisobingizga avtomatik 1 ta tekshiruv qo'shiladi — chek yuklash shart emas.
                       </p>
                       <Button
-                        className="w-full gap-2 bg-success hover:bg-success/90 text-success-foreground"
+                        className="w-full gap-2 bg-success hover:bg-success/90 text-primary-foreground"
                         size="lg"
                         disabled={!user || !paymeMerchantId}
                         onClick={() => {
