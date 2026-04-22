@@ -332,6 +332,16 @@ const AdminPage = () => {
                       <TableCell className="text-right">
                         <Button
                           size="sm"
+                          variant="outline"
+                          className="mr-2"
+                          onClick={() => { setUserFilter(u.user_id); setTab("checks"); }}
+                          disabled={u.checks_count === 0}
+                        >
+                          <FileCheck className="h-3 w-3 mr-1" />
+                          Tekshiruvlar
+                        </Button>
+                        <Button
+                          size="sm"
                           variant={u.banned ? "outline" : "destructive"}
                           onClick={() => toggleBan(u.user_id, u.banned)}
                         >
