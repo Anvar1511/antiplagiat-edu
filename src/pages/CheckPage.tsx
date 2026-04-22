@@ -13,6 +13,11 @@ import { useAuth } from "@/contexts/AuthContext";
 const CARD_NUMBER = "5614 6822 0313 4871";
 const CARD_HOLDER = "Mavlonov Oybek";
 
+// Payme: 27,000 so'm = 2,700,000 tiyin
+const PAYME_AMOUNT_TIYIN = 2_700_000;
+// Get this from Payme cabinet → app_settings later. For now read from env-injected value.
+const PAYME_MERCHANT_ID = (import.meta.env.VITE_PAYME_MERCHANT_ID as string) || "";
+
 const docTypes = [
   { id: "course", label: "Kurs ishi", price: "30,000", priceNum: 30000 },
   { id: "diploma_graduate", label: "Bitiruv malakaviy ish", price: "45,000", priceNum: 45000 },
