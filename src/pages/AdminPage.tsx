@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck } from "lucide-react";
+import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck, ExternalLink, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -36,6 +36,8 @@ interface CheckRow {
   ai_percent: number | null;
   created_at: string;
   user_id: string;
+  certificate_url: string | null;
+  author_name: string | null;
 }
 
 interface UserRow {
