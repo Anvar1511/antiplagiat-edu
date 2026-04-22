@@ -328,6 +328,13 @@ const CheckPage = () => {
           .update({ free_ai_used: true })
           .eq("user_id", user.id);
         setFreeUsed(true);
+      } else if (user && !testMode && !isFreeEligible && hasPaidCredit) {
+        // Consume one paid credit
+        await supabase
+          .from("profiles")
+          .update({ paid_checks: Math.max(0, paidChecks - 1) })
+          .eq("user_id", user.id);
+        setPaidChecks((p) => Math.max(0, p - 1));
       }
 
       navigate("/results", {
