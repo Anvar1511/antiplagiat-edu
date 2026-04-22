@@ -526,12 +526,43 @@ const CheckPage = () => {
                     <div className="border-t border-border pt-2 flex justify-between">
                       <span className="font-medium">Jami:</span>
                       <span className="text-lg font-bold text-primary">
-                        {docTypes.find((d) => d.id === docType)?.price} UZS
+                        {PAYME_PRICE_LABEL} UZS
                       </span>
                     </div>
                   </div>
 
                   <div className="space-y-3">
+                    {/* Payme online checkout — recommended */}
+                    <div className="rounded-xl border-2 border-success/40 bg-success/5 p-5">
+                      <div className="flex items-center gap-2 mb-3 justify-center">
+                        <CreditCard className="h-5 w-5 text-success" />
+                        <span className="font-semibold text-success">Payme orqali onlayn to'lov (tavsiya etiladi)</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground text-center mb-3">
+                        To'lov tasdiqlangach, hisobingizga avtomatik 1 ta tekshiruv qo'shiladi — chek yuklash shart emas.
+                      </p>
+                      <Button
+                        className="w-full gap-2 bg-success hover:bg-success/90 text-success-foreground"
+                        size="lg"
+                        disabled={!user || !paymeMerchantId}
+                        onClick={() => {
+                          if (!user || !paymeMerchantId) return;
+                          // Build Payme checkout URL: base64( "m=MID;ac.user_id=UUID;a=AMOUNT;c=CALLBACK" )
+                          const callback = `${window.location.origin}/check`;
+                          const raw = `m=${paymeMerchantId};ac.user_id=${user.id};a=${PAYME_AMOUNT_TIYIN};c=${callback}`;
+                          const encoded = btoa(raw);
+                          window.location.href = `https://checkout.paycom.uz/${encoded}`;
+                        }}
+                      >
+                        {paymeMerchantId ? "Payme orqali to'lash — 27,000 so'm" : "Payme sozlanmagan (admin sozlashi kerak)"}
+                      </Button>
+                    </div>
+
+                    <div className="relative my-4">
+                      <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
+                      <div className="relative flex justify-center"><span className="bg-background px-3 text-xs text-muted-foreground">yoki karta orqali</span></div>
+                    </div>
+
                     {/* Card transfer */}
                     <div className="rounded-xl border-2 border-primary/30 bg-primary/5 p-5">
                       <div className="flex items-center gap-2 mb-3 justify-center">
