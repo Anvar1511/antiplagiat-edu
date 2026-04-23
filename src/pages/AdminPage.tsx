@@ -131,7 +131,14 @@ const AdminPage = () => {
       .from("app_settings")
       .update({ value: val, updated_at: new Date().toISOString() })
       .eq("key", "test_mode");
-    if (error) toast({ title: "Xatolik", description: error.message, variant: "destructive" });
+    if (error) {
+      console.error("toggleTestMode error:", error);
+      toast({
+        title: "Xatolik",
+        description: error.message || error.details || error.hint || JSON.stringify(error),
+        variant: "destructive",
+      });
+    }
     else toast({ title: val ? "Test rejimi yoqildi" : "Pullik rejim yoqildi" });
   };
 
@@ -140,7 +147,14 @@ const AdminPage = () => {
       .from("app_settings")
       .update({ value: prices, updated_at: new Date().toISOString() })
       .eq("key", "prices");
-    if (error) toast({ title: "Xatolik", description: error.message, variant: "destructive" });
+    if (error) {
+      console.error("savePrices error:", error);
+      toast({
+        title: "Xatolik",
+        description: error.message || error.details || error.hint || JSON.stringify(error),
+        variant: "destructive",
+      });
+    }
     else toast({ title: "Narxlar saqlandi" });
   };
 
