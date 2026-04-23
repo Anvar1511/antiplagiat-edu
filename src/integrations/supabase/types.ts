@@ -101,6 +101,36 @@ export type Database = {
         }
         Relationships: []
       }
+      payme_invoices: {
+        Row: {
+          amount: number
+          created_at: string
+          expires_at: string
+          id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          expires_at?: string
+          id?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          expires_at?: string
+          id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       payme_transactions: {
         Row: {
           amount: number
