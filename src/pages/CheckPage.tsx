@@ -543,11 +543,29 @@ const CheckPage = () => {
                         className="w-full gap-2 bg-success hover:bg-success/90 text-primary-foreground"
                         size="lg"
                         disabled={!user || !paymeMerchantId}
-                        onClick={() => {
+                        onClick={async () => {
                           if (!user || !paymeMerchantId) return;
-                          // Build Payme checkout URL: base64( "m=MID;ac.user_id=UUID;a=AMOUNT;c=CALLBACK" )
+                          // Create a one-time invoice first, then build Payme checkout URL with invoice_id.
+                          const { data: invoice, error } = await supabase
+                            .from("payme_invoices")
+                            .insert({
+                              user_id: user.id,
+                              amount: PAYME_AMOUNT_TIYIN,
+                              status: "pending",
+                            })
+                            .select("id")
+                            .single();
+                          if (error || !invoice) {
+                            toast({
+                              title: "Xatolik",
+                              description: "To'lov hisobini yaratib bo'lmadi. Qayta urinib ko'ring.",
+                              variant: "destructive",
+                            });
+                            return;
+                          }
+                          // Build Payme checkout URL: base64( "m=MID;ac.invoice_id=UUID;a=AMOUNT;c=CALLBACK" )
                           const callback = `${window.location.origin}/check`;
-                          const raw = `m=${paymeMerchantId};ac.user_id=${user.id};a=${PAYME_AMOUNT_TIYIN};c=${callback}`;
+                          const raw = `m=${paymeMerchantId};ac.invoice_id=${invoice.id};a=${PAYME_AMOUNT_TIYIN};c=${callback}`;
                           const encoded = btoa(raw);
                           window.location.href = `https://checkout.paycom.uz/${encoded}`;
                         }}
