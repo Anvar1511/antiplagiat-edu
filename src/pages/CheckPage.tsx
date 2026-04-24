@@ -287,12 +287,98 @@ const CheckPage = () => {
 
   const handleStartCheck = async () => {
     if (!file || !docType) return;
+    if (checking) return; // guard against double-clicks
     setChecking(true);
 
     try {
-      const text = await extractTextFromFile(file);
+      // ===== ATOMIC CREDIT GUARD =====
+      // Reserve the credit BEFORE doing any expensive work, to prevent the
+      // race condition where a user clicks "Check" multiple times (or reloads
+      // and re-submits) while the long plagiarism call is still running and
+      // ends up consuming the same free check / paid credit many times.
+      let creditMode: "test" | "free" | "paid" | null = null;
+      if (testMode) {
+        creditMode = "test";
+      } else if (user) {
+        // Try to claim the free check atomically: only succeeds if it's still false.
+        const { data: claimedFree, error: claimFreeErr } = await supabase
+          .from("profiles")
+          .update({ free_ai_used: true })
+          .eq("user_id", user.id)
+          .eq("free_ai_used", false)
+          .select("user_id");
+        if (!claimFreeErr && claimedFree && claimedFree.length > 0) {
+          creditMode = "free";
+          setFreeUsed(true);
+        } else {
+          // Try to atomically decrement one paid credit: only succeeds if > 0.
+          const { data: profileRow } = await supabase
+            .from("profiles")
+            .select("paid_checks")
+            .eq("user_id", user.id)
+            .maybeSingle();
+          const current = Number(profileRow?.paid_checks ?? 0);
+          if (current > 0) {
+            const { data: claimedPaid } = await supabase
+              .from("profiles")
+              .update({ paid_checks: current - 1 })
+              .eq("user_id", user.id)
+              .eq("paid_checks", current)
+              .select("user_id");
+            if (claimedPaid && claimedPaid.length > 0) {
+              creditMode = "paid";
+              setPaidChecks(current - 1);
+            }
+          }
+        }
+      }
+
+      if (!creditMode) {
+        toast({
+          title: "Tekshiruv mavjud emas",
+          description: "Bepul tekshiruvingiz allaqachon ishlatilgan. Iltimos, to'lov qiling.",
+          variant: "destructive",
+        });
+        setChecking(false);
+        setStep(2);
+        return;
+      }
+
+      // Helper to refund the credit if anything below fails.
+      const refundCredit = async () => {
+        if (!user || creditMode === "test") return;
+        if (creditMode === "free") {
+          await supabase
+            .from("profiles")
+            .update({ free_ai_used: false })
+            .eq("user_id", user.id);
+          setFreeUsed(false);
+        } else if (creditMode === "paid") {
+          // Re-add one credit
+          const { data: row } = await supabase
+            .from("profiles")
+            .select("paid_checks")
+            .eq("user_id", user.id)
+            .maybeSingle();
+          const cur = Number(row?.paid_checks ?? 0);
+          await supabase
+            .from("profiles")
+            .update({ paid_checks: cur + 1 })
+            .eq("user_id", user.id);
+          setPaidChecks(cur + 1);
+        }
+      };
+
+      let text: string;
+      try {
+        text = await extractTextFromFile(file);
+      } catch (extractErr) {
+        await refundCredit();
+        throw extractErr;
+      }
 
       if (text.trim().length < 50) {
+        await refundCredit();
         toast({
           title: "Xatolik",
           description: "Fayldan yetarli matn ajratib olinmadi. Boshqa formatda urinib ko'ring.",
@@ -308,10 +394,13 @@ const CheckPage = () => {
         body: { text, docType: selectedDoc?.label || "" },
       });
 
-      if (error) throw error;
+      if (error) {
+        await refundCredit();
+        throw error;
+      }
 
-      const wasFree = testMode || isFreeEligible;
-      const priceCharged = wasFree ? 0 : (selectedDoc?.priceNum || 0);
+      const priceCharged =
+        creditMode === "paid" ? (selectedDoc?.priceNum || 0) : 0;
 
       // Save to check history
       if (user) {
@@ -325,21 +414,7 @@ const CheckPage = () => {
         });
       }
 
-      // Mark free check as used (only when signed in and was free-eligible, not test mode/admin)
-      if (user && isFreeEligible && !testMode) {
-        await supabase
-          .from("profiles")
-          .update({ free_ai_used: true })
-          .eq("user_id", user.id);
-        setFreeUsed(true);
-      } else if (user && !testMode && !isFreeEligible && hasPaidCredit) {
-        // Consume one paid credit
-        await supabase
-          .from("profiles")
-          .update({ paid_checks: Math.max(0, paidChecks - 1) })
-          .eq("user_id", user.id);
-        setPaidChecks((p) => Math.max(0, p - 1));
-      }
+      // Credit was already consumed atomically above — nothing to do here.
 
       navigate("/results", {
         state: {
