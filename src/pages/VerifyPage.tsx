@@ -48,12 +48,7 @@ const VerifyPage = () => {
           const path = `${r.user_id}/${r.id}.pdf`;
           const { data: pub } = supabase.storage.from("certificates").getPublicUrl(path);
           if (pub?.publicUrl) {
-            try {
-              const head = await fetch(pub.publicUrl, { method: "HEAD" });
-              if (head.ok) setPdfUrl(pub.publicUrl);
-            } catch {
-              // ignore
-            }
+            setPdfUrl(pub.publicUrl);
           }
         }
       } catch (e) {
