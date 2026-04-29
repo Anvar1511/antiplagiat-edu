@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileText, Clock, Shield } from "lucide-react";
+import { FileText, Clock, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
@@ -65,7 +66,7 @@ const HistoryPage = () => {
                   key={c.id}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="flex items-center justify-between rounded-xl border border-border p-4"
+                  className="flex items-center justify-between rounded-xl border border-border p-4 hover:border-primary/50 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <FileText className="h-5 w-5 shrink-0 text-primary" />
@@ -87,6 +88,13 @@ const HistoryPage = () => {
                       <p className="text-sm font-medium">{c.price.toLocaleString()}</p>
                       <p className="text-xs text-muted-foreground">UZS</p>
                     </div>
+                    <Link
+                      to={`/verify/${c.id}`}
+                      className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      Ko'rish
+                    </Link>
                   </div>
                 </motion.div>
               ))}

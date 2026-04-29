@@ -299,7 +299,7 @@ const AdminPage = () => {
                           </Button>
                         ) : (
                           <Button asChild size="sm" variant="ghost">
-                            <a href={`/verify?id=${c.id}`} target="_blank" rel="noopener noreferrer">
+                            <a href={`/verify/${c.id}`} target="_blank" rel="noopener noreferrer">
                               <Eye className="h-3 w-3 mr-1" />
                               Verify
                             </a>
