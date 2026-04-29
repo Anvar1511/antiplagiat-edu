@@ -27,6 +27,42 @@ export const getDocTypeLabel = (id: string): string => {
   return DOC_TYPE_LABELS[id] || id;
 };
 
+// Fayl nomidan ish mavzusini avtomatik ajratib olish
+// Masalan: "kurs_ishi-iqtisodiyot_nazariyasi.docx" -> "Iqtisodiyot nazariyasi"
+export const extractTopicFromFileName = (fileName: string): string => {
+  if (!fileName) return "";
+  // Kengaytmani olib tashlash
+  let name = fileName.replace(/\.[a-zA-Z0-9]+$/, "");
+  // _ va - ni probelga aylantirish
+  name = name.replace(/[_\-]+/g, " ");
+  // Ortiqcha probellarni tozalash
+  name = name.replace(/\s+/g, " ").trim();
+  // Hujjat turi nomlarini olib tashlash (agar fayl nomida bor bo'lsa)
+  const stopWords = [
+    "kurs ishi", "kurs", "ishi", "ish",
+    "bitiruv malakaviy ish", "bitiruv malakaviy", "bitiruv", "malakaviy",
+    "magistrlik dissertatsiyasi", "magistrlik", "dissertatsiya", "dissertatsiyasi",
+    "diplom", "diplomnaya", "rabota",
+    "esse", "essay",
+    "ilmiy maqola", "maqola", "ilmiy",
+    "taqdimot", "slayd", "slaydlar", "prezentatsiya",
+    "tezis", "tezislar",
+    "referat", "doklad", "hisobot",
+    "final", "draft", "version", "v1", "v2", "v3",
+    "copy", "nusxa", "oxirgi", "yangi",
+  ];
+  let lower = " " + name.toLowerCase() + " ";
+  // Eng uzunlaridan boshlab olib tashlash
+  stopWords.sort((a, b) => b.length - a.length).forEach((w) => {
+    lower = lower.replace(new RegExp(`\\s${w}\\s`, "gi"), " ");
+  });
+  let topic = lower.trim().replace(/\s+/g, " ");
+  if (!topic) topic = name; // hammasi olib tashlangan bo'lsa, asl nomga qaytamiz
+  // Birinchi harfni katta qilish
+  topic = topic.charAt(0).toUpperCase() + topic.slice(1);
+  return topic;
+};
+
 // jsPDF helvetica/times fontlari uchun maxsus belgilarni standartlashtirish
 const sanitize = (s: string) =>
   s
@@ -212,11 +248,14 @@ export const generateCertificate = async (
 
   // Tavsif paragrafi
   const docTypeLabel = getDocTypeLabel(data.docType);
+  const topic = extractTopicFromFileName(data.fileName);
   doc.setFont("times", "normal");
   doc.setFontSize(10.5);
   doc.setTextColor(40, 40, 40);
 
-  const desc = `Yuqorida nomi keltirilgan shaxs tomonidan taqdim etilgan "${docTypeLabel}" turidagi hujjat antiplagiat-edu.uz tizimining 15 dan ortiq qidiruv moduli orqali to'liq tekshirildi. Tekshiruv natijalari quyida keltirilgan ma'lumotlar bilan tasdiqlanadi.`;
+  const desc = topic
+    ? `Yuqorida nomi keltirilgan shaxs tomonidan "${topic}" mavzusida taqdim etilgan "${docTypeLabel}" turidagi hujjat antiplagiat-edu.uz tizimining 15 dan ortiq qidiruv moduli orqali to'liq tekshirildi. Tekshiruv natijalari quyida keltirilgan ma'lumotlar bilan tasdiqlanadi.`
+    : `Yuqorida nomi keltirilgan shaxs tomonidan taqdim etilgan "${docTypeLabel}" turidagi hujjat antiplagiat-edu.uz tizimining 15 dan ortiq qidiruv moduli orqali to'liq tekshirildi. Tekshiruv natijalari quyida keltirilgan ma'lumotlar bilan tasdiqlanadi.`;
 
   const descLines = doc.splitTextToSize(sanitize(desc), w - 70);
   doc.text(descLines, w / 2, introY + 26, { align: "center" });
@@ -232,6 +271,7 @@ export const generateCertificate = async (
 
   const rows: Array<[string, string]> = [
     ["Hujjat turi", docTypeLabel],
+    ["Ish mavzusi", topic || "—"],
     ["Fayl nomi", fileShort],
     ["Tekshiruv sanasi", formatDateLong(data.date)],
     ["Originallik darajasi", `${data.originalityPercent}%`],
