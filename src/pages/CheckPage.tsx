@@ -30,6 +30,7 @@ const docTypes = [
 
 const ACCEPTED_EXTENSIONS = [".pdf", ".docx", ".doc", ".ppt", ".pptx", ".odt", ".rtf", ".txt"];
 const ACCEPT_ATTR = ACCEPTED_EXTENSIONS.join(",");
+const MAX_ANALYSIS_TEXT_CHARS = 12000;
 
 const steps = [
   { icon: Upload, label: "Fayl yuklash" },
@@ -369,10 +370,16 @@ const CheckPage = () => {
         return;
       }
 
+      const textForAnalysis = text
+        .replace(/\u0000/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, MAX_ANALYSIS_TEXT_CHARS);
+
       const selectedDoc = docTypes.find((d) => d.id === docType);
 
       const { data, error } = await supabase.functions.invoke("check-plagiarism", {
-        body: { text, docType: selectedDoc?.label || "" },
+        body: { text: textForAnalysis, docType: selectedDoc?.label || "" },
       });
 
       if (error) {
