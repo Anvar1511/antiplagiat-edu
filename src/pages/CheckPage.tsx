@@ -296,8 +296,10 @@ const CheckPage = () => {
       // race condition where a user clicks "Check" multiple times (or reloads
       // and re-submits) while the long plagiarism call is still running and
       // ends up consuming the same free check / paid credit many times.
-      let creditMode: "test" | "free" | "paid" | null = null;
-      if (testMode) {
+      let creditMode: "test" | "free" | "paid" | "receipt" | null = null;
+      if (receiptVerified) {
+        creditMode = "receipt";
+      } else if (testMode) {
         creditMode = "test";
       } else if (user) {
         // Try to claim the free check atomically: only succeeds if it's still false.
@@ -346,7 +348,7 @@ const CheckPage = () => {
 
       // Helper to refund the credit if anything below fails.
       const refundCredit = async () => {
-        if (!user || creditMode === "test") return;
+        if (!user || creditMode === "test" || creditMode === "receipt") return;
         if (creditMode === "free") {
           await supabase
             .from("profiles")
@@ -400,7 +402,7 @@ const CheckPage = () => {
       }
 
       const priceCharged =
-        creditMode === "paid" ? (selectedDoc?.priceNum || 0) : 0;
+        creditMode === "paid" || creditMode === "receipt" ? (selectedDoc?.priceNum || 0) : 0;
 
       // Save to check history
       if (user) {
