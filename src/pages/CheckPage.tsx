@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle, Image, Loader2, Copy, Gift } from "lucide-react";
+import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle, Image, Loader2, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import Navbar from "@/components/Navbar";
@@ -51,7 +51,6 @@ const CheckPage = () => {
   const [verifying, setVerifying] = useState(false);
   const [checking, setChecking] = useState(false);
   const [receiptVerified, setReceiptVerified] = useState(false);
-  const [freeUsed, setFreeUsed] = useState<boolean | null>(null);
   const [paidChecks, setPaidChecks] = useState<number>(0);
   const [paymeMerchantId, setPaymeMerchantId] = useState<string>("");
 
@@ -65,16 +64,14 @@ const CheckPage = () => {
   useEffect(() => {
     const fetchFreeStatus = async () => {
       if (!user) {
-        setFreeUsed(null);
         setPaidChecks(0);
         return;
       }
       const { data } = await supabase
         .from("profiles")
-        .select("free_ai_used, paid_checks")
+        .select("paid_checks")
         .eq("user_id", user.id)
         .maybeSingle();
-      setFreeUsed(Boolean(data?.free_ai_used));
       setPaidChecks(Number(data?.paid_checks ?? 0));
     };
     fetchFreeStatus();
@@ -98,9 +95,9 @@ const CheckPage = () => {
       });
   }, []);
 
-  const isFreeEligible = freeUsed === false;
   const hasPaidCredit = paidChecks > 0;
-  const canCheckForFree = testMode || isFreeEligible || hasPaidCredit;
+  // Only admins (testMode) or users with paid credits can start a check without payment.
+  const canStartImmediately = testMode || hasPaidCredit;
 
   const isAcceptedFile = (name: string) =>
     ACCEPTED_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext));
@@ -296,41 +293,29 @@ const CheckPage = () => {
       // race condition where a user clicks "Check" multiple times (or reloads
       // and re-submits) while the long plagiarism call is still running and
       // ends up consuming the same free check / paid credit many times.
-      let creditMode: "test" | "free" | "paid" | "receipt" | null = null;
+      let creditMode: "test" | "paid" | "receipt" | null = null;
       if (receiptVerified) {
         creditMode = "receipt";
       } else if (testMode) {
         creditMode = "test";
       } else if (user) {
-        // Try to claim the free check atomically: only succeeds if it's still false.
-        const { data: claimedFree, error: claimFreeErr } = await supabase
+        // Try to atomically decrement one paid credit: only succeeds if > 0.
+        const { data: profileRow } = await supabase
           .from("profiles")
-          .update({ free_ai_used: true })
+          .select("paid_checks")
           .eq("user_id", user.id)
-          .eq("free_ai_used", false)
-          .select("user_id");
-        if (!claimFreeErr && claimedFree && claimedFree.length > 0) {
-          creditMode = "free";
-          setFreeUsed(true);
-        } else {
-          // Try to atomically decrement one paid credit: only succeeds if > 0.
-          const { data: profileRow } = await supabase
+          .maybeSingle();
+        const current = Number(profileRow?.paid_checks ?? 0);
+        if (current > 0) {
+          const { data: claimedPaid } = await supabase
             .from("profiles")
-            .select("paid_checks")
+            .update({ paid_checks: current - 1 })
             .eq("user_id", user.id)
-            .maybeSingle();
-          const current = Number(profileRow?.paid_checks ?? 0);
-          if (current > 0) {
-            const { data: claimedPaid } = await supabase
-              .from("profiles")
-              .update({ paid_checks: current - 1 })
-              .eq("user_id", user.id)
-              .eq("paid_checks", current)
-              .select("user_id");
-            if (claimedPaid && claimedPaid.length > 0) {
-              creditMode = "paid";
-              setPaidChecks(current - 1);
-            }
+            .eq("paid_checks", current)
+            .select("user_id");
+          if (claimedPaid && claimedPaid.length > 0) {
+            creditMode = "paid";
+            setPaidChecks(current - 1);
           }
         }
       }
@@ -338,7 +323,7 @@ const CheckPage = () => {
       if (!creditMode) {
         toast({
           title: "Tekshiruv mavjud emas",
-          description: "Bepul tekshiruvingiz allaqachon ishlatilgan. Iltimos, to'lov qiling.",
+          description: "Iltimos, avval to'lov qiling.",
           variant: "destructive",
         });
         setChecking(false);
@@ -349,13 +334,7 @@ const CheckPage = () => {
       // Helper to refund the credit if anything below fails.
       const refundCredit = async () => {
         if (!user || creditMode === "test" || creditMode === "receipt") return;
-        if (creditMode === "free") {
-          await supabase
-            .from("profiles")
-            .update({ free_ai_used: false })
-            .eq("user_id", user.id);
-          setFreeUsed(false);
-        } else if (creditMode === "paid") {
+        if (creditMode === "paid") {
           // Re-add one credit
           const { data: row } = await supabase
             .from("profiles")
@@ -486,12 +465,6 @@ const CheckPage = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -16 }}
               >
-                {isFreeEligible && (
-                  <div className="mb-4 flex items-center justify-center gap-2 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm font-medium text-success">
-                    <Gift className="h-4 w-4" />
-                    🎁 Birinchi tekshiruv — MUTLAQO BEPUL!
-                  </div>
-                )}
                 <div
                   onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
                   onDragLeave={() => setDragOver(false)}
@@ -558,19 +531,14 @@ const CheckPage = () => {
                   className="mt-8 w-full gap-2"
                   size="lg"
                   disabled={!docType || checking}
-                  onClick={() => canCheckForFree ? handleStartCheck() : setStep(2)}
+                  onClick={() => canStartImmediately ? handleStartCheck() : setStep(2)}
                 >
-                  {canCheckForFree
-                    ? (checking ? "Tekshirilmoqda..." : (hasPaidCredit && !testMode && !isFreeEligible ? "Tekshirishni boshlash" : "Bepul tekshirishni boshlash"))
+                  {canStartImmediately
+                    ? (checking ? "Tekshirilmoqda..." : "Tekshirishni boshlash")
                     : "To'lovga o'tish"}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
-                {!testMode && isFreeEligible && (
-                  <p className="mt-3 text-center text-xs text-success">
-                    🎁 Birinchi tekshiruv bepul — to'lovsiz tekshiriladi
-                  </p>
-                )}
-                {!testMode && !isFreeEligible && hasPaidCredit && (
+                {!testMode && hasPaidCredit && (
                   <p className="mt-3 text-center text-xs text-success">
                     ✅ Sizda {paidChecks} ta to'langan tekshiruv mavjud
                   </p>
