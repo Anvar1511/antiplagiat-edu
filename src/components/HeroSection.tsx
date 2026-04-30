@@ -16,7 +16,7 @@ const HeroSection = () => {
         >
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-success/30 bg-success/10 px-4 py-1.5 text-sm font-medium text-success">
             <Sparkles className="h-4 w-4" />
-            🎁 1-marta AI tekshiruv — BEPUL
+            Tez, aniq va rasmiy sertifikat bilan
           </div>
 
           <h1 className="mb-6 text-4xl font-extrabold leading-tight tracking-tight md:text-6xl">

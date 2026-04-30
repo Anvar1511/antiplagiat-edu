@@ -57,7 +57,7 @@ const PricingSection = () => {
 
         <div className="mt-10 text-center">
           <p className="text-sm text-muted-foreground">
-            🎁 Birinchi AI tekshiruvi <strong>BEPUL</strong> — har bir foydalanuvchi uchun
+            To'lov Payme yoki Click orqali — tez va xavfsiz
           </p>
         </div>
       </div>
