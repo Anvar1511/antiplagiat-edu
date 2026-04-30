@@ -41,6 +41,7 @@ const steps = [
 
 const CheckPage = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const { testMode } = useTestMode();
   const { user, loading: authLoading } = useAuth();
@@ -55,6 +56,16 @@ const CheckPage = () => {
   const [receiptVerified, setReceiptVerified] = useState(false);
   const [paidChecks, setPaidChecks] = useState<number>(0);
   const [paymeMerchantId, setPaymeMerchantId] = useState<string>("");
+  const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
+  const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
+  const [dailyCheckCount, setDailyCheckCount] = useState<number>(0);
+  const [dailyCheckDate, setDailyCheckDate] = useState<string | null>(null);
+
+  // Plan from URL: ?plan=teacher means user wants to buy the monthly subscription
+  const plan = searchParams.get("plan") === "teacher" ? "teacher" : "single";
+  const PAYME_AMOUNT_TIYIN = plan === "teacher" ? PAYME_TEACHER_TIYIN : PAYME_SINGLE_TIYIN;
+  const PAYME_PRICE_LABEL = plan === "teacher" ? "297,000" : "27,000";
+  const PAYME_PRICE_NUM = plan === "teacher" ? 297000 : 27000;
 
   // Require login before using the checker
   useEffect(() => {
@@ -67,14 +78,22 @@ const CheckPage = () => {
     const fetchFreeStatus = async () => {
       if (!user) {
         setPaidChecks(0);
+        setSubscriptionExpiresAt(null);
+        setSubscriptionTier(null);
+        setDailyCheckCount(0);
+        setDailyCheckDate(null);
         return;
       }
       const { data } = await supabase
         .from("profiles")
-        .select("paid_checks")
+        .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date")
         .eq("user_id", user.id)
         .maybeSingle();
       setPaidChecks(Number(data?.paid_checks ?? 0));
+      setSubscriptionTier((data as any)?.subscription_tier ?? null);
+      setSubscriptionExpiresAt((data as any)?.subscription_expires_at ?? null);
+      setDailyCheckCount(Number((data as any)?.daily_check_count ?? 0));
+      setDailyCheckDate((data as any)?.daily_check_date ?? null);
     };
     fetchFreeStatus();
     // Re-fetch when user returns to the tab (e.g. after Payme payment)
