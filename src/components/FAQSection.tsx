@@ -19,8 +19,8 @@ const faqs = [
     a: "Bu — matnning sun'iy intellekt (ChatGPT, Gemini, Claude va boshqalar) tomonidan yozilganligini aniqlash. Tizim burstiness, perplexity, takroriy AI iboralar va matn ritmini tahlil qilib aniq foiz beradi. Bu xizmat O'zbekistonda kam uchraydi — bizda esa har bir tekshiruv bilan birga keladi.",
   },
   {
-    q: "Birinchi AI tekshiruv chindan bepulmi?",
-    a: "Ha. Har bir yangi foydalanuvchi uchun birinchi AI matn tekshiruvi mutlaqo bepul. Keyingi tekshiruvlar 10 000 so'mdan.",
+    q: "Tekshiruv qancha turadi?",
+    a: "Har bir to'liq tekshiruv (plagiat + AI aniqlash + sertifikat) — 27 000 so'm. To'lov Payme yoki Click orqali amalga oshiriladi.",
   },
   {
     q: "Kurs ishi, diplom va dissertatsiyani tekshirish mumkinmi?",
