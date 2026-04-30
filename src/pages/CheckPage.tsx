@@ -16,6 +16,7 @@ const CARD_HOLDER = "Mavlonov Oybek";
 // Payme amounts (tiyin)
 const PAYME_SINGLE_TIYIN = 2_700_000;      // 27,000 so'm — 1 ta tekshiruv
 const PAYME_TEACHER_TIYIN = 29_700_000;    // 297,000 so'm — Ustoz oylik
+const PAYME_YEARLY_TIYIN = 99_700_000;     // 997,000 so'm — Ustoz PRO yillik
 const TEACHER_DAILY_LIMIT = 10;
 
 const docTypes = [
@@ -61,11 +62,21 @@ const CheckPage = () => {
   const [dailyCheckCount, setDailyCheckCount] = useState<number>(0);
   const [dailyCheckDate, setDailyCheckDate] = useState<string | null>(null);
 
-  // Plan from URL: ?plan=teacher means user wants to buy the monthly subscription
-  const plan = searchParams.get("plan") === "teacher" ? "teacher" : "single";
-  const PAYME_AMOUNT_TIYIN = plan === "teacher" ? PAYME_TEACHER_TIYIN : PAYME_SINGLE_TIYIN;
-  const PAYME_PRICE_LABEL = plan === "teacher" ? "297,000" : "27,000";
-  const PAYME_PRICE_NUM = plan === "teacher" ? 297000 : 27000;
+  // Plan from URL: ?plan=teacher (oylik) yoki ?plan=yearly (yillik)
+  const planParam = searchParams.get("plan");
+  const plan: "single" | "teacher" | "yearly" =
+    planParam === "teacher" ? "teacher" : planParam === "yearly" ? "yearly" : "single";
+  const isSubscriptionPlan = plan === "teacher" || plan === "yearly";
+  const PAYME_AMOUNT_TIYIN =
+    plan === "yearly"
+      ? PAYME_YEARLY_TIYIN
+      : plan === "teacher"
+        ? PAYME_TEACHER_TIYIN
+        : PAYME_SINGLE_TIYIN;
+  const PAYME_PRICE_LABEL =
+    plan === "yearly" ? "997,000" : plan === "teacher" ? "297,000" : "27,000";
+  const PAYME_PRICE_NUM =
+    plan === "yearly" ? 997000 : plan === "teacher" ? 297000 : 27000;
 
   // Require login before using the checker
   useEffect(() => {
@@ -74,13 +85,13 @@ const CheckPage = () => {
     }
   }, [authLoading, user, navigate]);
 
-  // If user landed via "?plan=teacher", jump straight to the payment step.
+  // If user landed via "?plan=teacher" or "?plan=yearly", jump straight to the payment step.
   useEffect(() => {
-    if (plan === "teacher" && user) {
+    if (isSubscriptionPlan && user) {
       setStep(2);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan, user]);
+  }, [isSubscriptionPlan, user]);
 
   useEffect(() => {
     const fetchFreeStatus = async () => {
@@ -653,11 +664,15 @@ const CheckPage = () => {
                 <div className="rounded-2xl border border-border p-8">
                   <h2 className="mb-6 text-xl font-semibold text-center">To'lov</h2>
 
-                  {plan === "teacher" && (
+                  {isSubscriptionPlan && (
                     <div className="mb-4 rounded-lg border-2 border-primary/40 bg-primary/5 p-4 text-center">
-                      <p className="text-sm font-semibold text-primary">⭐ Ustoz tarifi — oylik obuna</p>
+                      <p className="text-sm font-semibold text-primary">
+                        {plan === "yearly"
+                          ? "👑 Ustoz PRO — yillik obuna"
+                          : "⭐ Ustoz tarifi — oylik obuna"}
+                      </p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        30 kun davomida cheksiz tekshiruv (kuniga {TEACHER_DAILY_LIMIT} tagacha)
+                        {plan === "yearly" ? "365 kun" : "30 kun"} davomida cheksiz tekshiruv (kuniga {TEACHER_DAILY_LIMIT} tagacha)
                       </p>
                     </div>
                   )}
@@ -670,9 +685,11 @@ const CheckPage = () => {
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Turi:</span>
                       <span className="font-medium">
-                        {plan === "teacher"
-                          ? "Ustoz oylik obunasi"
-                          : docTypes.find((d) => d.id === docType)?.label || "—"}
+                        {plan === "yearly"
+                          ? "Ustoz PRO yillik obuna"
+                          : plan === "teacher"
+                            ? "Ustoz oylik obunasi"
+                            : docTypes.find((d) => d.id === docType)?.label || "—"}
                       </span>
                     </div>
                     <div className="border-t border-border pt-2 flex justify-between">
@@ -691,9 +708,11 @@ const CheckPage = () => {
                         <span className="font-semibold text-success">Payme orqali onlayn to'lov (tavsiya etiladi)</span>
                       </div>
                       <p className="text-xs text-muted-foreground text-center mb-3">
-                        {plan === "teacher"
-                          ? "To'lov tasdiqlangach, 30 kunlik Ustoz obunasi avtomatik faollashadi — chek yuklash shart emas."
-                          : "To'lov tasdiqlangach, hisobingizga avtomatik 1 ta tekshiruv qo'shiladi — chek yuklash shart emas."}
+                        {plan === "yearly"
+                          ? "To'lov tasdiqlangach, 365 kunlik Ustoz PRO obunasi avtomatik faollashadi — chek yuklash shart emas."
+                          : plan === "teacher"
+                            ? "To'lov tasdiqlangach, 30 kunlik Ustoz obunasi avtomatik faollashadi — chek yuklash shart emas."
+                            : "To'lov tasdiqlangach, hisobingizga avtomatik 1 ta tekshiruv qo'shiladi — chek yuklash shart emas."}
                       </p>
                       <Button
                         className="w-full gap-2 bg-success hover:bg-success/90 text-primary-foreground"
@@ -782,7 +801,7 @@ const CheckPage = () => {
                       </div>
                     </div>
 
-                    {plan !== "teacher" && (
+                    {!isSubscriptionPlan && (
                     <div className="relative my-4">
                       <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
                       <div className="relative flex justify-center"><span className="bg-background px-3 text-xs text-muted-foreground">To'lovdan keyin chekni yuklang</span></div>
@@ -790,7 +809,7 @@ const CheckPage = () => {
                     )}
 
                     {/* Receipt upload (only for single-check plan) */}
-                    {plan !== "teacher" && (
+                    {!isSubscriptionPlan && (
                     <div className="rounded-xl border border-border p-4">
                       <p className="text-sm font-medium mb-3 text-center">To'lov chekini yuklang (skrinshot)</p>
 
@@ -855,7 +874,7 @@ const CheckPage = () => {
                     )}
 
                     {/* Start check button (only when there is a file to check, i.e. single-check plan) */}
-                    {plan !== "teacher" && (
+                    {!isSubscriptionPlan && (
                       <Button
                         className="w-full gap-2"
                         size="lg"
@@ -887,7 +906,7 @@ const CheckPage = () => {
                   </a>
 
                   <button
-                    onClick={() => plan === "teacher" ? navigate("/") : setStep(1)}
+                    onClick={() => isSubscriptionPlan ? navigate("/") : setStep(1)}
                     className="mt-4 w-full text-center text-sm text-muted-foreground hover:text-foreground"
                   >
                     ← Ortga qaytish

@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Check, GraduationCap, Sparkles } from "lucide-react";
+import { Check, GraduationCap, Sparkles, Crown, Building2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 
@@ -22,6 +22,15 @@ const teacherFeatures = [
   "Birinchi navbatdagi qo'llab-quvvatlash",
 ];
 
+const yearlyFeatures = [
+  "Cheksiz tekshiruv (kuniga 10 tagacha)",
+  "Plagiat + AI aniqlash",
+  "Har bir tekshiruv uchun BEPUL sertifikat",
+  "365 kun davomida amal qiladi",
+  "VIP qo'llab-quvvatlash (24/7)",
+  "Yangi imkoniyatlarga birinchi kirish",
+];
+
 const PricingSection = () => {
   return (
     <section id="pricing" className="py-20">
@@ -31,11 +40,11 @@ const PricingSection = () => {
             O'zingizga mos tarifni tanlang
           </h2>
           <p className="text-muted-foreground">
-            Talabalar uchun bitta tekshiruv yoki ustozlar uchun oylik cheksiz obuna
+            Talaba, ustoz yoki butun tashkilot — har kim uchun mos tarif bor
           </p>
         </div>
 
-        <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-2">
+        <div className="mx-auto grid max-w-6xl gap-6 md:grid-cols-3">
           {/* Student plan */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -97,7 +106,7 @@ const PricingSection = () => {
                 <span className="text-muted-foreground"> UZS / oy</span>
               </div>
               <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-destructive/10 px-3 py-1 text-xs font-semibold text-destructive">
-                🔥 25% chegirma — faqat shu oy
+                🔥 27× arzon — 1 ta tekshirish atigi ~990 so'm
               </div>
             </div>
             <ul className="mb-6 flex-1 space-y-3">
@@ -112,13 +121,84 @@ const PricingSection = () => {
               <Button className="w-full">Ustoz tarifini olish — 297,000 so'm</Button>
             </Link>
           </motion.div>
+
+          {/* Yearly plan */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.2 }}
+            className="relative flex flex-col rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/[0.06] to-orange-500/[0.04] p-8"
+          >
+            <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-0.5 text-xs font-semibold text-white">
+              👑 Maksimal foyda
+            </div>
+            <div className="mb-6 text-center">
+              <div className="mb-2 inline-flex h-10 w-10 items-center justify-center rounded-full bg-amber-500/15">
+                <Crown className="h-5 w-5 text-amber-500" />
+              </div>
+              <h3 className="text-lg font-semibold">Ustoz PRO — yillik</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Butun bir yil cheksiz tekshiruv
+              </p>
+              <div className="mt-4 flex items-baseline justify-center gap-2">
+                <span className="text-lg text-muted-foreground line-through">3,564,000</span>
+                <span className="text-4xl font-bold text-amber-500">997,000</span>
+                <span className="text-muted-foreground"> UZS / yil</span>
+              </div>
+              <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
+                🔥 99× arzon — 1 tekshirish atigi ~273 so'm
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Oylik tarifga nisbatan 72% tejaysiz
+              </p>
+            </div>
+            <ul className="mb-6 flex-1 space-y-3">
+              {yearlyFeatures.map((f) => (
+                <li key={f} className="flex items-center gap-2 text-sm">
+                  <Check className="h-4 w-4 text-amber-500" />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <Link to="/check?plan=yearly">
+              <Button className="w-full bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:opacity-90">
+                Yillik tarifni olish — 997,000 so'm
+              </Button>
+            </Link>
+          </motion.div>
         </div>
 
-        <div className="mt-10 text-center">
-          <p className="text-sm text-muted-foreground">
+        {/* Organization / University CTA */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          className="mx-auto mt-10 max-w-6xl"
+        >
+          <div className="flex flex-col items-center justify-between gap-6 rounded-2xl border border-border bg-gradient-to-r from-primary/5 via-card to-accent/5 p-8 md:flex-row md:gap-8 md:p-10">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                <Building2 className="h-6 w-6 text-primary" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold">Universitet va tashkilotlar uchun</h3>
+                <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+                  Maxsus korporativ taklif: cheksiz hisoblar, hisobotlar va shartnoma asosida ishlash.
+                  Telefon, tashkilot nomi va pochtangizni qoldiring — o'zim aloqaga chiqaman.
+                </p>
+              </div>
+            </div>
+            <Link to="/organization" className="shrink-0 md:ml-auto">
+              <Button size="lg" variant="outline" className="gap-2">
+                Aloqaga chiqish uchun ariza qoldirish
+              </Button>
+            </Link>
+          </div>
+          <p className="mt-6 text-center text-sm text-muted-foreground">
             To'lov Payme yoki Click orqali — tez va xavfsiz
           </p>
-        </div>
+        </motion.div>
       </div>
     </section>
   );
