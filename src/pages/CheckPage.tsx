@@ -700,6 +700,7 @@ const CheckPage = () => {
                               user_id: user.id,
                               amount: PAYME_AMOUNT_TIYIN,
                               status: "pending",
+                              plan,
                             })
                             .select("id")
                             .single();
