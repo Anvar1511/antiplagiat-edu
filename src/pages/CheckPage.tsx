@@ -887,7 +887,7 @@ const CheckPage = () => {
                   </a>
 
                   <button
-                    onClick={() => setStep(1)}
+                    onClick={() => plan === "teacher" ? navigate("/") : setStep(1)}
                     className="mt-4 w-full text-center text-sm text-muted-foreground hover:text-foreground"
                   >
                     ← Ortga qaytish
