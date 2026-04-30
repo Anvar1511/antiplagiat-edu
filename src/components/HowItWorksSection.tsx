@@ -14,7 +14,7 @@ const steps = [
     icon: CreditCard,
     num: "02",
     title: "Tekshiruvni boshlang",
-    desc: "Plagiat yoki AI tekshiruvini tanlang. Birinchi AI tekshiruv — mutlaqo bepul. Payme yoki Click orqali to'lov.",
+    desc: "Plagiat yoki AI tekshiruvini tanlang. Payme yoki Click orqali tez to'lov amalga oshiring.",
   },
   {
     icon: FileCheck2,
@@ -64,7 +64,7 @@ const HowItWorksSection = () => {
         <div className="mt-12 flex justify-center">
           <Link to="/check">
             <Button size="lg" className="gap-2 px-8">
-              Hozir bepul boshlash
+              Hozir boshlash
               <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>
