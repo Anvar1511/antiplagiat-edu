@@ -189,11 +189,11 @@ const PricingSection = () => {
                 </p>
               </div>
             </div>
-            <a href="/check?plan=org" className="shrink-0 md:ml-auto">
+            <Link to="/organization" className="shrink-0 md:ml-auto">
               <Button size="lg" variant="outline" className="gap-2">
                 Aloqaga chiqish uchun ariza qoldirish
               </Button>
-            </a>
+            </Link>
           </div>
           <p className="mt-6 text-center text-sm text-muted-foreground">
             To'lov Payme yoki Click orqali — tez va xavfsiz
