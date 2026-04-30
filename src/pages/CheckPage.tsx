@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle, Image, Loader2, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,9 +13,10 @@ import { useAuth } from "@/contexts/AuthContext";
 const CARD_NUMBER = "5614 6822 0313 4871";
 const CARD_HOLDER = "Mavlonov Oybek";
 
-// Payme: 27,000 so'm = 2,700,000 tiyin (single fixed price for all checks)
-const PAYME_AMOUNT_TIYIN = 2_700_000;
-const PAYME_PRICE_LABEL = "27,000";
+// Payme amounts (tiyin)
+const PAYME_SINGLE_TIYIN = 2_700_000;      // 27,000 so'm — 1 ta tekshiruv
+const PAYME_TEACHER_TIYIN = 29_700_000;    // 297,000 so'm — Ustoz oylik
+const TEACHER_DAILY_LIMIT = 10;
 
 const docTypes = [
   { id: "course", label: "Kurs ishi", price: "27,000", priceNum: 27000 },
