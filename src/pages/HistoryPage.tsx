@@ -37,6 +37,9 @@ const HistoryPage = () => {
   const [checks, setChecks] = useState<CheckRecord[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [paidChecks, setPaidChecks] = useState<number>(0);
+  const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
+  const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
+  const [dailyUsed, setDailyUsed] = useState<number>(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -60,13 +63,21 @@ const HistoryPage = () => {
           .order("created_at", { ascending: false }),
         supabase
           .from("profiles")
-          .select("paid_checks")
+          .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date")
           .eq("user_id", user.id)
           .maybeSingle(),
       ]);
 
       setChecks(checksRes.data ?? []);
-      setPaidChecks(Number(profileRes.data?.paid_checks ?? 0));
+      const prof: any = profileRes.data ?? {};
+      setPaidChecks(Number(prof.paid_checks ?? 0));
+      setSubscriptionTier(prof.subscription_tier ?? null);
+      setSubscriptionExpiresAt(prof.subscription_expires_at ?? null);
+      const todayTashkent = new Date(
+        new Date().toLocaleString("en-US", { timeZone: "Asia/Tashkent" }),
+      ).toISOString().slice(0, 10);
+      const used = prof.daily_check_date === todayTashkent ? Number(prof.daily_check_count ?? 0) : 0;
+      setDailyUsed(used);
 
       const paymePayments: PaymentRecord[] = (paymeRes.data ?? [])
         .filter((t: any) => t.state === 2) // 2 = performed/paid
@@ -96,6 +107,9 @@ const HistoryPage = () => {
   }, [user]);
 
   const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
+  const subscriptionActive =
+    !!subscriptionExpiresAt && new Date(subscriptionExpiresAt).getTime() > Date.now();
+  const TEACHER_DAILY_LIMIT = 10;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -103,6 +117,28 @@ const HistoryPage = () => {
       <main className="flex-1 py-12">
         <div className="container max-w-2xl">
           <h1 className="mb-8 text-2xl font-bold text-center">Profil va tarix</h1>
+
+          {/* Subscription banner */}
+          {!loading && subscriptionActive && (
+            <div className="mb-6 rounded-2xl border-2 border-primary/40 bg-primary/5 p-5">
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div>
+                  <p className="text-sm font-semibold text-primary">
+                    ⭐ Ustoz obunasi faol
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Amal qilish muddati: {new Date(subscriptionExpiresAt!).toLocaleString("uz")}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-muted-foreground">Bugungi tekshiruvlar</p>
+                  <p className="text-lg font-bold">
+                    {dailyUsed} / {TEACHER_DAILY_LIMIT}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Account summary */}
           {!loading && (
