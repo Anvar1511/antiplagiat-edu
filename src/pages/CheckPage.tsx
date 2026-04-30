@@ -621,6 +621,16 @@ const CheckPage = () => {
                     ✅ Sizda {paidChecks} ta to'langan tekshiruv mavjud
                   </p>
                 )}
+                {!testMode && subscriptionAvailable && (
+                  <p className="mt-3 text-center text-xs text-success">
+                    ⭐ Ustoz obunasi faol · bugun {dailyRemaining} ta tekshiruv qoldi (kunlik limit {TEACHER_DAILY_LIMIT})
+                  </p>
+                )}
+                {!testMode && subscriptionActive && dailyRemaining === 0 && (
+                  <p className="mt-3 text-center text-xs text-destructive">
+                    ⚠️ Bugungi limit ({TEACHER_DAILY_LIMIT} ta) tugadi. Ertaga qayta urinib ko'ring.
+                  </p>
+                )}
               </motion.div>
             )}
 
