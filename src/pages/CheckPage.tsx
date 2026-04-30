@@ -74,6 +74,14 @@ const CheckPage = () => {
     }
   }, [authLoading, user, navigate]);
 
+  // If user landed via "?plan=teacher", jump straight to the payment step.
+  useEffect(() => {
+    if (plan === "teacher" && user) {
+      setStep(2);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan, user]);
+
   useEffect(() => {
     const fetchFreeStatus = async () => {
       if (!user) {
