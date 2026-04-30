@@ -397,6 +397,22 @@ const CheckPage = () => {
             .eq("user_id", user.id);
           setPaidChecks(cur + 1);
         }
+        if (creditMode === "subscription") {
+          // Roll back today's daily counter by 1 (best effort).
+          const { data: row } = await supabase
+            .from("profiles")
+            .select("daily_check_count, daily_check_date")
+            .eq("user_id", user.id)
+            .maybeSingle();
+          const cur = Number(row?.daily_check_count ?? 0);
+          if (row?.daily_check_date === todayTashkent && cur > 0) {
+            await supabase
+              .from("profiles")
+              .update({ daily_check_count: cur - 1 })
+              .eq("user_id", user.id);
+            setDailyCheckCount(cur - 1);
+          }
+        }
       };
 
       let text: string;
