@@ -404,6 +404,13 @@ const CheckPage = () => {
 
       // Credit was already consumed atomically above — nothing to do here.
 
+      // 🔒 Reset payment/receipt state so the SAME receipt can never be
+      // reused for the next check. User must upload a fresh receipt or
+      // pay again via Payme to get a new credit.
+      setReceiptVerified(false);
+      setReceipt(null);
+      setReceiptPreview(null);
+
       navigate("/results", {
         state: {
           fileName: file.name,
