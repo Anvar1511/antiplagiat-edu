@@ -101,6 +101,39 @@ export type Database = {
         }
         Relationships: []
       }
+      organization_inquiries: {
+        Row: {
+          contact_name: string | null
+          created_at: string
+          email: string | null
+          id: string
+          message: string | null
+          organization_name: string
+          phone: string
+          status: string
+        }
+        Insert: {
+          contact_name?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          message?: string | null
+          organization_name: string
+          phone: string
+          status?: string
+        }
+        Update: {
+          contact_name?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          message?: string | null
+          organization_name?: string
+          phone?: string
+          status?: string
+        }
+        Relationships: []
+      }
       payme_invoices: {
         Row: {
           amount: number
