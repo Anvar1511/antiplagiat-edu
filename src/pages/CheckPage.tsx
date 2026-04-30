@@ -16,6 +16,7 @@ const CARD_HOLDER = "Mavlonov Oybek";
 // Payme amounts (tiyin)
 const PAYME_SINGLE_TIYIN = 2_700_000;      // 27,000 so'm — 1 ta tekshiruv
 const PAYME_TEACHER_TIYIN = 29_700_000;    // 297,000 so'm — Ustoz oylik
+const PAYME_YEARLY_TIYIN = 99_700_000;     // 997,000 so'm — Ustoz PRO yillik
 const TEACHER_DAILY_LIMIT = 10;
 
 const docTypes = [
@@ -61,11 +62,21 @@ const CheckPage = () => {
   const [dailyCheckCount, setDailyCheckCount] = useState<number>(0);
   const [dailyCheckDate, setDailyCheckDate] = useState<string | null>(null);
 
-  // Plan from URL: ?plan=teacher means user wants to buy the monthly subscription
-  const plan = searchParams.get("plan") === "teacher" ? "teacher" : "single";
-  const PAYME_AMOUNT_TIYIN = plan === "teacher" ? PAYME_TEACHER_TIYIN : PAYME_SINGLE_TIYIN;
-  const PAYME_PRICE_LABEL = plan === "teacher" ? "297,000" : "27,000";
-  const PAYME_PRICE_NUM = plan === "teacher" ? 297000 : 27000;
+  // Plan from URL: ?plan=teacher (oylik) yoki ?plan=yearly (yillik)
+  const planParam = searchParams.get("plan");
+  const plan: "single" | "teacher" | "yearly" =
+    planParam === "teacher" ? "teacher" : planParam === "yearly" ? "yearly" : "single";
+  const isSubscriptionPlan = plan === "teacher" || plan === "yearly";
+  const PAYME_AMOUNT_TIYIN =
+    plan === "yearly"
+      ? PAYME_YEARLY_TIYIN
+      : plan === "teacher"
+        ? PAYME_TEACHER_TIYIN
+        : PAYME_SINGLE_TIYIN;
+  const PAYME_PRICE_LABEL =
+    plan === "yearly" ? "997,000" : plan === "teacher" ? "297,000" : "27,000";
+  const PAYME_PRICE_NUM =
+    plan === "yearly" ? 997000 : plan === "teacher" ? 297000 : 27000;
 
   // Require login before using the checker
   useEffect(() => {
@@ -74,13 +85,13 @@ const CheckPage = () => {
     }
   }, [authLoading, user, navigate]);
 
-  // If user landed via "?plan=teacher", jump straight to the payment step.
+  // If user landed via "?plan=teacher" or "?plan=yearly", jump straight to the payment step.
   useEffect(() => {
-    if (plan === "teacher" && user) {
+    if (isSubscriptionPlan && user) {
       setStep(2);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan, user]);
+  }, [isSubscriptionPlan, user]);
 
   useEffect(() => {
     const fetchFreeStatus = async () => {
