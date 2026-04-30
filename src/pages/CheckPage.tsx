@@ -117,8 +117,21 @@ const CheckPage = () => {
   }, []);
 
   const hasPaidCredit = paidChecks > 0;
-  // Only admins (testMode) or users with paid credits can start a check without payment.
-  const canStartImmediately = testMode || hasPaidCredit;
+
+  // Subscription helpers (Tashkent local date)
+  const todayTashkent = new Date(
+    new Date().toLocaleString("en-US", { timeZone: "Asia/Tashkent" }),
+  )
+    .toISOString()
+    .slice(0, 10);
+  const subscriptionActive =
+    !!subscriptionExpiresAt && new Date(subscriptionExpiresAt).getTime() > Date.now();
+  const dailyUsedToday = dailyCheckDate === todayTashkent ? dailyCheckCount : 0;
+  const dailyRemaining = Math.max(0, TEACHER_DAILY_LIMIT - dailyUsedToday);
+  const subscriptionAvailable = subscriptionActive && dailyRemaining > 0;
+
+  // Only admins (testMode), users with paid credits, or active subscribers can start without payment.
+  const canStartImmediately = testMode || hasPaidCredit || subscriptionAvailable;
 
   const isAcceptedFile = (name: string) =>
     ACCEPTED_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext));
