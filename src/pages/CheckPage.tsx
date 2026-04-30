@@ -782,12 +782,15 @@ const CheckPage = () => {
                       </div>
                     </div>
 
+                    {plan !== "teacher" && (
                     <div className="relative my-4">
                       <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
                       <div className="relative flex justify-center"><span className="bg-background px-3 text-xs text-muted-foreground">To'lovdan keyin chekni yuklang</span></div>
                     </div>
+                    )}
 
-                    {/* Receipt upload */}
+                    {/* Receipt upload (only for single-check plan) */}
+                    {plan !== "teacher" && (
                     <div className="rounded-xl border border-border p-4">
                       <p className="text-sm font-medium mb-3 text-center">To'lov chekini yuklang (skrinshot)</p>
 
@@ -849,26 +852,29 @@ const CheckPage = () => {
                         </label>
                       )}
                     </div>
+                    )}
 
-                    {/* Start check button */}
-                    <Button
-                      className="w-full gap-2"
-                      size="lg"
-                      disabled={!receiptVerified || checking}
-                      onClick={handleStartCheck}
-                    >
-                      {checking ? (
-                        <>
-                          <Loader2 className="h-5 w-5 animate-spin" />
-                          Tekshirilmoqda...
-                        </>
-                      ) : (
-                        <>
-                          <ArrowRight className="h-5 w-5" />
-                          Tekshirishni boshlash
-                        </>
-                      )}
-                    </Button>
+                    {/* Start check button (only when there is a file to check, i.e. single-check plan) */}
+                    {plan !== "teacher" && (
+                      <Button
+                        className="w-full gap-2"
+                        size="lg"
+                        disabled={!receiptVerified || checking}
+                        onClick={handleStartCheck}
+                      >
+                        {checking ? (
+                          <>
+                            <Loader2 className="h-5 w-5 animate-spin" />
+                            Tekshirilmoqda...
+                          </>
+                        ) : (
+                          <>
+                            <ArrowRight className="h-5 w-5" />
+                            Tekshirishni boshlash
+                          </>
+                        )}
+                      </Button>
+                    )}
                   </div>
 
                   <a
