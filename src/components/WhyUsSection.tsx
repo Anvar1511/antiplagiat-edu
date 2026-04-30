@@ -4,7 +4,7 @@ import { Check, X } from "lucide-react";
 const rows = [
   { feature: "Plagiat tekshiruvi", us: true, others: true },
   { feature: "AI matn aniqlash (ChatGPT, Gemini, Claude)", us: true, others: false },
-  { feature: "Birinchi AI tekshiruv — BEPUL", us: true, others: false },
+  { feature: "Hamyonbop narx — 27 000 so'm", us: true, others: false },
   { feature: "QR-kodli rasmiy PDF sertifikat", us: true, others: true },
   { feature: "Batafsil hisobot — qaysi gap qaysi manbadan", us: true, others: false },
   { feature: "O'zbek tilidagi interfeys va manbalar", us: true, others: false },
