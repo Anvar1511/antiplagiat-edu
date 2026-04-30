@@ -16,29 +16,29 @@ const HeroSection = () => {
         >
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-success/30 bg-success/10 px-4 py-1.5 text-sm font-medium text-success">
             <Sparkles className="h-4 w-4" />
-            Tez, aniq va rasmiy sertifikat bilan
+            Atigi 27 000 so'm — sertifikat BEPUL 🎁
           </div>
 
           <h1 className="mb-6 text-4xl font-extrabold leading-tight tracking-tight md:text-6xl">
-            Plagiat tekshirish va{" "}
-            <span className="text-gradient">AI matn aniqlash</span>{" "}
-            — O'zbekistonda №1
+            27 000 so'mga{" "}
+            <span className="text-gradient">plagiat va AI</span>{" "}
+            tekshiruvi — sertifikat <span className="text-success">BEPUL</span>
           </h1>
 
           <p className="mb-4 text-lg text-muted-foreground md:text-xl">
-            Bizning antiplagiat tizimi nafaqat <strong className="text-foreground">plagiatni</strong> topadi,
-            balki matn <strong className="text-foreground">sun'iy intellekt (ChatGPT, Gemini, Claude)</strong> tomonidan
-            yozilganligini ham aniqlaydi.
+            Bitta to'lov — <strong className="text-foreground">plagiat</strong> va{" "}
+            <strong className="text-foreground">sun'iy intellekt (ChatGPT, Gemini, Claude)</strong> tekshiruvi.
+            QR-kodli rasmiy <strong className="text-success">sertifikatni esa sovg'a qilamiz!</strong>
           </p>
           <p className="mb-10 text-base text-muted-foreground">
-            Kurs ishi, diplom, dissertatsiya yoki ilmiy maqolangizni yuklang — 2 daqiqada natija va rasmiy sertifikat.
+            Kurs ishi, diplom, dissertatsiya yoki maqolangizni yuklang — 2 daqiqada natija va bepul sertifikat qo'lingizda.
           </p>
 
           <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Link to="/check">
               <Button size="lg" className="gap-2 px-8 text-base">
                 <FileCheck className="h-5 w-5" />
-                Hozir tekshirish
+                27 000 so'mga tekshirish — sertifikat bepul
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
