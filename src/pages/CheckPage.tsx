@@ -327,13 +327,27 @@ const CheckPage = () => {
       // race condition where a user clicks "Check" multiple times (or reloads
       // and re-submits) while the long plagiarism call is still running and
       // ends up consuming the same free check / paid credit many times.
-      let creditMode: "test" | "paid" | "receipt" | null = null;
+      let creditMode: "test" | "paid" | "receipt" | "subscription" | null = null;
       if (receiptVerified) {
         creditMode = "receipt";
       } else if (testMode) {
         creditMode = "test";
       } else if (user) {
-        // Try to atomically decrement one paid credit: only succeeds if > 0.
+        // 1) Try active subscription first (atomic via DB function with daily limit).
+        if (subscriptionActive) {
+          const { data: ok } = await supabase.rpc("consume_subscription_check", {
+            _user_id: user.id,
+            _daily_limit: TEACHER_DAILY_LIMIT,
+          });
+          if (ok === true) {
+            creditMode = "subscription";
+            setDailyCheckCount(dailyUsedToday + 1);
+            setDailyCheckDate(todayTashkent);
+          }
+        }
+
+        // 2) Otherwise, try to atomically decrement one paid credit.
+        if (!creditMode) {
         const { data: profileRow } = await supabase
           .from("profiles")
           .select("paid_checks")
@@ -351,6 +365,7 @@ const CheckPage = () => {
             creditMode = "paid";
             setPaidChecks(current - 1);
           }
+        }
         }
       }
 
