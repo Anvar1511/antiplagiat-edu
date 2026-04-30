@@ -109,7 +109,19 @@ const HistoryPage = () => {
   const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
   const subscriptionActive =
     !!subscriptionExpiresAt && new Date(subscriptionExpiresAt).getTime() > Date.now();
-  const TEACHER_DAILY_LIMIT = 10;
+  // Per-tier daily limits (single source of truth on the frontend)
+  const TIER_DAILY_LIMITS: Record<string, number> = {
+    teacher: 10, // Ustoz — oylik
+    yearly: 10,  // Ustoz PRO — yillik
+  };
+  const TIER_LABELS: Record<string, string> = {
+    teacher: "Ustoz — oylik obuna",
+    yearly: "Ustoz PRO — yillik obuna",
+  };
+  const activeTier = subscriptionActive ? (subscriptionTier ?? "teacher") : null;
+  const dailyLimit = activeTier ? (TIER_DAILY_LIMITS[activeTier] ?? 10) : 0;
+  const dailyRemaining = Math.max(0, dailyLimit - dailyUsed);
+  const tierLabel = activeTier ? (TIER_LABELS[activeTier] ?? "Ustoz obunasi") : "";
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -124,19 +136,35 @@ const HistoryPage = () => {
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div>
                   <p className="text-sm font-semibold text-primary">
-                    ⭐ Ustoz obunasi faol
+                    ⭐ {tierLabel} faol
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">
                     Amal qilish muddati: {new Date(subscriptionExpiresAt!).toLocaleString("uz")}
                   </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Kunlik limit: <span className="font-semibold text-foreground">{dailyLimit} ta</span> tekshiruv
+                  </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-xs text-muted-foreground">Bugungi tekshiruvlar</p>
-                  <p className="text-lg font-bold">
-                    {dailyUsed} / {TEACHER_DAILY_LIMIT}
+                  <p className="text-xs text-muted-foreground">Bugun qoldi</p>
+                  <p className="text-2xl font-bold text-primary">
+                    {dailyRemaining}<span className="text-sm text-muted-foreground"> / {dailyLimit}</span>
+                  </p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">
+                    Ishlatilgan: {dailyUsed}
                   </p>
                 </div>
               </div>
+              {/* Progress bar */}
+              <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-primary/10">
+                <div
+                  className="h-full bg-primary transition-all"
+                  style={{ width: `${Math.min(100, (dailyUsed / dailyLimit) * 100)}%` }}
+                />
+              </div>
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                Limit har kuni Toshkent vaqti bo'yicha 00:00 da yangilanadi.
+              </p>
             </div>
           )}
 
