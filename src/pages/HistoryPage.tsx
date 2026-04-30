@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileText, Clock, Eye } from "lucide-react";
+import { FileText, Clock, Eye, CreditCard, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
@@ -17,6 +17,15 @@ interface CheckRecord {
   created_at: string;
 }
 
+interface PaymentRecord {
+  id: string;
+  amount: number; // in tiyin or UZS depending on source
+  created_at: string;
+  source: "payme" | "card";
+  status: string;
+  card_last4?: string | null;
+}
+
 const docTypeLabels: Record<string, string> = {
   course: "Kurs ishi",
   diploma: "Diplom / Dissertatsiya",
@@ -26,27 +35,131 @@ const docTypeLabels: Record<string, string> = {
 const HistoryPage = () => {
   const { user } = useAuth();
   const [checks, setChecks] = useState<CheckRecord[]>([]);
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [paidChecks, setPaidChecks] = useState<number>(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!user) return;
-    supabase
-      .from("check_history")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .then(({ data }) => {
-        setChecks(data ?? []);
-        setLoading(false);
-      });
+    (async () => {
+      const [checksRes, paymeRes, receiptsRes, profileRes] = await Promise.all([
+        supabase
+          .from("check_history")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("payme_transactions")
+          .select("id, amount, created_at, state")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("verified_receipts")
+          .select("id, amount, created_at, card_last4")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("profiles")
+          .select("paid_checks")
+          .eq("user_id", user.id)
+          .maybeSingle(),
+      ]);
+
+      setChecks(checksRes.data ?? []);
+      setPaidChecks(Number(profileRes.data?.paid_checks ?? 0));
+
+      const paymePayments: PaymentRecord[] = (paymeRes.data ?? [])
+        .filter((t: any) => t.state === 2) // 2 = performed/paid
+        .map((t: any) => ({
+          id: t.id,
+          amount: Math.round(Number(t.amount) / 100), // tiyin → so'm
+          created_at: t.created_at,
+          source: "payme" as const,
+          status: "To'langan",
+        }));
+
+      const cardPayments: PaymentRecord[] = (receiptsRes.data ?? []).map((r: any) => ({
+        id: r.id,
+        amount: Number(r.amount ?? 0),
+        created_at: r.created_at,
+        source: "card" as const,
+        status: "Tasdiqlangan",
+        card_last4: r.card_last4,
+      }));
+
+      const all = [...paymePayments, ...cardPayments].sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+      setPayments(all);
+      setLoading(false);
+    })();
   }, [user]);
+
+  const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
 
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <main className="flex-1 py-12">
         <div className="container max-w-2xl">
-          <h1 className="mb-8 text-2xl font-bold text-center">Tekshiruvlar tarixi</h1>
+          <h1 className="mb-8 text-2xl font-bold text-center">Profil va tarix</h1>
+
+          {/* Account summary */}
+          {!loading && (
+            <div className="mb-8 grid grid-cols-3 gap-3">
+              <div className="rounded-xl border border-border bg-secondary/30 p-4 text-center">
+                <p className="text-xs text-muted-foreground mb-1">Qoldiq tekshiruvlar</p>
+                <p className="text-2xl font-bold text-primary">{paidChecks}</p>
+              </div>
+              <div className="rounded-xl border border-border bg-secondary/30 p-4 text-center">
+                <p className="text-xs text-muted-foreground mb-1">Jami to'lovlar</p>
+                <p className="text-2xl font-bold">{payments.length}</p>
+              </div>
+              <div className="rounded-xl border border-border bg-secondary/30 p-4 text-center">
+                <p className="text-xs text-muted-foreground mb-1">Jami summa</p>
+                <p className="text-2xl font-bold">{totalPaid.toLocaleString()}</p>
+                <p className="text-[10px] text-muted-foreground">UZS</p>
+              </div>
+            </div>
+          )}
+
+          {/* Payments history */}
+          {!loading && payments.length > 0 && (
+            <div className="mb-10">
+              <h2 className="mb-4 text-lg font-semibold">To'lovlar tarixi</h2>
+              <div className="space-y-2">
+                {payments.map((p) => (
+                  <div
+                    key={`${p.source}-${p.id}`}
+                    className="flex items-center justify-between rounded-xl border border-border p-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {p.source === "payme" ? (
+                        <Wallet className="h-5 w-5 shrink-0 text-success" />
+                      ) : (
+                        <CreditCard className="h-5 w-5 shrink-0 text-primary" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium">
+                          {p.source === "payme" ? "Payme orqali" : "Karta orqali"}
+                          {p.card_last4 ? ` ····${p.card_last4}` : ""}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(p.created_at).toLocaleString("uz")} · {p.status}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-sm font-semibold">{p.amount.toLocaleString()}</p>
+                      <p className="text-xs text-muted-foreground">UZS</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <h2 className="mb-4 text-lg font-semibold">Tekshiruvlar tarixi</h2>
 
           {loading ? (
             <div className="text-center text-muted-foreground py-12">Yuklanmoqda...</div>
