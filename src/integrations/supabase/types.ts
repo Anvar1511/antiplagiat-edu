@@ -107,6 +107,7 @@ export type Database = {
           created_at: string
           expires_at: string
           id: string
+          plan: string
           status: string
           updated_at: string
           user_id: string
@@ -116,6 +117,7 @@ export type Database = {
           created_at?: string
           expires_at?: string
           id?: string
+          plan?: string
           status?: string
           updated_at?: string
           user_id: string
@@ -125,6 +127,7 @@ export type Database = {
           created_at?: string
           expires_at?: string
           id?: string
+          plan?: string
           status?: string
           updated_at?: string
           user_id?: string
@@ -212,28 +215,40 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          daily_check_count: number
+          daily_check_date: string | null
           free_ai_used: boolean
           id: string
           paid_checks: number
           phone: string | null
+          subscription_expires_at: string | null
+          subscription_tier: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
           created_at?: string
+          daily_check_count?: number
+          daily_check_date?: string | null
           free_ai_used?: boolean
           id?: string
           paid_checks?: number
           phone?: string | null
+          subscription_expires_at?: string | null
+          subscription_tier?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string
+          daily_check_count?: number
+          daily_check_date?: string | null
           free_ai_used?: boolean
           id?: string
           paid_checks?: number
           phone?: string | null
+          subscription_expires_at?: string | null
+          subscription_tier?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -301,6 +316,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      activate_subscription: {
+        Args: { _days?: number; _tier: string; _user_id: string }
+        Returns: undefined
+      }
+      consume_subscription_check: {
+        Args: { _daily_limit: number; _user_id: string }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle, Image, Loader2, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,9 +13,10 @@ import { useAuth } from "@/contexts/AuthContext";
 const CARD_NUMBER = "5614 6822 0313 4871";
 const CARD_HOLDER = "Mavlonov Oybek";
 
-// Payme: 27,000 so'm = 2,700,000 tiyin (single fixed price for all checks)
-const PAYME_AMOUNT_TIYIN = 2_700_000;
-const PAYME_PRICE_LABEL = "27,000";
+// Payme amounts (tiyin)
+const PAYME_SINGLE_TIYIN = 2_700_000;      // 27,000 so'm — 1 ta tekshiruv
+const PAYME_TEACHER_TIYIN = 29_700_000;    // 297,000 so'm — Ustoz oylik
+const TEACHER_DAILY_LIMIT = 10;
 
 const docTypes = [
   { id: "course", label: "Kurs ishi", price: "27,000", priceNum: 27000 },
@@ -40,6 +41,7 @@ const steps = [
 
 const CheckPage = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const { testMode } = useTestMode();
   const { user, loading: authLoading } = useAuth();
@@ -54,6 +56,16 @@ const CheckPage = () => {
   const [receiptVerified, setReceiptVerified] = useState(false);
   const [paidChecks, setPaidChecks] = useState<number>(0);
   const [paymeMerchantId, setPaymeMerchantId] = useState<string>("");
+  const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
+  const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
+  const [dailyCheckCount, setDailyCheckCount] = useState<number>(0);
+  const [dailyCheckDate, setDailyCheckDate] = useState<string | null>(null);
+
+  // Plan from URL: ?plan=teacher means user wants to buy the monthly subscription
+  const plan = searchParams.get("plan") === "teacher" ? "teacher" : "single";
+  const PAYME_AMOUNT_TIYIN = plan === "teacher" ? PAYME_TEACHER_TIYIN : PAYME_SINGLE_TIYIN;
+  const PAYME_PRICE_LABEL = plan === "teacher" ? "297,000" : "27,000";
+  const PAYME_PRICE_NUM = plan === "teacher" ? 297000 : 27000;
 
   // Require login before using the checker
   useEffect(() => {
@@ -62,18 +74,34 @@ const CheckPage = () => {
     }
   }, [authLoading, user, navigate]);
 
+  // If user landed via "?plan=teacher", jump straight to the payment step.
+  useEffect(() => {
+    if (plan === "teacher" && user) {
+      setStep(2);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan, user]);
+
   useEffect(() => {
     const fetchFreeStatus = async () => {
       if (!user) {
         setPaidChecks(0);
+        setSubscriptionExpiresAt(null);
+        setSubscriptionTier(null);
+        setDailyCheckCount(0);
+        setDailyCheckDate(null);
         return;
       }
       const { data } = await supabase
         .from("profiles")
-        .select("paid_checks")
+        .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date")
         .eq("user_id", user.id)
         .maybeSingle();
       setPaidChecks(Number(data?.paid_checks ?? 0));
+      setSubscriptionTier((data as any)?.subscription_tier ?? null);
+      setSubscriptionExpiresAt((data as any)?.subscription_expires_at ?? null);
+      setDailyCheckCount(Number((data as any)?.daily_check_count ?? 0));
+      setDailyCheckDate((data as any)?.daily_check_date ?? null);
     };
     fetchFreeStatus();
     // Re-fetch when user returns to the tab (e.g. after Payme payment)
@@ -97,8 +125,21 @@ const CheckPage = () => {
   }, []);
 
   const hasPaidCredit = paidChecks > 0;
-  // Only admins (testMode) or users with paid credits can start a check without payment.
-  const canStartImmediately = testMode || hasPaidCredit;
+
+  // Subscription helpers (Tashkent local date)
+  const todayTashkent = new Date(
+    new Date().toLocaleString("en-US", { timeZone: "Asia/Tashkent" }),
+  )
+    .toISOString()
+    .slice(0, 10);
+  const subscriptionActive =
+    !!subscriptionExpiresAt && new Date(subscriptionExpiresAt).getTime() > Date.now();
+  const dailyUsedToday = dailyCheckDate === todayTashkent ? dailyCheckCount : 0;
+  const dailyRemaining = Math.max(0, TEACHER_DAILY_LIMIT - dailyUsedToday);
+  const subscriptionAvailable = subscriptionActive && dailyRemaining > 0;
+
+  // Only admins (testMode), users with paid credits, or active subscribers can start without payment.
+  const canStartImmediately = testMode || hasPaidCredit || subscriptionAvailable;
 
   const isAcceptedFile = (name: string) =>
     ACCEPTED_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext));
@@ -294,13 +335,27 @@ const CheckPage = () => {
       // race condition where a user clicks "Check" multiple times (or reloads
       // and re-submits) while the long plagiarism call is still running and
       // ends up consuming the same free check / paid credit many times.
-      let creditMode: "test" | "paid" | "receipt" | null = null;
+      let creditMode: "test" | "paid" | "receipt" | "subscription" | null = null;
       if (receiptVerified) {
         creditMode = "receipt";
       } else if (testMode) {
         creditMode = "test";
       } else if (user) {
-        // Try to atomically decrement one paid credit: only succeeds if > 0.
+        // 1) Try active subscription first (atomic via DB function with daily limit).
+        if (subscriptionActive) {
+          const { data: ok } = await supabase.rpc("consume_subscription_check", {
+            _user_id: user.id,
+            _daily_limit: TEACHER_DAILY_LIMIT,
+          });
+          if (ok === true) {
+            creditMode = "subscription";
+            setDailyCheckCount(dailyUsedToday + 1);
+            setDailyCheckDate(todayTashkent);
+          }
+        }
+
+        // 2) Otherwise, try to atomically decrement one paid credit.
+        if (!creditMode) {
         const { data: profileRow } = await supabase
           .from("profiles")
           .select("paid_checks")
@@ -318,6 +373,7 @@ const CheckPage = () => {
             creditMode = "paid";
             setPaidChecks(current - 1);
           }
+        }
         }
       }
 
@@ -348,6 +404,22 @@ const CheckPage = () => {
             .update({ paid_checks: cur + 1 })
             .eq("user_id", user.id);
           setPaidChecks(cur + 1);
+        }
+        if (creditMode === "subscription") {
+          // Roll back today's daily counter by 1 (best effort).
+          const { data: row } = await supabase
+            .from("profiles")
+            .select("daily_check_count, daily_check_date")
+            .eq("user_id", user.id)
+            .maybeSingle();
+          const cur = Number(row?.daily_check_count ?? 0);
+          if (row?.daily_check_date === todayTashkent && cur > 0) {
+            await supabase
+              .from("profiles")
+              .update({ daily_check_count: cur - 1 })
+              .eq("user_id", user.id);
+            setDailyCheckCount(cur - 1);
+          }
         }
       };
 
@@ -557,6 +629,16 @@ const CheckPage = () => {
                     ✅ Sizda {paidChecks} ta to'langan tekshiruv mavjud
                   </p>
                 )}
+                {!testMode && subscriptionAvailable && (
+                  <p className="mt-3 text-center text-xs text-success">
+                    ⭐ Ustoz obunasi faol · bugun {dailyRemaining} ta tekshiruv qoldi (kunlik limit {TEACHER_DAILY_LIMIT})
+                  </p>
+                )}
+                {!testMode && subscriptionActive && dailyRemaining === 0 && (
+                  <p className="mt-3 text-center text-xs text-destructive">
+                    ⚠️ Bugungi limit ({TEACHER_DAILY_LIMIT} ta) tugadi. Ertaga qayta urinib ko'ring.
+                  </p>
+                )}
               </motion.div>
             )}
 
@@ -571,14 +653,27 @@ const CheckPage = () => {
                 <div className="rounded-2xl border border-border p-8">
                   <h2 className="mb-6 text-xl font-semibold text-center">To'lov</h2>
 
+                  {plan === "teacher" && (
+                    <div className="mb-4 rounded-lg border-2 border-primary/40 bg-primary/5 p-4 text-center">
+                      <p className="text-sm font-semibold text-primary">⭐ Ustoz tarifi — oylik obuna</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        30 kun davomida cheksiz tekshiruv (kuniga {TEACHER_DAILY_LIMIT} tagacha)
+                      </p>
+                    </div>
+                  )}
+
                   <div className="mb-6 space-y-2 rounded-lg bg-secondary/50 p-4">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Fayl:</span>
-                      <span className="font-medium truncate max-w-[200px]">{file?.name}</span>
+                      <span className="font-medium truncate max-w-[200px]">{file?.name || "—"}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Turi:</span>
-                      <span className="font-medium">{docTypes.find((d) => d.id === docType)?.label}</span>
+                      <span className="font-medium">
+                        {plan === "teacher"
+                          ? "Ustoz oylik obunasi"
+                          : docTypes.find((d) => d.id === docType)?.label || "—"}
+                      </span>
                     </div>
                     <div className="border-t border-border pt-2 flex justify-between">
                       <span className="font-medium">Jami:</span>
@@ -596,7 +691,9 @@ const CheckPage = () => {
                         <span className="font-semibold text-success">Payme orqali onlayn to'lov (tavsiya etiladi)</span>
                       </div>
                       <p className="text-xs text-muted-foreground text-center mb-3">
-                        To'lov tasdiqlangach, hisobingizga avtomatik 1 ta tekshiruv qo'shiladi — chek yuklash shart emas.
+                        {plan === "teacher"
+                          ? "To'lov tasdiqlangach, 30 kunlik Ustoz obunasi avtomatik faollashadi — chek yuklash shart emas."
+                          : "To'lov tasdiqlangach, hisobingizga avtomatik 1 ta tekshiruv qo'shiladi — chek yuklash shart emas."}
                       </p>
                       <Button
                         className="w-full gap-2 bg-success hover:bg-success/90 text-primary-foreground"
@@ -611,6 +708,7 @@ const CheckPage = () => {
                               user_id: user.id,
                               amount: PAYME_AMOUNT_TIYIN,
                               status: "pending",
+                              plan,
                             })
                             .select("id")
                             .single();
@@ -629,7 +727,9 @@ const CheckPage = () => {
                           window.location.href = `https://checkout.paycom.uz/${encoded}`;
                         }}
                       >
-                        {paymeMerchantId ? "Payme orqali to'lash — 27,000 so'm" : "Payme sozlanmagan (admin sozlashi kerak)"}
+                        {paymeMerchantId
+                          ? `Payme orqali to'lash — ${PAYME_PRICE_LABEL} so'm`
+                          : "Payme sozlanmagan (admin sozlashi kerak)"}
                       </Button>
                     </div>
 
@@ -682,12 +782,15 @@ const CheckPage = () => {
                       </div>
                     </div>
 
+                    {plan !== "teacher" && (
                     <div className="relative my-4">
                       <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
                       <div className="relative flex justify-center"><span className="bg-background px-3 text-xs text-muted-foreground">To'lovdan keyin chekni yuklang</span></div>
                     </div>
+                    )}
 
-                    {/* Receipt upload */}
+                    {/* Receipt upload (only for single-check plan) */}
+                    {plan !== "teacher" && (
                     <div className="rounded-xl border border-border p-4">
                       <p className="text-sm font-medium mb-3 text-center">To'lov chekini yuklang (skrinshot)</p>
 
@@ -749,26 +852,29 @@ const CheckPage = () => {
                         </label>
                       )}
                     </div>
+                    )}
 
-                    {/* Start check button */}
-                    <Button
-                      className="w-full gap-2"
-                      size="lg"
-                      disabled={!receiptVerified || checking}
-                      onClick={handleStartCheck}
-                    >
-                      {checking ? (
-                        <>
-                          <Loader2 className="h-5 w-5 animate-spin" />
-                          Tekshirilmoqda...
-                        </>
-                      ) : (
-                        <>
-                          <ArrowRight className="h-5 w-5" />
-                          Tekshirishni boshlash
-                        </>
-                      )}
-                    </Button>
+                    {/* Start check button (only when there is a file to check, i.e. single-check plan) */}
+                    {plan !== "teacher" && (
+                      <Button
+                        className="w-full gap-2"
+                        size="lg"
+                        disabled={!receiptVerified || checking}
+                        onClick={handleStartCheck}
+                      >
+                        {checking ? (
+                          <>
+                            <Loader2 className="h-5 w-5 animate-spin" />
+                            Tekshirilmoqda...
+                          </>
+                        ) : (
+                          <>
+                            <ArrowRight className="h-5 w-5" />
+                            Tekshirishni boshlash
+                          </>
+                        )}
+                      </Button>
+                    )}
                   </div>
 
                   <a
@@ -781,7 +887,7 @@ const CheckPage = () => {
                   </a>
 
                   <button
-                    onClick={() => setStep(1)}
+                    onClick={() => plan === "teacher" ? navigate("/") : setStep(1)}
                     className="mt-4 w-full text-center text-sm text-muted-foreground hover:text-foreground"
                   >
                     ← Ortga qaytish
