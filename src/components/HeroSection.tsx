@@ -20,8 +20,8 @@ const HeroSection = () => {
           </div>
 
           <h1 className="mb-6 text-4xl font-extrabold leading-tight tracking-tight md:text-6xl">
-            <span className="text-gradient">Sun'iy intellekt</span> yozgan matnni{" "}
-            soniyalarda aniqlaymiz — plagiat ham, sertifikat ham qo'shimcha BEPUL
+            Plagiat va <span className="text-gradient">sun'iy intellekt</span> yozgan matnni{" "}
+            soniyalarda aniqlaymiz — <span className="text-success">SERTIFIKAT mutlaqo BEPUL</span>
           </h1>
 
           <p className="mb-4 text-lg text-muted-foreground md:text-xl">
@@ -38,7 +38,7 @@ const HeroSection = () => {
             <Link to="/check">
               <Button size="lg" className="gap-2 px-8 text-base">
                 <Bot className="h-5 w-5" />
-                AI matnni hozir fosh qilish
+                Hoziroq tekshirib ko'ring
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
