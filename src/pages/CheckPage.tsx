@@ -167,7 +167,7 @@ const CheckPage = () => {
 
       if (error) throw error;
 
-      if (data.isValid && data.amountMatch) {
+      if (data.isValid) {
         setReceiptVerified(true);
         toast({
           title: "✅ To'lov tasdiqlandi!",
