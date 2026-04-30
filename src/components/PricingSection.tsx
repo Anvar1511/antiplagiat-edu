@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Check, GraduationCap, Sparkles } from "lucide-react";
+import { Check, GraduationCap, Sparkles, Crown, Building2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 
@@ -20,6 +20,15 @@ const teacherFeatures = [
   "30 kun davomida amal qiladi",
   "Hamma hujjat turlari uchun",
   "Birinchi navbatdagi qo'llab-quvvatlash",
+];
+
+const yearlyFeatures = [
+  "Cheksiz tekshiruv (kuniga 10 tagacha)",
+  "Plagiat + AI aniqlash",
+  "Har bir tekshiruv uchun BEPUL sertifikat",
+  "365 kun davomida amal qiladi",
+  "VIP qo'llab-quvvatlash (24/7)",
+  "Yangi imkoniyatlarga birinchi kirish",
 ];
 
 const PricingSection = () => {
