@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, FileCheck, Sparkles } from "lucide-react";
+import { ArrowRight, FileCheck, Sparkles, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const HeroSection = () => {
@@ -15,52 +15,52 @@ const HeroSection = () => {
           className="mx-auto max-w-3xl text-center"
         >
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-success/30 bg-success/10 px-4 py-1.5 text-sm font-medium text-success">
-            <Sparkles className="h-4 w-4" />
-            Atigi 27 000 so'm — sertifikat BEPUL 🎁
+            <Bot className="h-4 w-4" />
+            YANGILIK: ChatGPT, Gemini, Claude matnlarini 99% aniqlik bilan fosh qilamiz
           </div>
 
           <h1 className="mb-6 text-4xl font-extrabold leading-tight tracking-tight md:text-6xl">
-            27 000 so'mga{" "}
-            <span className="text-gradient">plagiat va AI</span>{" "}
-            tekshiruvi — sertifikat <span className="text-success">BEPUL</span>
+            <span className="text-gradient">Sun'iy intellekt</span> yozgan matnni{" "}
+            soniyalarda aniqlaymiz — plagiat ham, sertifikat ham qo'shimcha BEPUL
           </h1>
 
           <p className="mb-4 text-lg text-muted-foreground md:text-xl">
-            Bitta to'lov — <strong className="text-foreground">plagiat</strong> va{" "}
-            <strong className="text-foreground">sun'iy intellekt (ChatGPT, Gemini, Claude)</strong> tekshiruvi.
-            QR-kodli rasmiy <strong className="text-success">sertifikatni esa sovg'a qilamiz!</strong>
+            O'zbekistondagi <strong className="text-foreground">yagona platforma</strong>, qaysiki{" "}
+            <strong className="text-primary">ChatGPT, Gemini, Claude va DeepSeek</strong> tomonidan yozilgan
+            har bir jumlani topib beradi. Plagiat tekshiruvi esa shunchaki bonus.
           </p>
           <p className="mb-10 text-base text-muted-foreground">
-            Kurs ishi, diplom, dissertatsiya yoki maqolangizni yuklang — 2 daqiqada natija va bepul sertifikat qo'lingizda.
+            Atigi <strong className="text-foreground">27 000 so'm</strong> — AI + plagiat tekshiruvi,
+            QR-kodli rasmiy <strong className="text-success">sertifikat esa sovg'a! 🎁</strong>
           </p>
 
           <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Link to="/check">
               <Button size="lg" className="gap-2 px-8 text-base">
-                <FileCheck className="h-5 w-5" />
-                27 000 so'mga tekshirish — sertifikat bepul
+                <Bot className="h-5 w-5" />
+                AI matnni hozir fosh qilish
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
             <a href="#pricing">
               <Button variant="outline" size="lg" className="text-base">
-                Narxlarni ko'rish
+                Qanday ishlaydi?
               </Button>
             </a>
           </div>
 
           <div className="mt-12 flex items-center justify-center gap-8 text-sm text-muted-foreground">
             <div className="flex items-center gap-2">
-              <div className="h-2 w-2 rounded-full bg-success" />
-              5,000+ tekshiruvlar
+              <Bot className="h-3.5 w-3.5 text-primary" />
+              ChatGPT/Gemini/Claude
             </div>
             <div className="flex items-center gap-2">
               <div className="h-2 w-2 rounded-full bg-success" />
-              99% aniqlik
+              99% AI aniqlik
             </div>
             <div className="flex items-center gap-2">
-              <div className="h-2 w-2 rounded-full bg-success" />
-              Tez natija
+              <FileCheck className="h-3.5 w-3.5 text-success" />
+              Sertifikat bepul
             </div>
           </div>
         </motion.div>
