@@ -645,14 +645,27 @@ const CheckPage = () => {
                 <div className="rounded-2xl border border-border p-8">
                   <h2 className="mb-6 text-xl font-semibold text-center">To'lov</h2>
 
+                  {plan === "teacher" && (
+                    <div className="mb-4 rounded-lg border-2 border-primary/40 bg-primary/5 p-4 text-center">
+                      <p className="text-sm font-semibold text-primary">⭐ Ustoz tarifi — oylik obuna</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        30 kun davomida cheksiz tekshiruv (kuniga {TEACHER_DAILY_LIMIT} tagacha)
+                      </p>
+                    </div>
+                  )}
+
                   <div className="mb-6 space-y-2 rounded-lg bg-secondary/50 p-4">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Fayl:</span>
-                      <span className="font-medium truncate max-w-[200px]">{file?.name}</span>
+                      <span className="font-medium truncate max-w-[200px]">{file?.name || "—"}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Turi:</span>
-                      <span className="font-medium">{docTypes.find((d) => d.id === docType)?.label}</span>
+                      <span className="font-medium">
+                        {plan === "teacher"
+                          ? "Ustoz oylik obunasi"
+                          : docTypes.find((d) => d.id === docType)?.label || "—"}
+                      </span>
                     </div>
                     <div className="border-t border-border pt-2 flex justify-between">
                       <span className="font-medium">Jami:</span>
@@ -670,7 +683,9 @@ const CheckPage = () => {
                         <span className="font-semibold text-success">Payme orqali onlayn to'lov (tavsiya etiladi)</span>
                       </div>
                       <p className="text-xs text-muted-foreground text-center mb-3">
-                        To'lov tasdiqlangach, hisobingizga avtomatik 1 ta tekshiruv qo'shiladi — chek yuklash shart emas.
+                        {plan === "teacher"
+                          ? "To'lov tasdiqlangach, 30 kunlik Ustoz obunasi avtomatik faollashadi — chek yuklash shart emas."
+                          : "To'lov tasdiqlangach, hisobingizga avtomatik 1 ta tekshiruv qo'shiladi — chek yuklash shart emas."}
                       </p>
                       <Button
                         className="w-full gap-2 bg-success hover:bg-success/90 text-primary-foreground"
@@ -703,7 +718,9 @@ const CheckPage = () => {
                           window.location.href = `https://checkout.paycom.uz/${encoded}`;
                         }}
                       >
-                        {paymeMerchantId ? "Payme orqali to'lash — 27,000 so'm" : "Payme sozlanmagan (admin sozlashi kerak)"}
+                        {paymeMerchantId
+                          ? `Payme orqali to'lash — ${PAYME_PRICE_LABEL} so'm`
+                          : "Payme sozlanmagan (admin sozlashi kerak)"}
                       </Button>
                     </div>
 
