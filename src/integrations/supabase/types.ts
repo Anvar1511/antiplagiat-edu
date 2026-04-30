@@ -260,6 +260,42 @@ export type Database = {
         }
         Relationships: []
       }
+      verified_receipts: {
+        Row: {
+          amount: number | null
+          card_last4: string | null
+          created_at: string
+          fingerprint: string
+          id: string
+          payment_method: string | null
+          receipt_date: string | null
+          transaction_id: string | null
+          user_id: string
+        }
+        Insert: {
+          amount?: number | null
+          card_last4?: string | null
+          created_at?: string
+          fingerprint: string
+          id?: string
+          payment_method?: string | null
+          receipt_date?: string | null
+          transaction_id?: string | null
+          user_id: string
+        }
+        Update: {
+          amount?: number | null
+          card_last4?: string | null
+          created_at?: string
+          fingerprint?: string
+          id?: string
+          payment_method?: string | null
+          receipt_date?: string | null
+          transaction_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
