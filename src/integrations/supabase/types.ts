@@ -107,6 +107,7 @@ export type Database = {
           created_at: string
           expires_at: string
           id: string
+          plan: string
           status: string
           updated_at: string
           user_id: string
@@ -116,6 +117,7 @@ export type Database = {
           created_at?: string
           expires_at?: string
           id?: string
+          plan?: string
           status?: string
           updated_at?: string
           user_id: string
@@ -125,6 +127,7 @@ export type Database = {
           created_at?: string
           expires_at?: string
           id?: string
+          plan?: string
           status?: string
           updated_at?: string
           user_id?: string
