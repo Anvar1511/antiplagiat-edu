@@ -499,7 +499,11 @@ const CheckPage = () => {
       const selectedDoc = docTypes.find((d) => d.id === docType);
 
       const { data, error } = await supabase.functions.invoke("check-plagiarism", {
-        body: { text: textForAnalysis, docType: selectedDoc?.label || "" },
+        body: {
+          text: textForAnalysis,
+          docType: selectedDoc?.label || "",
+          fileName: file.name,
+        },
       });
 
       if (error) {
@@ -507,22 +511,9 @@ const CheckPage = () => {
         throw error;
       }
 
-      const priceCharged =
-        creditMode === "paid" || creditMode === "receipt" ? (selectedDoc?.priceNum || 0) : 0;
-
-      // Save to check history
-      if (user) {
-        await supabase.from("check_history").insert({
-          user_id: user.id,
-          file_name: file.name,
-          doc_type: selectedDoc?.label || docType,
-          originality_percent: data.originalityPercent ?? null,
-          ai_percent: data.aiPercent ?? null,
-          price: priceCharged,
-        });
-      }
-
-      // Credit was already consumed atomically above — nothing to do here.
+      // History is now written server-side by the edge function (check-plagiarism)
+      // to prevent clients from inserting fake free checks. Credit was already
+      // consumed atomically inside the edge function as well.
 
       // 🔒 Reset payment/receipt state so the SAME receipt can never be
       // reused for the next check. User must upload a fresh receipt or
