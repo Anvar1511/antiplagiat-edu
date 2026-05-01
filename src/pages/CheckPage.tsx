@@ -17,6 +17,8 @@ const CARD_HOLDER = "Mavlonov Oybek";
 const PAYME_SINGLE_TIYIN = 2_700_000;      // 27,000 so'm — 1 ta tekshiruv
 const PAYME_TEACHER_TIYIN = 29_700_000;    // 297,000 so'm — Ustoz oylik
 const PAYME_YEARLY_TIYIN = 99_700_000;     // 997,000 so'm — Ustoz PRO yillik
+const PAYME_HUMANIZE_SINGLE_TIYIN = 1_900_000;   // 19,000 so'm — Humanizer 1 marta
+const PAYME_HUMANIZE_MONTHLY_TIYIN = 19_700_000; // 197,000 so'm — Humanizer Ustoz oylik
 const TEACHER_DAILY_LIMIT = 10;
 
 const docTypes = [
@@ -62,21 +64,56 @@ const CheckPage = () => {
   const [dailyCheckCount, setDailyCheckCount] = useState<number>(0);
   const [dailyCheckDate, setDailyCheckDate] = useState<string | null>(null);
 
-  // Plan from URL: ?plan=teacher (oylik) yoki ?plan=yearly (yillik)
+  // Plan from URL
   const planParam = searchParams.get("plan");
-  const plan: "single" | "teacher" | "yearly" =
-    planParam === "teacher" ? "teacher" : planParam === "yearly" ? "yearly" : "single";
-  const isSubscriptionPlan = plan === "teacher" || plan === "yearly";
+  const plan:
+    | "single"
+    | "teacher"
+    | "yearly"
+    | "humanize-single"
+    | "humanize-monthly" =
+    planParam === "teacher"
+      ? "teacher"
+      : planParam === "yearly"
+        ? "yearly"
+        : planParam === "humanize-single"
+          ? "humanize-single"
+          : planParam === "humanize-monthly"
+            ? "humanize-monthly"
+            : "single";
+  const isSubscriptionPlan =
+    plan === "teacher" || plan === "yearly" || plan === "humanize-monthly";
+  const isHumanizePlan = plan === "humanize-single" || plan === "humanize-monthly";
   const PAYME_AMOUNT_TIYIN =
     plan === "yearly"
       ? PAYME_YEARLY_TIYIN
       : plan === "teacher"
         ? PAYME_TEACHER_TIYIN
-        : PAYME_SINGLE_TIYIN;
+        : plan === "humanize-monthly"
+          ? PAYME_HUMANIZE_MONTHLY_TIYIN
+          : plan === "humanize-single"
+            ? PAYME_HUMANIZE_SINGLE_TIYIN
+            : PAYME_SINGLE_TIYIN;
   const PAYME_PRICE_LABEL =
-    plan === "yearly" ? "997,000" : plan === "teacher" ? "297,000" : "27,000";
+    plan === "yearly"
+      ? "997,000"
+      : plan === "teacher"
+        ? "297,000"
+        : plan === "humanize-monthly"
+          ? "197,000"
+          : plan === "humanize-single"
+            ? "19,000"
+            : "27,000";
   const PAYME_PRICE_NUM =
-    plan === "yearly" ? 997000 : plan === "teacher" ? 297000 : 27000;
+    plan === "yearly"
+      ? 997000
+      : plan === "teacher"
+        ? 297000
+        : plan === "humanize-monthly"
+          ? 197000
+          : plan === "humanize-single"
+            ? 19000
+            : 27000;
 
   // Require login before using the checker
   useEffect(() => {
@@ -87,11 +124,11 @@ const CheckPage = () => {
 
   // If user landed via "?plan=teacher" or "?plan=yearly", jump straight to the payment step.
   useEffect(() => {
-    if (isSubscriptionPlan && user) {
+    if ((isSubscriptionPlan || isHumanizePlan) && user) {
       setStep(2);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSubscriptionPlan, user]);
+  }, [isSubscriptionPlan, isHumanizePlan, user]);
 
   useEffect(() => {
     const fetchFreeStatus = async () => {
