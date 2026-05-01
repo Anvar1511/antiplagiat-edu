@@ -378,54 +378,14 @@ const CheckPage = () => {
     setChecking(true);
 
     try {
-      // ===== ATOMIC CREDIT GUARD =====
-      // Reserve the credit BEFORE doing any expensive work, to prevent the
-      // race condition where a user clicks "Check" multiple times (or reloads
-      // and re-submits) while the long plagiarism call is still running and
-      // ends up consuming the same free check / paid credit many times.
-      let creditMode: "test" | "paid" | "receipt" | "subscription" | null = null;
-      if (receiptVerified) {
-        creditMode = "receipt";
-      } else if (testMode) {
-        creditMode = "test";
-      } else if (user) {
-        // 1) Try active subscription first (atomic via DB function with daily limit).
-        if (subscriptionActive) {
-          const { data: ok } = await supabase.rpc("consume_subscription_check", {
-            _user_id: user.id,
-            _daily_limit: TEACHER_DAILY_LIMIT,
-          });
-          if (ok === true) {
-            creditMode = "subscription";
-            setDailyCheckCount(dailyUsedToday + 1);
-            setDailyCheckDate(todayTashkent);
-          }
-        }
-
-        // 2) Otherwise, try to atomically decrement one paid credit.
-        if (!creditMode) {
-        const { data: profileRow } = await supabase
-          .from("profiles")
-          .select("paid_checks")
-          .eq("user_id", user.id)
-          .maybeSingle();
-        const current = Number(profileRow?.paid_checks ?? 0);
-        if (current > 0) {
-          const { data: claimedPaid } = await supabase
-            .from("profiles")
-            .update({ paid_checks: current - 1 })
-            .eq("user_id", user.id)
-            .eq("paid_checks", current)
-            .select("user_id");
-          if (claimedPaid && claimedPaid.length > 0) {
-            creditMode = "paid";
-            setPaidChecks(current - 1);
-          }
-        }
-        }
-      }
-
-      if (!creditMode) {
+      // Quota is now reserved & consumed atomically server-side inside
+      // the `check-plagiarism` edge function. The frontend no longer
+      // touches `paid_checks` / `daily_check_count` directly — that was
+      // bypassable by calling the function directly. We just do a quick
+      // pre-flight UX check and let the server be the source of truth.
+      const hasAccess =
+        receiptVerified || testMode || hasPaidCredit || subscriptionAvailable;
+      if (!hasAccess) {
         toast({
           title: "Tekshiruv mavjud emas",
           description: "Iltimos, avval to'lov qiling.",
@@ -436,39 +396,8 @@ const CheckPage = () => {
         return;
       }
 
-      // Helper to refund the credit if anything below fails.
       const refundCredit = async () => {
-        if (!user || creditMode === "test" || creditMode === "receipt") return;
-        if (creditMode === "paid") {
-          // Re-add one credit
-          const { data: row } = await supabase
-            .from("profiles")
-            .select("paid_checks")
-            .eq("user_id", user.id)
-            .maybeSingle();
-          const cur = Number(row?.paid_checks ?? 0);
-          await supabase
-            .from("profiles")
-            .update({ paid_checks: cur + 1 })
-            .eq("user_id", user.id);
-          setPaidChecks(cur + 1);
-        }
-        if (creditMode === "subscription") {
-          // Roll back today's daily counter by 1 (best effort).
-          const { data: row } = await supabase
-            .from("profiles")
-            .select("daily_check_count, daily_check_date")
-            .eq("user_id", user.id)
-            .maybeSingle();
-          const cur = Number(row?.daily_check_count ?? 0);
-          if (row?.daily_check_date === todayTashkent && cur > 0) {
-            await supabase
-              .from("profiles")
-              .update({ daily_check_count: cur - 1 })
-              .eq("user_id", user.id);
-            setDailyCheckCount(cur - 1);
-          }
-        }
+        // No-op: server handles refunds via `refund_any_check` when needed.
       };
 
       let text: string;
