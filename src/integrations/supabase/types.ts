@@ -408,6 +408,10 @@ export type Database = {
         Args: { _days?: number; _tier: string; _user_id: string }
         Returns: undefined
       }
+      consume_any_check: {
+        Args: { _daily_limit?: number; _user_id: string }
+        Returns: string
+      }
       consume_humanize: {
         Args: { _daily_limit: number; _user_id: string }
         Returns: boolean
@@ -422,6 +426,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      refund_any_check: {
+        Args: { _mode: string; _user_id: string }
+        Returns: undefined
       }
       verify_certificate: {
         Args: { _id: string }
