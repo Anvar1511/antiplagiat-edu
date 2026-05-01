@@ -13,6 +13,7 @@ import HistoryPage from "./pages/HistoryPage.tsx";
 import AdminPage from "./pages/AdminPage.tsx";
 import VerifyPage from "./pages/VerifyPage.tsx";
 import OrganizationPage from "./pages/OrganizationPage.tsx";
+import HumanizePage from "./pages/HumanizePage.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -34,6 +35,7 @@ const App = () => (
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/verify/:reportId" element={<VerifyPage />} />
               <Route path="/organization" element={<OrganizationPage />} />
+              <Route path="/humanize" element={<HumanizePage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </AuthProvider>
