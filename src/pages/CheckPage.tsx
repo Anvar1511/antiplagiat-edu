@@ -437,7 +437,20 @@ const CheckPage = () => {
 
       if (error) {
         await refundCredit();
-        throw error;
+        // supabase.functions.invoke yashirib qo'yadigan, server qaytargan
+        // haqiqiy xato matnini ajratib olishga harakat qilamiz.
+        let serverMsg = "";
+        try {
+          // @ts-ignore — context xato obyektida bo'lishi mumkin
+          const ctxRes: Response | undefined = (error as any)?.context;
+          if (ctxRes && typeof ctxRes.json === "function") {
+            const body = await ctxRes.json().catch(() => null);
+            if (body?.error) serverMsg = String(body.error);
+          }
+        } catch (_) {/* noop */}
+        const e2: any = new Error(serverMsg || (error as any)?.message || "Tekshirishda xatolik");
+        e2.serverMsg = serverMsg;
+        throw e2;
       }
 
       // History is now written server-side by the edge function (check-plagiarism)
@@ -474,9 +487,12 @@ const CheckPage = () => {
       });
     } catch (e) {
       console.error("Check error:", e);
+      const msg = (e as any)?.serverMsg
+        || (e instanceof Error ? e.message : "")
+        || "Tekshirishda xatolik yuz berdi. Qayta urinib ko'ring.";
       toast({
         title: "Xatolik",
-        description: "Tekshirishda xatolik yuz berdi. Qayta urinib ko'ring.",
+        description: msg,
         variant: "destructive",
       });
     } finally {
