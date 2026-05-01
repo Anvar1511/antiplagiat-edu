@@ -101,6 +101,42 @@ export type Database = {
         }
         Relationships: []
       }
+      humanize_history: {
+        Row: {
+          created_at: string
+          humanized_text: string
+          id: string
+          language: string
+          original_text: string
+          price: number
+          style: string
+          user_id: string
+          word_count: number
+        }
+        Insert: {
+          created_at?: string
+          humanized_text: string
+          id?: string
+          language?: string
+          original_text: string
+          price?: number
+          style?: string
+          user_id: string
+          word_count?: number
+        }
+        Update: {
+          created_at?: string
+          humanized_text?: string
+          id?: string
+          language?: string
+          original_text?: string
+          price?: number
+          style?: string
+          user_id?: string
+          word_count?: number
+        }
+        Relationships: []
+      }
       organization_inquiries: {
         Row: {
           contact_name: string | null
@@ -250,7 +286,12 @@ export type Database = {
           created_at: string
           daily_check_count: number
           daily_check_date: string | null
+          daily_humanize_count: number
+          daily_humanize_date: string | null
           free_ai_used: boolean
+          humanize_credits: number
+          humanize_subscription_expires_at: string | null
+          humanize_subscription_tier: string | null
           id: string
           paid_checks: number
           phone: string | null
@@ -263,7 +304,12 @@ export type Database = {
           created_at?: string
           daily_check_count?: number
           daily_check_date?: string | null
+          daily_humanize_count?: number
+          daily_humanize_date?: string | null
           free_ai_used?: boolean
+          humanize_credits?: number
+          humanize_subscription_expires_at?: string | null
+          humanize_subscription_tier?: string | null
           id?: string
           paid_checks?: number
           phone?: string | null
@@ -276,7 +322,12 @@ export type Database = {
           created_at?: string
           daily_check_count?: number
           daily_check_date?: string | null
+          daily_humanize_count?: number
+          daily_humanize_date?: string | null
           free_ai_used?: boolean
+          humanize_credits?: number
+          humanize_subscription_expires_at?: string | null
+          humanize_subscription_tier?: string | null
           id?: string
           paid_checks?: number
           phone?: string | null
@@ -349,9 +400,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      activate_humanize_subscription: {
+        Args: { _days?: number; _tier: string; _user_id: string }
+        Returns: undefined
+      }
       activate_subscription: {
         Args: { _days?: number; _tier: string; _user_id: string }
         Returns: undefined
+      }
+      consume_humanize: {
+        Args: { _daily_limit: number; _user_id: string }
+        Returns: boolean
       }
       consume_subscription_check: {
         Args: { _daily_limit: number; _user_id: string }
