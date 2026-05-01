@@ -26,12 +26,14 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
 
 const MAX_WORDS = 10000;
 const DAILY_LIMIT = 10;
 
 const HumanizePage = () => {
   const { user, loading: authLoading } = useAuth();
+  const { isAdmin } = useIsAdmin();
   const navigate = useNavigate();
 
   const [input, setInput] = useState("");
@@ -55,7 +57,7 @@ const HumanizePage = () => {
   const subActive =
     !!subTier && !!subExpiresAt && new Date(subExpiresAt) > new Date();
   const dailyRemaining = Math.max(0, DAILY_LIMIT - dailyUsed);
-  const canHumanize = subActive ? dailyRemaining > 0 : credits > 0;
+  const canHumanize = isAdmin || (subActive ? dailyRemaining > 0 : credits > 0);
 
   useEffect(() => {
     if (!authLoading && !user) {
