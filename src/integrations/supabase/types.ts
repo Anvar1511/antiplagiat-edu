@@ -431,6 +431,14 @@ export type Database = {
         Args: { _mode: string; _user_id: string }
         Returns: undefined
       }
+      revoke_humanize_subscription: {
+        Args: { _user_id: string }
+        Returns: undefined
+      }
+      revoke_subscription: {
+        Args: { _user_id: string }
+        Returns: undefined
+      }
       verify_certificate: {
         Args: { _id: string }
         Returns: {
