@@ -63,6 +63,7 @@ const CheckPage = () => {
   const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
   const [dailyCheckCount, setDailyCheckCount] = useState<number>(0);
   const [dailyCheckDate, setDailyCheckDate] = useState<string | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
 
   // Plan from URL
   const planParam = searchParams.get("plan");
@@ -84,6 +85,7 @@ const CheckPage = () => {
   const isSubscriptionPlan =
     plan === "teacher" || plan === "yearly" || plan === "humanize-monthly";
   const isHumanizePlan = plan === "humanize-single" || plan === "humanize-monthly";
+  const isPlagiarismSubscriptionPlan = plan === "teacher" || plan === "yearly";
   const PAYME_AMOUNT_TIYIN =
     plan === "yearly"
       ? PAYME_YEARLY_TIYIN
@@ -122,24 +124,22 @@ const CheckPage = () => {
     }
   }, [authLoading, user, navigate]);
 
-  // If user landed via "?plan=teacher" or "?plan=yearly", jump straight to the payment step.
+  // If user landed via a plan link, only show payment when they do not already have access.
   useEffect(() => {
     if ((isSubscriptionPlan || isHumanizePlan) && user) {
-      // Agar foydalanuvchida allaqachon shu turdagi faol obuna bo'lsa,
-      // to'lov bosqichini o'tkazib yuboramiz.
+      if (profileLoading) return;
       const hasActivePlagiatSub =
-        (plan === "teacher" || plan === "yearly") &&
-        subscriptionTier &&
+        isPlagiarismSubscriptionPlan &&
         subscriptionExpiresAt &&
         new Date(subscriptionExpiresAt) > new Date();
       if (hasActivePlagiatSub) {
-        setStep(1);
+        setStep(file ? 1 : 0);
       } else {
         setStep(2);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSubscriptionPlan, isHumanizePlan, user, subscriptionTier, subscriptionExpiresAt, plan]);
+  }, [isSubscriptionPlan, isHumanizePlan, user, subscriptionExpiresAt, isPlagiarismSubscriptionPlan, profileLoading, file]);
 
   useEffect(() => {
     const fetchFreeStatus = async () => {
