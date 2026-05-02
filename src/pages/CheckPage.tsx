@@ -746,6 +746,7 @@ const CheckPage = () => {
                     </div>
                   </div>
 
+                  {!(subscriptionAvailable && isPlagiarismSubscriptionPlan) && (
                   <div className="space-y-3">
                     {/* Payme online checkout — recommended */}
                     <div className="rounded-xl border-2 border-success/40 bg-success/5 p-5">
@@ -937,6 +938,7 @@ const CheckPage = () => {
                       </Button>
                     )}
                   </div>
+                  )}
 
                   <a
                     href="https://t.me/janob_targetolog_anvar"
