@@ -380,7 +380,7 @@ const AdminPage = () => {
                             onClick={() => grantSubscription(u.user_id, "teacher")}
                           >
                             <Sparkles className="h-3 w-3 mr-1" />
-                            Ustoz (30k)
+                            Ustoz (30 kun)
                           </Button>
                           <Button
                             size="sm"
@@ -389,7 +389,7 @@ const AdminPage = () => {
                             onClick={() => grantSubscription(u.user_id, "yearly")}
                           >
                             <Crown className="h-3 w-3 mr-1" />
-                            PRO (365k)
+                            PRO (365 kun)
                           </Button>
                           <Button
                             size="sm"
