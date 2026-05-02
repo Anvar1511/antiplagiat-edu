@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Menu, X, User, LogOut, History, ShieldCheck, Wand2 } from "lucide-react";
+import { Menu, X, User, LogOut, ShieldCheck, Wand2 } from "lucide-react";
 import logo from "@/assets/logo-full.png";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -65,13 +65,7 @@ const Navbar = () => {
                 <DropdownMenuItem asChild>
                   <Link to="/history" className="flex items-center gap-2">
                     <User className="h-4 w-4" />
-                    Profil
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/history" className="flex items-center gap-2">
-                    <History className="h-4 w-4" />
-                    Tarix
+                    Profil va tarix
                   </Link>
                 </DropdownMenuItem>
                 {isAdmin && (
@@ -118,8 +112,7 @@ const Navbar = () => {
             </Link>
             {user ? (
               <>
-                <Link to="/history" onClick={() => setOpen(false)} className="text-sm py-2 font-medium">Profil</Link>
-                <Link to="/history" onClick={() => setOpen(false)} className="text-sm py-2">Tarix</Link>
+                <Link to="/history" onClick={() => setOpen(false)} className="text-sm py-2 font-medium">Profil va tarix</Link>
                 {isAdmin && (
                   <Link to="/admin" onClick={() => setOpen(false)} className="text-sm py-2 font-medium text-primary">Admin panel</Link>
                 )}
