@@ -149,8 +149,10 @@ const CheckPage = () => {
         setSubscriptionTier(null);
         setDailyCheckCount(0);
         setDailyCheckDate(null);
+        setProfileLoading(false);
         return;
       }
+      setProfileLoading(true);
       const { data } = await supabase
         .from("profiles")
         .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date")
@@ -161,6 +163,7 @@ const CheckPage = () => {
       setSubscriptionExpiresAt((data as any)?.subscription_expires_at ?? null);
       setDailyCheckCount(Number((data as any)?.daily_check_count ?? 0));
       setDailyCheckDate((data as any)?.daily_check_date ?? null);
+      setProfileLoading(false);
     };
     fetchFreeStatus();
     // Re-fetch when user returns to the tab (e.g. after Payme payment)
