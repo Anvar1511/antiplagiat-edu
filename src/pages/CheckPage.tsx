@@ -249,8 +249,15 @@ const CheckPage = () => {
       const { data, error } = await supabase.functions.invoke("verify-receipt", {
         body: {
           receiptUrl: base64,
-          expectedAmount: selectedDoc?.priceNum || 0,
-          docType: selectedDoc?.label || "",
+          expectedAmount: PAYME_PRICE_NUM,
+          docType: selectedDoc?.label || (
+            plan === "teacher" ? "Ustoz oylik obunasi"
+            : plan === "yearly" ? "Ustoz PRO yillik obunasi"
+            : plan === "humanize-monthly" ? "Humanizer oylik obunasi"
+            : plan === "humanize-single" ? "Humanizer 1 marta"
+            : ""
+          ),
+          plan,
         },
       });
 
@@ -260,8 +267,30 @@ const CheckPage = () => {
         setReceiptVerified(true);
         toast({
           title: "✅ To'lov tasdiqlandi!",
-          description: `${data.paymentMethod} orqali ${data.amount} UZS to'lov aniqlandi.`,
+          description:
+            plan === "teacher"
+              ? "Ustoz oylik obunasi 30 kunga faollashtirildi."
+              : plan === "yearly"
+                ? "Ustoz PRO yillik obunasi 365 kunga faollashtirildi."
+                : plan === "humanize-monthly"
+                  ? "Humanizer oylik obunasi 30 kunga faollashtirildi."
+                  : `${data.paymentMethod} orqali ${data.amount} UZS to'lov aniqlandi.`,
         });
+        // Profilni qayta yuklash — UI yangilanishi uchun
+        if (user) {
+          const { data: prof } = await supabase
+            .from("profiles")
+            .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date")
+            .eq("user_id", user.id)
+            .maybeSingle();
+          if (prof) {
+            setPaidChecks(Number(prof.paid_checks ?? 0));
+            setSubscriptionTier((prof as any).subscription_tier ?? null);
+            setSubscriptionExpiresAt((prof as any).subscription_expires_at ?? null);
+            setDailyCheckCount(Number((prof as any).daily_check_count ?? 0));
+            setDailyCheckDate((prof as any).daily_check_date ?? null);
+          }
+        }
       } else {
         toast({
           title: "❌ To'lov tasdiqlanmadi",
