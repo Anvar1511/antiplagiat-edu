@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck, ExternalLink, Eye } from "lucide-react";
+import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck, ExternalLink, Eye, Crown, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -167,6 +167,25 @@ const AdminPage = () => {
       toast({ title: "Foydalanuvchi bloklandi" });
     }
     loadData();
+  };
+
+  const grantSubscription = async (userId: string, tier: "teacher" | "yearly") => {
+    const days = tier === "yearly" ? 365 : 30;
+    const label = tier === "yearly" ? "Ustoz PRO yillik" : "Ustoz oylik";
+    const { error } = await supabase.rpc("activate_subscription", {
+      _user_id: userId,
+      _tier: tier,
+      _days: days,
+    });
+    if (error) {
+      toast({
+        title: "Xatolik",
+        description: error.message || "Obunani faollashtirib bo'lmadi",
+        variant: "destructive",
+      });
+      return;
+    }
+    toast({ title: `✅ ${label} obunasi ${days} kunga berildi` });
   };
 
   if (authLoading || adminLoading) {
@@ -344,24 +363,43 @@ const AdminPage = () => {
                         )}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="mr-2"
-                          onClick={() => { setUserFilter(u.user_id); setTab("checks"); }}
-                          disabled={u.checks_count === 0}
-                        >
-                          <FileCheck className="h-3 w-3 mr-1" />
-                          Tekshiruvlar
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant={u.banned ? "outline" : "destructive"}
-                          onClick={() => toggleBan(u.user_id, u.banned)}
-                        >
-                          <Ban className="h-3 w-3 mr-1" />
-                          {u.banned ? "Blokdan chiqarish" : "Bloklash"}
-                        </Button>
+                        <div className="flex flex-wrap gap-2 justify-end">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => { setUserFilter(u.user_id); setTab("checks"); }}
+                            disabled={u.checks_count === 0}
+                          >
+                            <FileCheck className="h-3 w-3 mr-1" />
+                            Tekshiruvlar
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-primary/40 text-primary hover:bg-primary/5"
+                            onClick={() => grantSubscription(u.user_id, "teacher")}
+                          >
+                            <Sparkles className="h-3 w-3 mr-1" />
+                            Ustoz (30k)
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-amber-500/40 text-amber-600 hover:bg-amber-500/5"
+                            onClick={() => grantSubscription(u.user_id, "yearly")}
+                          >
+                            <Crown className="h-3 w-3 mr-1" />
+                            PRO (365k)
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant={u.banned ? "outline" : "destructive"}
+                            onClick={() => toggleBan(u.user_id, u.banned)}
+                          >
+                            <Ban className="h-3 w-3 mr-1" />
+                            {u.banned ? "Blokdan chiqarish" : "Bloklash"}
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
