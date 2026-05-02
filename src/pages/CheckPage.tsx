@@ -158,11 +158,20 @@ const CheckPage = () => {
         .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date")
         .eq("user_id", user.id)
         .maybeSingle();
-      setPaidChecks(Number(data?.paid_checks ?? 0));
-      setSubscriptionTier((data as any)?.subscription_tier ?? null);
-      setSubscriptionExpiresAt((data as any)?.subscription_expires_at ?? null);
-      setDailyCheckCount(Number((data as any)?.daily_check_count ?? 0));
-      setDailyCheckDate((data as any)?.daily_check_date ?? null);
+      let profile: any = data;
+      if (!profile) {
+        const { data: created } = await supabase
+          .from("profiles")
+          .insert({ user_id: user.id, phone: user.phone || user.user_metadata?.phone || null })
+          .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date")
+          .single();
+        profile = created;
+      }
+      setPaidChecks(Number(profile?.paid_checks ?? 0));
+      setSubscriptionTier(profile?.subscription_tier ?? null);
+      setSubscriptionExpiresAt(profile?.subscription_expires_at ?? null);
+      setDailyCheckCount(Number(profile?.daily_check_count ?? 0));
+      setDailyCheckDate(profile?.daily_check_date ?? null);
       setProfileLoading(false);
     };
     fetchFreeStatus();
