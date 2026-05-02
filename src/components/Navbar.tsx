@@ -64,6 +64,12 @@ const Navbar = () => {
               <DropdownMenuContent align="end">
                 <DropdownMenuItem asChild>
                   <Link to="/history" className="flex items-center gap-2">
+                    <User className="h-4 w-4" />
+                    Profil
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/history" className="flex items-center gap-2">
                     <History className="h-4 w-4" />
                     Tarix
                   </Link>
@@ -112,6 +118,7 @@ const Navbar = () => {
             </Link>
             {user ? (
               <>
+                <Link to="/history" onClick={() => setOpen(false)} className="text-sm py-2 font-medium">Profil</Link>
                 <Link to="/history" onClick={() => setOpen(false)} className="text-sm py-2">Tarix</Link>
                 {isAdmin && (
                   <Link to="/admin" onClick={() => setOpen(false)} className="text-sm py-2 font-medium text-primary">Admin panel</Link>
