@@ -663,7 +663,7 @@ const CheckPage = () => {
                   onClick={() => canStartImmediately ? handleStartCheck() : setStep(2)}
                 >
                   {canStartImmediately
-                    ? (checking ? "Tekshirilmoqda..." : "Tekshirishni boshlash")
+                    ? (checking ? "Tekshirilmoqda..." : subscriptionAvailable ? `${subscriptionLabel} tarifi bilan tekshirish` : "Tekshirishni boshlash")
                     : "To'lovga o'tish"}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -674,7 +674,7 @@ const CheckPage = () => {
                 )}
                 {!testMode && subscriptionAvailable && (
                   <p className="mt-3 text-center text-xs text-success">
-                    ⭐ Ustoz obunasi faol · bugun {dailyRemaining} ta tekshiruv qoldi (kunlik limit {TEACHER_DAILY_LIMIT})
+                    ⭐ {subscriptionLabel} tarifi faol · bugun {dailyRemaining} ta tekshiruv qoldi (kunlik limit {TEACHER_DAILY_LIMIT})
                   </p>
                 )}
                 {!testMode && subscriptionActive && dailyRemaining === 0 && (
