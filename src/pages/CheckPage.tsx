@@ -249,8 +249,15 @@ const CheckPage = () => {
       const { data, error } = await supabase.functions.invoke("verify-receipt", {
         body: {
           receiptUrl: base64,
-          expectedAmount: selectedDoc?.priceNum || 0,
-          docType: selectedDoc?.label || "",
+          expectedAmount: PAYME_PRICE_NUM,
+          docType: selectedDoc?.label || (
+            plan === "teacher" ? "Ustoz oylik obunasi"
+            : plan === "yearly" ? "Ustoz PRO yillik obunasi"
+            : plan === "humanize-monthly" ? "Humanizer oylik obunasi"
+            : plan === "humanize-single" ? "Humanizer 1 marta"
+            : ""
+          ),
+          plan,
         },
       });
 
@@ -260,8 +267,30 @@ const CheckPage = () => {
         setReceiptVerified(true);
         toast({
           title: "✅ To'lov tasdiqlandi!",
-          description: `${data.paymentMethod} orqali ${data.amount} UZS to'lov aniqlandi.`,
+          description:
+            plan === "teacher"
+              ? "Ustoz oylik obunasi 30 kunga faollashtirildi."
+              : plan === "yearly"
+                ? "Ustoz PRO yillik obunasi 365 kunga faollashtirildi."
+                : plan === "humanize-monthly"
+                  ? "Humanizer oylik obunasi 30 kunga faollashtirildi."
+                  : `${data.paymentMethod} orqali ${data.amount} UZS to'lov aniqlandi.`,
         });
+        // Profilni qayta yuklash — UI yangilanishi uchun
+        if (user) {
+          const { data: prof } = await supabase
+            .from("profiles")
+            .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date")
+            .eq("user_id", user.id)
+            .maybeSingle();
+          if (prof) {
+            setPaidChecks(Number(prof.paid_checks ?? 0));
+            setSubscriptionTier((prof as any).subscription_tier ?? null);
+            setSubscriptionExpiresAt((prof as any).subscription_expires_at ?? null);
+            setDailyCheckCount(Number((prof as any).daily_check_count ?? 0));
+            setDailyCheckDate((prof as any).daily_check_date ?? null);
+          }
+        }
       } else {
         toast({
           title: "❌ To'lov tasdiqlanmadi",
@@ -774,15 +803,12 @@ const CheckPage = () => {
                       </div>
                     </div>
 
-                    {!isSubscriptionPlan && (
                     <div className="relative my-4">
                       <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
                       <div className="relative flex justify-center"><span className="bg-background px-3 text-xs text-muted-foreground">To'lovdan keyin chekni yuklang</span></div>
                     </div>
-                    )}
 
-                    {/* Receipt upload (only for single-check plan) */}
-                    {!isSubscriptionPlan && (
+                    {/* Receipt upload — barcha planlar uchun (karta orqali to'laganlar uchun) */}
                     <div className="rounded-xl border border-border p-4">
                       <p className="text-sm font-medium mb-3 text-center">To'lov chekini yuklang (skrinshot)</p>
 
@@ -844,7 +870,6 @@ const CheckPage = () => {
                         </label>
                       )}
                     </div>
-                    )}
 
                     {/* Start check button (only when there is a file to check, i.e. single-check plan) */}
                     {!isSubscriptionPlan && (
