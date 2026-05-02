@@ -709,6 +709,20 @@ const CheckPage = () => {
                     </div>
                   )}
 
+                  {subscriptionAvailable && isPlagiarismSubscriptionPlan && (
+                    <div className="mb-4 rounded-lg border-2 border-success/40 bg-success/5 p-4 text-center">
+                      <p className="text-sm font-semibold text-success">
+                        ✅ {subscriptionLabel} tarifi faol — to'lov talab qilinmaydi
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Bugun {dailyRemaining} ta tekshiruv qoldi. Fayl yuklab, tekshiruvni boshlashingiz mumkin.
+                      </p>
+                      <Button className="mt-3" onClick={() => setStep(file ? 1 : 0)}>
+                        Tekshiruvga o'tish
+                      </Button>
+                    </div>
+                  )}
+
                   <div className="mb-6 space-y-2 rounded-lg bg-secondary/50 p-4">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Fayl:</span>
