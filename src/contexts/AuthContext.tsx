@@ -38,6 +38,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    const ensureProfile = async () => {
+      if (!session?.user) return;
+      const { data } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("user_id", session.user.id)
+        .limit(1)
+        .maybeSingle();
+
+      if (!data) {
+        await supabase.from("profiles").insert({
+          user_id: session.user.id,
+          phone: session.user.phone || session.user.user_metadata?.phone || null,
+        });
+      }
+    };
+    ensureProfile();
+  }, [session?.user]);
+
   const signOut = async () => {
     await supabase.auth.signOut();
   };
