@@ -573,8 +573,21 @@ const CheckPage = () => {
           </div>
 
           <AnimatePresence mode="wait">
+            {profileLoading && user && (
+              <motion.div
+                key="profile-loading"
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -16 }}
+                className="flex flex-col items-center justify-center rounded-2xl border border-border p-10 text-center"
+              >
+                <Loader2 className="mb-3 h-6 w-6 animate-spin text-primary" />
+                <p className="text-sm text-muted-foreground">Profil va tarif tekshirilmoqda...</p>
+              </motion.div>
+            )}
+
             {/* Step 0: Upload */}
-            {step === 0 && (
+            {!profileLoading && step === 0 && (
               <motion.div
                 key="upload"
                 initial={{ opacity: 0, y: 16 }}
@@ -608,7 +621,7 @@ const CheckPage = () => {
             )}
 
             {/* Step 1: Doc type */}
-            {step === 1 && (
+            {!profileLoading && step === 1 && (
               <motion.div
                 key="doctype"
                 initial={{ opacity: 0, y: 16 }}
@@ -673,7 +686,7 @@ const CheckPage = () => {
             )}
 
             {/* Step 2: Payment */}
-            {step === 2 && (
+            {!profileLoading && step === 2 && (
               <motion.div
                 key="payment"
                 initial={{ opacity: 0, y: 16 }}
