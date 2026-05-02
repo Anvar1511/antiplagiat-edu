@@ -45,10 +45,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         .from("profiles")
         .select("id")
         .eq("user_id", session.user.id)
-        .limit(1)
-        .maybeSingle();
+        .limit(1);
 
-      if (!data) {
+      if (!data?.length) {
         await supabase.from("profiles").insert({
           user_id: session.user.id,
           phone: session.user.phone || session.user.user_metadata?.phone || null,
