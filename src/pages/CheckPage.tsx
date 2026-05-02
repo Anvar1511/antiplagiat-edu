@@ -870,7 +870,6 @@ const CheckPage = () => {
                         </label>
                       )}
                     </div>
-                    )}
 
                     {/* Start check button (only when there is a file to check, i.e. single-check plan) */}
                     {!isSubscriptionPlan && (
