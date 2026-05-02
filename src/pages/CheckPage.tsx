@@ -803,15 +803,12 @@ const CheckPage = () => {
                       </div>
                     </div>
 
-                    {!isSubscriptionPlan && (
                     <div className="relative my-4">
                       <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
                       <div className="relative flex justify-center"><span className="bg-background px-3 text-xs text-muted-foreground">To'lovdan keyin chekni yuklang</span></div>
                     </div>
-                    )}
 
-                    {/* Receipt upload (only for single-check plan) */}
-                    {!isSubscriptionPlan && (
+                    {/* Receipt upload — barcha planlar uchun (karta orqali to'laganlar uchun) */}
                     <div className="rounded-xl border border-border p-4">
                       <p className="text-sm font-medium mb-3 text-center">To'lov chekini yuklang (skrinshot)</p>
 
