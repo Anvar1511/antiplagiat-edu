@@ -212,6 +212,7 @@ const CheckPage = () => {
 
   // Only admins (testMode), users with paid credits, or active subscribers can start without payment.
   const canStartImmediately = testMode || hasPaidCredit || subscriptionAvailable;
+  const subscriptionLimitBlocked = !testMode && subscriptionActive && dailyRemaining === 0 && !hasPaidCredit;
 
   const isAcceptedFile = (name: string) =>
     ACCEPTED_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext));
@@ -668,10 +669,12 @@ const CheckPage = () => {
                 <Button
                   className="mt-8 w-full gap-2"
                   size="lg"
-                  disabled={!docType || checking}
+                  disabled={!docType || checking || subscriptionLimitBlocked}
                   onClick={() => canStartImmediately ? handleStartCheck() : setStep(2)}
                 >
-                  {canStartImmediately
+                  {subscriptionLimitBlocked
+                    ? "Bugungi limit tugagan"
+                    : canStartImmediately
                     ? (checking ? "Tekshirilmoqda..." : subscriptionAvailable ? `${subscriptionLabel} tarifi bilan tekshirish` : "Tekshirishni boshlash")
                     : "To'lovga o'tish"}
                   <ArrowRight className="h-4 w-4" />
