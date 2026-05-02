@@ -130,16 +130,16 @@ const HistoryPage = () => {
         <div className="container max-w-2xl">
           <h1 className="mb-8 text-2xl font-bold text-center">Profil va tarix</h1>
 
-          {/* Subscription banner */}
-          {!loading && subscriptionActive && (
-            <div className="mb-6 rounded-2xl border-2 border-primary/40 bg-primary/5 p-5">
+          {/* Profile tariff banner */}
+          {!loading && (
+            <div className={`mb-6 rounded-2xl border-2 p-5 ${subscriptionActive ? "border-primary/40 bg-primary/5" : "border-border bg-secondary/30"}`}>
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div>
-                  <p className="text-sm font-semibold text-primary">
-                    ⭐ {tierLabel} faol
+                  <p className={`text-sm font-semibold ${subscriptionActive ? "text-primary" : "text-muted-foreground"}`}>
+                    {subscriptionActive ? `⭐ ${tierLabel} faol` : "Profil · faol Ustoz tarifi yo'q"}
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Amal qilish muddati: {new Date(subscriptionExpiresAt!).toLocaleString("uz")}
+                    Amal qilish muddati: {subscriptionActive ? new Date(subscriptionExpiresAt!).toLocaleString("uz") : "—"}
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">
                     Kunlik limit: <span className="font-semibold text-foreground">{dailyLimit} ta</span> tekshiruv
@@ -159,7 +159,7 @@ const HistoryPage = () => {
               <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-primary/10">
                 <div
                   className="h-full bg-primary transition-all"
-                  style={{ width: `${Math.min(100, (dailyUsed / dailyLimit) * 100)}%` }}
+                  style={{ width: `${dailyLimit ? Math.min(100, (dailyUsed / dailyLimit) * 100) : 0}%` }}
                 />
               </div>
               <p className="mt-2 text-[11px] text-muted-foreground">
