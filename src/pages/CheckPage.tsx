@@ -125,10 +125,21 @@ const CheckPage = () => {
   // If user landed via "?plan=teacher" or "?plan=yearly", jump straight to the payment step.
   useEffect(() => {
     if ((isSubscriptionPlan || isHumanizePlan) && user) {
-      setStep(2);
+      // Agar foydalanuvchida allaqachon shu turdagi faol obuna bo'lsa,
+      // to'lov bosqichini o'tkazib yuboramiz.
+      const hasActivePlagiatSub =
+        (plan === "teacher" || plan === "yearly") &&
+        subscriptionTier &&
+        subscriptionExpiresAt &&
+        new Date(subscriptionExpiresAt) > new Date();
+      if (hasActivePlagiatSub) {
+        setStep(1);
+      } else {
+        setStep(2);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSubscriptionPlan, isHumanizePlan, user]);
+  }, [isSubscriptionPlan, isHumanizePlan, user, subscriptionTier, subscriptionExpiresAt, plan]);
 
   useEffect(() => {
     const fetchFreeStatus = async () => {
