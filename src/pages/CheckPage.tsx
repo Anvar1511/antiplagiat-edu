@@ -196,6 +196,7 @@ const CheckPage = () => {
     .slice(0, 10);
   const subscriptionActive =
     !!subscriptionExpiresAt && new Date(subscriptionExpiresAt).getTime() > Date.now();
+  const subscriptionLabel = subscriptionTier === "yearly" ? "Ustoz PRO" : "Ustoz";
   const dailyUsedToday = dailyCheckDate === todayTashkent ? dailyCheckCount : 0;
   const dailyRemaining = Math.max(0, TEACHER_DAILY_LIMIT - dailyUsedToday);
   const subscriptionAvailable = subscriptionActive && dailyRemaining > 0;
@@ -430,12 +431,14 @@ const CheckPage = () => {
         receiptVerified || testMode || hasPaidCredit || subscriptionAvailable;
       if (!hasAccess) {
         toast({
-          title: "Tekshiruv mavjud emas",
-          description: "Iltimos, avval to'lov qiling.",
+          title: subscriptionActive ? "Kunlik limit tugagan" : "Tekshiruv mavjud emas",
+          description: subscriptionActive
+            ? "Bugungi Ustoz tarifi limiti tugagan. Ertaga qayta urinib ko'ring."
+            : "Iltimos, avval to'lov qiling.",
           variant: "destructive",
         });
         setChecking(false);
-        setStep(2);
+        if (!subscriptionActive) setStep(2);
         return;
       }
 
