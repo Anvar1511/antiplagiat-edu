@@ -63,6 +63,7 @@ const CheckPage = () => {
   const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
   const [dailyCheckCount, setDailyCheckCount] = useState<number>(0);
   const [dailyCheckDate, setDailyCheckDate] = useState<string | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
 
   // Plan from URL
   const planParam = searchParams.get("plan");
@@ -84,6 +85,7 @@ const CheckPage = () => {
   const isSubscriptionPlan =
     plan === "teacher" || plan === "yearly" || plan === "humanize-monthly";
   const isHumanizePlan = plan === "humanize-single" || plan === "humanize-monthly";
+  const isPlagiarismSubscriptionPlan = plan === "teacher" || plan === "yearly";
   const PAYME_AMOUNT_TIYIN =
     plan === "yearly"
       ? PAYME_YEARLY_TIYIN
@@ -122,24 +124,22 @@ const CheckPage = () => {
     }
   }, [authLoading, user, navigate]);
 
-  // If user landed via "?plan=teacher" or "?plan=yearly", jump straight to the payment step.
+  // If user landed via a plan link, only show payment when they do not already have access.
   useEffect(() => {
     if ((isSubscriptionPlan || isHumanizePlan) && user) {
-      // Agar foydalanuvchida allaqachon shu turdagi faol obuna bo'lsa,
-      // to'lov bosqichini o'tkazib yuboramiz.
+      if (profileLoading) return;
       const hasActivePlagiatSub =
-        (plan === "teacher" || plan === "yearly") &&
-        subscriptionTier &&
+        isPlagiarismSubscriptionPlan &&
         subscriptionExpiresAt &&
         new Date(subscriptionExpiresAt) > new Date();
       if (hasActivePlagiatSub) {
-        setStep(1);
+        setStep(file ? 1 : 0);
       } else {
         setStep(2);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSubscriptionPlan, isHumanizePlan, user, subscriptionTier, subscriptionExpiresAt, plan]);
+  }, [isSubscriptionPlan, isHumanizePlan, user, subscriptionExpiresAt, isPlagiarismSubscriptionPlan, profileLoading, file]);
 
   useEffect(() => {
     const fetchFreeStatus = async () => {
@@ -149,18 +149,30 @@ const CheckPage = () => {
         setSubscriptionTier(null);
         setDailyCheckCount(0);
         setDailyCheckDate(null);
+        setProfileLoading(false);
         return;
       }
+      setProfileLoading(true);
       const { data } = await supabase
         .from("profiles")
         .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date")
         .eq("user_id", user.id)
         .maybeSingle();
-      setPaidChecks(Number(data?.paid_checks ?? 0));
-      setSubscriptionTier((data as any)?.subscription_tier ?? null);
-      setSubscriptionExpiresAt((data as any)?.subscription_expires_at ?? null);
-      setDailyCheckCount(Number((data as any)?.daily_check_count ?? 0));
-      setDailyCheckDate((data as any)?.daily_check_date ?? null);
+      let profile: any = data;
+      if (!profile) {
+        const { data: created } = await supabase
+          .from("profiles")
+          .insert({ user_id: user.id, phone: user.phone || user.user_metadata?.phone || null })
+          .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date")
+          .single();
+        profile = created;
+      }
+      setPaidChecks(Number(profile?.paid_checks ?? 0));
+      setSubscriptionTier(profile?.subscription_tier ?? null);
+      setSubscriptionExpiresAt(profile?.subscription_expires_at ?? null);
+      setDailyCheckCount(Number(profile?.daily_check_count ?? 0));
+      setDailyCheckDate(profile?.daily_check_date ?? null);
+      setProfileLoading(false);
     };
     fetchFreeStatus();
     // Re-fetch when user returns to the tab (e.g. after Payme payment)
@@ -193,12 +205,14 @@ const CheckPage = () => {
     .slice(0, 10);
   const subscriptionActive =
     !!subscriptionExpiresAt && new Date(subscriptionExpiresAt).getTime() > Date.now();
+  const subscriptionLabel = subscriptionTier === "yearly" ? "Ustoz PRO" : "Ustoz";
   const dailyUsedToday = dailyCheckDate === todayTashkent ? dailyCheckCount : 0;
   const dailyRemaining = Math.max(0, TEACHER_DAILY_LIMIT - dailyUsedToday);
   const subscriptionAvailable = subscriptionActive && dailyRemaining > 0;
 
   // Only admins (testMode), users with paid credits, or active subscribers can start without payment.
   const canStartImmediately = testMode || hasPaidCredit || subscriptionAvailable;
+  const subscriptionLimitBlocked = !testMode && subscriptionActive && dailyRemaining === 0 && !hasPaidCredit;
 
   const isAcceptedFile = (name: string) =>
     ACCEPTED_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext));
@@ -427,12 +441,14 @@ const CheckPage = () => {
         receiptVerified || testMode || hasPaidCredit || subscriptionAvailable;
       if (!hasAccess) {
         toast({
-          title: "Tekshiruv mavjud emas",
-          description: "Iltimos, avval to'lov qiling.",
+          title: subscriptionActive ? "Kunlik limit tugagan" : "Tekshiruv mavjud emas",
+          description: subscriptionActive
+            ? "Bugungi Ustoz tarifi limiti tugagan. Ertaga qayta urinib ko'ring."
+            : "Iltimos, avval to'lov qiling.",
           variant: "destructive",
         });
         setChecking(false);
-        setStep(2);
+        if (!subscriptionActive) setStep(2);
         return;
       }
 
@@ -567,8 +583,21 @@ const CheckPage = () => {
           </div>
 
           <AnimatePresence mode="wait">
+            {profileLoading && user && (
+              <motion.div
+                key="profile-loading"
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -16 }}
+                className="flex flex-col items-center justify-center rounded-2xl border border-border p-10 text-center"
+              >
+                <Loader2 className="mb-3 h-6 w-6 animate-spin text-primary" />
+                <p className="text-sm text-muted-foreground">Profil va tarif tekshirilmoqda...</p>
+              </motion.div>
+            )}
+
             {/* Step 0: Upload */}
-            {step === 0 && (
+            {!profileLoading && step === 0 && (
               <motion.div
                 key="upload"
                 initial={{ opacity: 0, y: 16 }}
@@ -602,7 +631,7 @@ const CheckPage = () => {
             )}
 
             {/* Step 1: Doc type */}
-            {step === 1 && (
+            {!profileLoading && step === 1 && (
               <motion.div
                 key="doctype"
                 initial={{ opacity: 0, y: 16 }}
@@ -640,11 +669,13 @@ const CheckPage = () => {
                 <Button
                   className="mt-8 w-full gap-2"
                   size="lg"
-                  disabled={!docType || checking}
+                  disabled={!docType || checking || subscriptionLimitBlocked}
                   onClick={() => canStartImmediately ? handleStartCheck() : setStep(2)}
                 >
-                  {canStartImmediately
-                    ? (checking ? "Tekshirilmoqda..." : "Tekshirishni boshlash")
+                  {subscriptionLimitBlocked
+                    ? "Bugungi limit tugagan"
+                    : canStartImmediately
+                    ? (checking ? "Tekshirilmoqda..." : subscriptionAvailable ? `${subscriptionLabel} tarifi bilan tekshirish` : "Tekshirishni boshlash")
                     : "To'lovga o'tish"}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -655,7 +686,7 @@ const CheckPage = () => {
                 )}
                 {!testMode && subscriptionAvailable && (
                   <p className="mt-3 text-center text-xs text-success">
-                    ⭐ Ustoz obunasi faol · bugun {dailyRemaining} ta tekshiruv qoldi (kunlik limit {TEACHER_DAILY_LIMIT})
+                    ⭐ {subscriptionLabel} tarifi faol · bugun {dailyRemaining} ta tekshiruv qoldi (kunlik limit {TEACHER_DAILY_LIMIT})
                   </p>
                 )}
                 {!testMode && subscriptionActive && dailyRemaining === 0 && (
@@ -667,7 +698,7 @@ const CheckPage = () => {
             )}
 
             {/* Step 2: Payment */}
-            {step === 2 && (
+            {!profileLoading && step === 2 && (
               <motion.div
                 key="payment"
                 initial={{ opacity: 0, y: 16 }}
@@ -687,6 +718,20 @@ const CheckPage = () => {
                       <p className="mt-1 text-xs text-muted-foreground">
                         {plan === "yearly" ? "365 kun" : "30 kun"} davomida cheksiz tekshiruv (kuniga {TEACHER_DAILY_LIMIT} tagacha)
                       </p>
+                    </div>
+                  )}
+
+                  {subscriptionAvailable && isPlagiarismSubscriptionPlan && (
+                    <div className="mb-4 rounded-lg border-2 border-success/40 bg-success/5 p-4 text-center">
+                      <p className="text-sm font-semibold text-success">
+                        ✅ {subscriptionLabel} tarifi faol — to'lov talab qilinmaydi
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Bugun {dailyRemaining} ta tekshiruv qoldi. Fayl yuklab, tekshiruvni boshlashingiz mumkin.
+                      </p>
+                      <Button className="mt-3" onClick={() => setStep(file ? 1 : 0)}>
+                        Tekshiruvga o'tish
+                      </Button>
                     </div>
                   )}
 
@@ -713,6 +758,7 @@ const CheckPage = () => {
                     </div>
                   </div>
 
+                  {!(subscriptionAvailable && isPlagiarismSubscriptionPlan) && (
                   <div className="space-y-3">
                     {/* Payme online checkout — recommended */}
                     <div className="rounded-xl border-2 border-success/40 bg-success/5 p-5">
@@ -904,6 +950,7 @@ const CheckPage = () => {
                       </Button>
                     )}
                   </div>
+                  )}
 
                   <a
                     href="https://t.me/janob_targetolog_anvar"
