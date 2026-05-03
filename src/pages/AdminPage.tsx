@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck, ExternalLink, Eye, Crown, Sparkles, X, Wand2 } from "lucide-react";
+import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck, ExternalLink, Eye, Crown, Sparkles, X, Wand2, ReceiptText, CheckCircle2, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -54,6 +54,35 @@ interface UserRow {
   humanize_credits: number;
 }
 
+interface ReceiptAttemptRow {
+  id: string;
+  user_id: string;
+  user_phone: string | null;
+  plan: string;
+  expected_amount: number;
+  status: string;
+  reject_reason: string | null;
+  ai_amount: number | null;
+  ai_date: string | null;
+  ai_card_last4: string | null;
+  ai_card_holder: string | null;
+  ai_payment_method: string | null;
+  ai_transaction_id: string | null;
+  ai_confidence: number | null;
+  image_path: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+  admin_note: string | null;
+}
+
+const PLAN_LABELS: Record<string, string> = {
+  single: "1 marta",
+  teacher: "Ustoz oylik",
+  yearly: "Ustoz PRO yillik",
+  "humanize-single": "Humanizer 1 marta",
+  "humanize-monthly": "Humanizer oylik",
+};
+
 const defaultPrices = {
   course: 30000,
   diploma_graduate: 45000,
@@ -84,9 +113,15 @@ const AdminPage = () => {
   const [stats, setStats] = useState<Stats>({ totalUsers: 0, totalChecks: 0, totalRevenue: 0, todayChecks: 0 });
   const [testMode, setTestMode] = useState(false);
   const [prices, setPrices] = useState<Record<string, number>>(defaultPrices);
+  const [receiptCardNumber, setReceiptCardNumber] = useState("5614 6822 0313 4871");
+  const [receiptCardHolder, setReceiptCardHolder] = useState("Mavlonov Oybek");
+  const [adminChatId, setAdminChatId] = useState("");
   const [checks, setChecks] = useState<CheckRow[]>([]);
   const [users, setUsers] = useState<UserRow[]>([]);
-  const [tab, setTab] = useState<"stats" | "checks" | "users" | "settings">("stats");
+  const [receiptAttempts, setReceiptAttempts] = useState<ReceiptAttemptRow[]>([]);
+  const [receiptImageUrls, setReceiptImageUrls] = useState<Record<string, string>>({});
+  const [receiptStatusFilter, setReceiptStatusFilter] = useState<"pending_admin" | "rejected" | "approved" | "all">("pending_admin");
+  const [tab, setTab] = useState<"stats" | "checks" | "users" | "receipts" | "settings">("stats");
   const [userFilter, setUserFilter] = useState<string | null>(null);
   const [checkSearch, setCheckSearch] = useState("");
   const [userSearch, setUserSearch] = useState("");
@@ -98,7 +133,7 @@ const AdminPage = () => {
   }, [isAdmin]);
 
   const loadData = async () => {
-    const [profilesRes, checksRes, settingsRes, bannedRes] = await Promise.all([
+    const [profilesRes, checksRes, settingsRes, bannedRes, receiptsRes] = await Promise.all([
       supabase
         .from("profiles")
         .select(
@@ -107,7 +142,9 @@ const AdminPage = () => {
       supabase.from("check_history").select("*").order("created_at", { ascending: false }),
       supabase.from("app_settings").select("*"),
       supabase.from("banned_users").select("user_id"),
+      supabase.from("receipt_attempts").select("*").order("created_at", { ascending: false }).limit(200),
     ]);
+    setReceiptAttempts((receiptsRes.data as ReceiptAttemptRow[]) ?? []);
 
     const profiles = profilesRes.data || [];
     const allChecks = checksRes.data || [];
@@ -141,6 +178,34 @@ const AdminPage = () => {
     const settingsMap = new Map((settingsRes.data || []).map((s) => [s.key, s.value]));
     setTestMode(settingsMap.get("test_mode") === true);
     if (settingsMap.get("prices")) setPrices(settingsMap.get("prices") as Record<string, number>);
+    const cardNum = settingsMap.get("payme_card_number");
+    if (typeof cardNum === "string") setReceiptCardNumber(cardNum);
+    const holder = settingsMap.get("payme_card_holder");
+    if (typeof holder === "string") setReceiptCardHolder(holder);
+    const chat = settingsMap.get("admin_telegram_chat_id");
+    if (typeof chat === "string") setAdminChatId(chat);
+  };
+
+  const saveReceiptSettings = async () => {
+    const updates = [
+      { key: "payme_card_number", value: receiptCardNumber.trim() },
+      { key: "payme_card_holder", value: receiptCardHolder.trim() },
+      { key: "admin_telegram_chat_id", value: adminChatId.trim() },
+    ];
+    for (const u of updates) {
+      const { error } = await supabase
+        .from("app_settings")
+        .upsert({ key: u.key, value: u.value, updated_at: new Date().toISOString() }, { onConflict: "key" });
+      if (error) {
+        toast({
+          title: "Xatolik",
+          description: `${u.key}: ${error.message}`,
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+    toast({ title: "✅ Sozlamalar saqlandi" });
   };
 
   const toggleTestMode = async (val: boolean) => {
@@ -225,6 +290,52 @@ const AdminPage = () => {
     await loadData();
   };
 
+  const loadReceiptImage = async (attemptId: string, imagePath: string) => {
+    if (receiptImageUrls[attemptId]) return;
+    const { data, error } = await supabase.storage
+      .from("receipts")
+      .createSignedUrl(imagePath, 60 * 60);
+    if (!error && data?.signedUrl) {
+      setReceiptImageUrls((prev) => ({ ...prev, [attemptId]: data.signedUrl }));
+    }
+  };
+
+  const approveReceipt = async (attemptId: string) => {
+    const note = prompt("Izoh (ixtiyoriy):") ?? "";
+    const { error } = await supabase.rpc("approve_pending_receipt", {
+      _attempt_id: attemptId,
+      _admin_note: note || undefined,
+    });
+    if (error) {
+      toast({
+        title: "Xatolik",
+        description: error.message || "Tasdiqlab bo'lmadi",
+        variant: "destructive",
+      });
+      return;
+    }
+    toast({ title: "✅ Chek tasdiqlandi va obuna/kredit faollashtirildi" });
+    await loadData();
+  };
+
+  const rejectReceipt = async (attemptId: string) => {
+    const note = prompt("Rad etish sababi (ixtiyoriy):") ?? "";
+    const { error } = await supabase.rpc("reject_pending_receipt", {
+      _attempt_id: attemptId,
+      _admin_note: note || undefined,
+    });
+    if (error) {
+      toast({
+        title: "Xatolik",
+        description: error.message || "Rad etib bo'lmadi",
+        variant: "destructive",
+      });
+      return;
+    }
+    toast({ title: "Chek rad etildi" });
+    await loadData();
+  };
+
   const revokeSubscription = async (userId: string, kind: "plagiat" | "humanize") => {
     const rpc = kind === "humanize" ? "revoke_humanize_subscription" : "revoke_subscription";
     const { error } = await supabase.rpc(rpc, { _user_id: userId });
@@ -239,6 +350,16 @@ const AdminPage = () => {
     toast({ title: `Obuna bekor qilindi (${kind === "humanize" ? "Humanizer" : "Plagiat"})` });
     await loadData();
   };
+
+  const filteredReceipts = useMemo(() => {
+    if (receiptStatusFilter === "all") return receiptAttempts;
+    return receiptAttempts.filter((r) => r.status === receiptStatusFilter);
+  }, [receiptAttempts, receiptStatusFilter]);
+
+  const pendingReceiptsCount = useMemo(
+    () => receiptAttempts.filter((r) => r.status === "pending_admin").length,
+    [receiptAttempts],
+  );
 
   const filteredUsers = useMemo(() => {
     const now = Date.now();
@@ -293,10 +414,11 @@ const AdminPage = () => {
           {/* Tabs */}
           <div className="mb-6 flex gap-2 border-b border-border overflow-x-auto">
             {[
-              { id: "stats", label: "Statistika", icon: DollarSign },
-              { id: "checks", label: "Tekshiruvlar", icon: FileCheck },
-              { id: "users", label: "Foydalanuvchilar", icon: Users },
-              { id: "settings", label: "Sozlamalar", icon: Settings },
+              { id: "stats", label: "Statistika", icon: DollarSign, badge: 0 },
+              { id: "checks", label: "Tekshiruvlar", icon: FileCheck, badge: 0 },
+              { id: "users", label: "Foydalanuvchilar", icon: Users, badge: 0 },
+              { id: "receipts", label: "Cheklar", icon: ReceiptText, badge: pendingReceiptsCount },
+              { id: "settings", label: "Sozlamalar", icon: Settings, badge: 0 },
             ].map((t) => (
               <button
                 key={t.id}
@@ -309,6 +431,11 @@ const AdminPage = () => {
               >
                 <t.icon className="h-4 w-4" />
                 {t.label}
+                {t.badge > 0 && (
+                  <span className="ml-1 inline-flex items-center justify-center rounded-full bg-destructive px-1.5 py-0.5 text-xs font-bold text-destructive-foreground">
+                    {t.badge}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -597,6 +724,48 @@ const AdminPage = () => {
             </div>
           )}
 
+          {tab === "receipts" && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-1">
+                {([
+                  { id: "pending_admin", label: `Kutilmoqda (${pendingReceiptsCount})` },
+                  { id: "rejected", label: "Rad etilgan" },
+                  { id: "approved", label: "Tasdiqlangan" },
+                  { id: "all", label: "Hammasi" },
+                ] as const).map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => setReceiptStatusFilter(f.id)}
+                    className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                      receiptStatusFilter === f.id
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border text-muted-foreground hover:bg-muted"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid gap-4">
+                {filteredReceipts.length === 0 ? (
+                  <div className="rounded-xl border border-border p-8 text-center text-muted-foreground">
+                    Bu yerda hech narsa yo'q
+                  </div>
+                ) : filteredReceipts.map((r) => (
+                  <ReceiptCard
+                    key={r.id}
+                    attempt={r}
+                    imageUrl={receiptImageUrls[r.id]}
+                    onLoadImage={() => r.image_path && loadReceiptImage(r.id, r.image_path)}
+                    onApprove={() => approveReceipt(r.id)}
+                    onReject={() => rejectReceipt(r.id)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
           {tab === "settings" && (
             <div className="space-y-6 max-w-2xl">
               {/* Test mode */}
@@ -632,11 +801,147 @@ const AdminPage = () => {
                 </div>
                 <Button className="mt-4" onClick={savePrices}>Narxlarni saqlash</Button>
               </div>
+
+              {/* Receipt verification settings */}
+              <div className="rounded-xl border border-border p-6">
+                <h3 className="font-semibold mb-1">Karta orqali to'lov sozlamalari</h3>
+                <p className="text-sm text-muted-foreground mb-4">
+                  AI chek tekshiruvi shu kartaga to'lov tushganini tasdiqlaydi
+                </p>
+                <div className="space-y-3">
+                  <div>
+                    <Label>Karta raqami</Label>
+                    <Input
+                      value={receiptCardNumber}
+                      onChange={(e) => setReceiptCardNumber(e.target.value)}
+                      placeholder="5614 6822 0313 4871"
+                    />
+                  </div>
+                  <div>
+                    <Label>Karta egasi (ism familiya)</Label>
+                    <Input
+                      value={receiptCardHolder}
+                      onChange={(e) => setReceiptCardHolder(e.target.value)}
+                      placeholder="Mavlonov Oybek"
+                    />
+                  </div>
+                  <div>
+                    <Label>Telegram chat ID (qo'lda tekshirish kerak bo'lganda xabar keladi)</Label>
+                    <Input
+                      value={adminChatId}
+                      onChange={(e) => setAdminChatId(e.target.value)}
+                      placeholder="123456789"
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      O'z chat ID'ingizni bilish uchun Telegram'da @userinfobot ga yozing.
+                    </p>
+                  </div>
+                </div>
+                <Button className="mt-4" onClick={saveReceiptSettings}>Saqlash</Button>
+              </div>
             </div>
           )}
         </div>
       </main>
       <Footer />
+    </div>
+  );
+};
+
+const ReceiptCard = ({
+  attempt,
+  imageUrl,
+  onLoadImage,
+  onApprove,
+  onReject,
+}: {
+  attempt: ReceiptAttemptRow;
+  imageUrl: string | undefined;
+  onLoadImage: () => void;
+  onApprove: () => void;
+  onReject: () => void;
+}) => {
+  useEffect(() => {
+    if (attempt.image_path && !imageUrl) onLoadImage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt.image_path, imageUrl]);
+
+  const statusColor =
+    attempt.status === "pending_admin"
+      ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+      : attempt.status === "approved"
+        ? "bg-success/15 text-success"
+        : "bg-destructive/15 text-destructive";
+
+  const statusLabel =
+    attempt.status === "pending_admin"
+      ? "🟡 Kutilmoqda"
+      : attempt.status === "approved"
+        ? "✅ Tasdiqlangan"
+        : "❌ Rad etilgan";
+
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-col gap-4 md:flex-row">
+        {imageUrl ? (
+          <a href={imageUrl} target="_blank" rel="noopener noreferrer" className="shrink-0">
+            <img src={imageUrl} alt="To'lov cheki" className="h-48 w-48 rounded-lg border border-border object-contain" />
+          </a>
+        ) : (
+          <div className="flex h-48 w-48 shrink-0 items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
+            {attempt.image_path ? "Yuklanmoqda..." : "Rasm yo'q"}
+          </div>
+        )}
+
+        <div className="flex-1 space-y-2 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${statusColor}`}>
+              {statusLabel}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {new Date(attempt.created_at).toLocaleString("uz-UZ")}
+            </span>
+          </div>
+
+          <div className="grid gap-1 sm:grid-cols-2">
+            <div><b>Foydalanuvchi:</b> <span className="font-mono">{attempt.user_phone || attempt.user_id.slice(0, 8)}</span></div>
+            <div><b>Tarif:</b> {PLAN_LABELS[attempt.plan] || attempt.plan}</div>
+            <div><b>Kutilgan summa:</b> {attempt.expected_amount.toLocaleString()} so'm</div>
+            <div><b>AI summasi:</b> {attempt.ai_amount?.toLocaleString() ?? "—"} so'm</div>
+            <div><b>Sana:</b> {attempt.ai_date || "—"}</div>
+            <div><b>Karta (oxirgi 4):</b> {attempt.ai_card_last4 || "—"}</div>
+            <div><b>Egasi (chekda):</b> {attempt.ai_card_holder || "—"}</div>
+            <div><b>Usul:</b> {attempt.ai_payment_method || "—"}</div>
+            <div><b>Tranz. ID:</b> <span className="font-mono text-xs">{attempt.ai_transaction_id || "—"}</span></div>
+            <div><b>AI ishonch:</b> {attempt.ai_confidence ?? 0}%</div>
+          </div>
+
+          {attempt.reject_reason && (
+            <div className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">
+              <b>AI sababi:</b> {attempt.reject_reason}
+            </div>
+          )}
+
+          {attempt.admin_note && (
+            <div className="rounded-md bg-muted p-2 text-xs">
+              <b>Admin izohi:</b> {attempt.admin_note}
+            </div>
+          )}
+
+          {attempt.status === "pending_admin" && (
+            <div className="flex gap-2 pt-2">
+              <Button size="sm" className="bg-success hover:bg-success/90 text-primary-foreground" onClick={onApprove}>
+                <CheckCircle2 className="h-4 w-4 mr-1" />
+                Tasdiqlash
+              </Button>
+              <Button size="sm" variant="destructive" onClick={onReject}>
+                <XCircle className="h-4 w-4 mr-1" />
+                Rad etish
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

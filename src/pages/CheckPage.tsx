@@ -316,6 +316,11 @@ const CheckPage = () => {
             setDailyCheckDate((prof as any).daily_check_date ?? null);
           }
         }
+      } else if (data.pending) {
+        toast({
+          title: "⏳ Qo'lda tekshirilmoqda",
+          description: data.reason || "Cheking admin tomonidan tekshirilmoqda. Tez orada javob beriladi.",
+        });
       } else {
         toast({
           title: "❌ To'lov tasdiqlanmadi",

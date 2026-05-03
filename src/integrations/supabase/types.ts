@@ -281,6 +281,75 @@ export type Database = {
         }
         Relationships: []
       }
+      receipt_attempts: {
+        Row: {
+          admin_note: string | null
+          ai_amount: number | null
+          ai_card_holder: string | null
+          ai_card_last4: string | null
+          ai_confidence: number | null
+          ai_date: string | null
+          ai_payment_method: string | null
+          ai_transaction_id: string | null
+          created_at: string
+          expected_amount: number
+          fingerprint: string | null
+          id: string
+          image_path: string | null
+          plan: string
+          reject_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          user_id: string
+          user_phone: string | null
+        }
+        Insert: {
+          admin_note?: string | null
+          ai_amount?: number | null
+          ai_card_holder?: string | null
+          ai_card_last4?: string | null
+          ai_confidence?: number | null
+          ai_date?: string | null
+          ai_payment_method?: string | null
+          ai_transaction_id?: string | null
+          created_at?: string
+          expected_amount: number
+          fingerprint?: string | null
+          id?: string
+          image_path?: string | null
+          plan?: string
+          reject_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status: string
+          user_id: string
+          user_phone?: string | null
+        }
+        Update: {
+          admin_note?: string | null
+          ai_amount?: number | null
+          ai_card_holder?: string | null
+          ai_card_last4?: string | null
+          ai_confidence?: number | null
+          ai_date?: string | null
+          ai_payment_method?: string | null
+          ai_transaction_id?: string | null
+          created_at?: string
+          expected_amount?: number
+          fingerprint?: string | null
+          id?: string
+          image_path?: string | null
+          plan?: string
+          reject_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          user_id?: string
+          user_phone?: string | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
@@ -406,6 +475,14 @@ export type Database = {
       }
       activate_subscription: {
         Args: { _days?: number; _tier: string; _user_id: string }
+        Returns: undefined
+      }
+      approve_pending_receipt: {
+        Args: { _admin_note?: string; _attempt_id: string }
+        Returns: undefined
+      }
+      reject_pending_receipt: {
+        Args: { _admin_note?: string; _attempt_id: string }
         Returns: undefined
       }
       consume_any_check: {
