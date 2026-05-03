@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck, ExternalLink, Eye, Crown, Sparkles } from "lucide-react";
+import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck, ExternalLink, Eye, Crown, Sparkles, X, Wand2, ReceiptText, CheckCircle2, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -46,7 +46,42 @@ interface UserRow {
   created_at: string;
   banned: boolean;
   checks_count: number;
+  subscription_tier: string | null;
+  subscription_expires_at: string | null;
+  paid_checks: number;
+  humanize_subscription_tier: string | null;
+  humanize_subscription_expires_at: string | null;
+  humanize_credits: number;
 }
+
+interface ReceiptAttemptRow {
+  id: string;
+  user_id: string;
+  user_phone: string | null;
+  plan: string;
+  expected_amount: number;
+  status: string;
+  reject_reason: string | null;
+  ai_amount: number | null;
+  ai_date: string | null;
+  ai_card_last4: string | null;
+  ai_card_holder: string | null;
+  ai_payment_method: string | null;
+  ai_transaction_id: string | null;
+  ai_confidence: number | null;
+  image_path: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+  admin_note: string | null;
+}
+
+const PLAN_LABELS: Record<string, string> = {
+  single: "1 marta",
+  teacher: "Ustoz oylik",
+  yearly: "Ustoz PRO yillik",
+  "humanize-single": "Humanizer 1 marta",
+  "humanize-monthly": "Humanizer oylik",
+};
 
 const defaultPrices = {
   course: 30000,
@@ -78,11 +113,19 @@ const AdminPage = () => {
   const [stats, setStats] = useState<Stats>({ totalUsers: 0, totalChecks: 0, totalRevenue: 0, todayChecks: 0 });
   const [testMode, setTestMode] = useState(false);
   const [prices, setPrices] = useState<Record<string, number>>(defaultPrices);
+  const [receiptCardNumber, setReceiptCardNumber] = useState("5614 6822 0313 4871");
+  const [receiptCardHolder, setReceiptCardHolder] = useState("Mavlonov Oybek");
+  const [adminChatId, setAdminChatId] = useState("");
   const [checks, setChecks] = useState<CheckRow[]>([]);
   const [users, setUsers] = useState<UserRow[]>([]);
-  const [tab, setTab] = useState<"stats" | "checks" | "users" | "settings">("stats");
+  const [receiptAttempts, setReceiptAttempts] = useState<ReceiptAttemptRow[]>([]);
+  const [receiptImageUrls, setReceiptImageUrls] = useState<Record<string, string>>({});
+  const [receiptStatusFilter, setReceiptStatusFilter] = useState<"pending_admin" | "rejected" | "approved" | "all">("pending_admin");
+  const [tab, setTab] = useState<"stats" | "checks" | "users" | "receipts" | "settings">("stats");
   const [userFilter, setUserFilter] = useState<string | null>(null);
   const [checkSearch, setCheckSearch] = useState("");
+  const [userSearch, setUserSearch] = useState("");
+  const [userTierFilter, setUserTierFilter] = useState<"all" | "active" | "yearly" | "teacher" | "humanizer" | "none">("all");
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -90,12 +133,18 @@ const AdminPage = () => {
   }, [isAdmin]);
 
   const loadData = async () => {
-    const [profilesRes, checksRes, settingsRes, bannedRes] = await Promise.all([
-      supabase.from("profiles").select("user_id, phone, created_at"),
+    const [profilesRes, checksRes, settingsRes, bannedRes, receiptsRes] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select(
+          "user_id, phone, created_at, subscription_tier, subscription_expires_at, paid_checks, humanize_subscription_tier, humanize_subscription_expires_at, humanize_credits",
+        ),
       supabase.from("check_history").select("*").order("created_at", { ascending: false }),
       supabase.from("app_settings").select("*"),
       supabase.from("banned_users").select("user_id"),
+      supabase.from("receipt_attempts").select("*").order("created_at", { ascending: false }).limit(200),
     ]);
+    setReceiptAttempts((receiptsRes.data as ReceiptAttemptRow[]) ?? []);
 
     const profiles = profilesRes.data || [];
     const allChecks = checksRes.data || [];
@@ -112,17 +161,51 @@ const AdminPage = () => {
       todayChecks,
     });
     setChecks(allChecks);
-    setUsers(profiles.map((p) => ({
-      user_id: p.user_id,
-      phone: p.phone,
-      created_at: p.created_at,
-      banned: banned.has(p.user_id),
+    setUsers(profiles.map((p: Record<string, unknown>) => ({
+      user_id: p.user_id as string,
+      phone: (p.phone as string | null) ?? null,
+      created_at: p.created_at as string,
+      banned: banned.has(p.user_id as string),
       checks_count: allChecks.filter((c) => c.user_id === p.user_id).length,
+      subscription_tier: (p.subscription_tier as string | null) ?? null,
+      subscription_expires_at: (p.subscription_expires_at as string | null) ?? null,
+      paid_checks: Number(p.paid_checks ?? 0),
+      humanize_subscription_tier: (p.humanize_subscription_tier as string | null) ?? null,
+      humanize_subscription_expires_at: (p.humanize_subscription_expires_at as string | null) ?? null,
+      humanize_credits: Number(p.humanize_credits ?? 0),
     })));
 
     const settingsMap = new Map((settingsRes.data || []).map((s) => [s.key, s.value]));
     setTestMode(settingsMap.get("test_mode") === true);
     if (settingsMap.get("prices")) setPrices(settingsMap.get("prices") as Record<string, number>);
+    const cardNum = settingsMap.get("payme_card_number");
+    if (typeof cardNum === "string") setReceiptCardNumber(cardNum);
+    const holder = settingsMap.get("payme_card_holder");
+    if (typeof holder === "string") setReceiptCardHolder(holder);
+    const chat = settingsMap.get("admin_telegram_chat_id");
+    if (typeof chat === "string") setAdminChatId(chat);
+  };
+
+  const saveReceiptSettings = async () => {
+    const updates = [
+      { key: "payme_card_number", value: receiptCardNumber.trim() },
+      { key: "payme_card_holder", value: receiptCardHolder.trim() },
+      { key: "admin_telegram_chat_id", value: adminChatId.trim() },
+    ];
+    for (const u of updates) {
+      const { error } = await supabase
+        .from("app_settings")
+        .upsert({ key: u.key, value: u.value, updated_at: new Date().toISOString() }, { onConflict: "key" });
+      if (error) {
+        toast({
+          title: "Xatolik",
+          description: `${u.key}: ${error.message}`,
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+    toast({ title: "✅ Sozlamalar saqlandi" });
   };
 
   const toggleTestMode = async (val: boolean) => {
@@ -186,7 +269,123 @@ const AdminPage = () => {
       return;
     }
     toast({ title: `✅ ${label} obunasi ${days} kunga berildi` });
+    await loadData();
   };
+
+  const grantHumanize = async (userId: string) => {
+    const { error } = await supabase.rpc("activate_humanize_subscription", {
+      _user_id: userId,
+      _tier: "humanizer",
+      _days: 30,
+    });
+    if (error) {
+      toast({
+        title: "Xatolik",
+        description: error.message || "Humanizer obunasini faollashtirib bo'lmadi",
+        variant: "destructive",
+      });
+      return;
+    }
+    toast({ title: "✅ Humanizer obunasi 30 kunga berildi" });
+    await loadData();
+  };
+
+  const loadReceiptImage = async (attemptId: string, imagePath: string) => {
+    if (receiptImageUrls[attemptId]) return;
+    const { data, error } = await supabase.storage
+      .from("receipts")
+      .createSignedUrl(imagePath, 60 * 60);
+    if (!error && data?.signedUrl) {
+      setReceiptImageUrls((prev) => ({ ...prev, [attemptId]: data.signedUrl }));
+    }
+  };
+
+  const approveReceipt = async (attemptId: string) => {
+    const note = prompt("Izoh (ixtiyoriy):") ?? "";
+    const { error } = await supabase.rpc("approve_pending_receipt", {
+      _attempt_id: attemptId,
+      _admin_note: note || undefined,
+    });
+    if (error) {
+      toast({
+        title: "Xatolik",
+        description: error.message || "Tasdiqlab bo'lmadi",
+        variant: "destructive",
+      });
+      return;
+    }
+    toast({ title: "✅ Chek tasdiqlandi va obuna/kredit faollashtirildi" });
+    await loadData();
+  };
+
+  const rejectReceipt = async (attemptId: string) => {
+    const note = prompt("Rad etish sababi (ixtiyoriy):") ?? "";
+    const { error } = await supabase.rpc("reject_pending_receipt", {
+      _attempt_id: attemptId,
+      _admin_note: note || undefined,
+    });
+    if (error) {
+      toast({
+        title: "Xatolik",
+        description: error.message || "Rad etib bo'lmadi",
+        variant: "destructive",
+      });
+      return;
+    }
+    toast({ title: "Chek rad etildi" });
+    await loadData();
+  };
+
+  const revokeSubscription = async (userId: string, kind: "plagiat" | "humanize") => {
+    const rpc = kind === "humanize" ? "revoke_humanize_subscription" : "revoke_subscription";
+    const { error } = await supabase.rpc(rpc, { _user_id: userId });
+    if (error) {
+      toast({
+        title: "Xatolik",
+        description: error.message || "Obunani bekor qilib bo'lmadi",
+        variant: "destructive",
+      });
+      return;
+    }
+    toast({ title: `Obuna bekor qilindi (${kind === "humanize" ? "Humanizer" : "Plagiat"})` });
+    await loadData();
+  };
+
+  const filteredReceipts = useMemo(() => {
+    if (receiptStatusFilter === "all") return receiptAttempts;
+    return receiptAttempts.filter((r) => r.status === receiptStatusFilter);
+  }, [receiptAttempts, receiptStatusFilter]);
+
+  const pendingReceiptsCount = useMemo(
+    () => receiptAttempts.filter((r) => r.status === "pending_admin").length,
+    [receiptAttempts],
+  );
+
+  const filteredUsers = useMemo(() => {
+    const now = Date.now();
+    const isActive = (expires: string | null) => !!expires && new Date(expires).getTime() > now;
+    return users.filter((u) => {
+      if (userSearch.trim()) {
+        const q = userSearch.trim().toLowerCase();
+        const matches = (u.phone || "").toLowerCase().includes(q) || u.user_id.toLowerCase().includes(q);
+        if (!matches) return false;
+      }
+      switch (userTierFilter) {
+        case "all":
+          return true;
+        case "active":
+          return isActive(u.subscription_expires_at) || isActive(u.humanize_subscription_expires_at);
+        case "yearly":
+          return u.subscription_tier === "yearly" && isActive(u.subscription_expires_at);
+        case "teacher":
+          return u.subscription_tier === "teacher" && isActive(u.subscription_expires_at);
+        case "humanizer":
+          return !!u.humanize_subscription_tier && isActive(u.humanize_subscription_expires_at);
+        case "none":
+          return !isActive(u.subscription_expires_at) && !isActive(u.humanize_subscription_expires_at);
+      }
+    });
+  }, [users, userSearch, userTierFilter]);
 
   if (authLoading || adminLoading) {
     return (
@@ -215,10 +414,11 @@ const AdminPage = () => {
           {/* Tabs */}
           <div className="mb-6 flex gap-2 border-b border-border overflow-x-auto">
             {[
-              { id: "stats", label: "Statistika", icon: DollarSign },
-              { id: "checks", label: "Tekshiruvlar", icon: FileCheck },
-              { id: "users", label: "Foydalanuvchilar", icon: Users },
-              { id: "settings", label: "Sozlamalar", icon: Settings },
+              { id: "stats", label: "Statistika", icon: DollarSign, badge: 0 },
+              { id: "checks", label: "Tekshiruvlar", icon: FileCheck, badge: 0 },
+              { id: "users", label: "Foydalanuvchilar", icon: Users, badge: 0 },
+              { id: "receipts", label: "Cheklar", icon: ReceiptText, badge: pendingReceiptsCount },
+              { id: "settings", label: "Sozlamalar", icon: Settings, badge: 0 },
             ].map((t) => (
               <button
                 key={t.id}
@@ -231,16 +431,45 @@ const AdminPage = () => {
               >
                 <t.icon className="h-4 w-4" />
                 {t.label}
+                {t.badge > 0 && (
+                  <span className="ml-1 inline-flex items-center justify-center rounded-full bg-destructive px-1.5 py-0.5 text-xs font-bold text-destructive-foreground">
+                    {t.badge}
+                  </span>
+                )}
               </button>
             ))}
           </div>
 
           {tab === "stats" && (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <StatCard label="Foydalanuvchilar" value={stats.totalUsers} icon={Users} />
-              <StatCard label="Jami tekshiruvlar" value={stats.totalChecks} icon={FileCheck} />
-              <StatCard label="Bugungi tekshiruvlar" value={stats.todayChecks} icon={FileCheck} />
-              <StatCard label="Jami daromad" value={`${stats.totalRevenue.toLocaleString()} so'm`} icon={DollarSign} />
+            <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <StatCard label="Foydalanuvchilar" value={stats.totalUsers} icon={Users} />
+                <StatCard label="Jami tekshiruvlar" value={stats.totalChecks} icon={FileCheck} />
+                <StatCard label="Bugungi tekshiruvlar" value={stats.todayChecks} icon={FileCheck} />
+                <StatCard label="Jami daromad" value={`${stats.totalRevenue.toLocaleString()} so'm`} icon={DollarSign} />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <StatCard
+                  label="Faol Ustoz PRO"
+                  value={users.filter((u) => u.subscription_tier === "yearly" && u.subscription_expires_at && new Date(u.subscription_expires_at) > new Date()).length}
+                  icon={Crown}
+                />
+                <StatCard
+                  label="Faol Ustoz oylik"
+                  value={users.filter((u) => u.subscription_tier === "teacher" && u.subscription_expires_at && new Date(u.subscription_expires_at) > new Date()).length}
+                  icon={Sparkles}
+                />
+                <StatCard
+                  label="Faol Humanizer"
+                  value={users.filter((u) => u.humanize_subscription_tier && u.humanize_subscription_expires_at && new Date(u.humanize_subscription_expires_at) > new Date()).length}
+                  icon={Wand2}
+                />
+                <StatCard
+                  label="To'langan kreditlar"
+                  value={users.reduce((s, u) => s + (u.paid_checks || 0), 0)}
+                  icon={FileCheck}
+                />
+              </div>
             </div>
           )}
 
@@ -336,25 +565,72 @@ const AdminPage = () => {
           )}
 
           {tab === "users" && (
-            <div className="rounded-xl border border-border overflow-hidden">
+            <div className="space-y-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <Input
+                  placeholder="Telefon yoki ID bo'yicha qidirish..."
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  className="max-w-sm"
+                />
+                <div className="flex flex-wrap gap-1">
+                  {([
+                    { id: "all", label: "Hammasi" },
+                    { id: "active", label: "Faol obunalilar" },
+                    { id: "yearly", label: "Yillik" },
+                    { id: "teacher", label: "Oylik" },
+                    { id: "humanizer", label: "Humanizer" },
+                    { id: "none", label: "Obunasiz" },
+                  ] as const).map((f) => (
+                    <button
+                      key={f.id}
+                      onClick={() => setUserTierFilter(f.id)}
+                      className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                        userTierFilter === f.id
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border text-muted-foreground hover:bg-muted"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="rounded-xl border border-border overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Telefon</TableHead>
+                    <TableHead>Tarif</TableHead>
+                    <TableHead>Humanizer</TableHead>
                     <TableHead>Tekshiruvlar</TableHead>
-                    <TableHead>Ro'yxatdan o'tgan</TableHead>
+                    <TableHead>Ro'yxatdan</TableHead>
                     <TableHead>Holat</TableHead>
                     <TableHead className="text-right">Amallar</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {users.length === 0 ? (
-                    <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">Foydalanuvchilar yo'q</TableCell></TableRow>
-                  ) : users.map((u) => (
+                  {filteredUsers.length === 0 ? (
+                    <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Foydalanuvchilar topilmadi</TableCell></TableRow>
+                  ) : filteredUsers.map((u) => (
                     <TableRow key={u.user_id}>
-                      <TableCell>{u.phone || "—"}</TableCell>
+                      <TableCell className="font-mono text-xs">{u.phone || "—"}</TableCell>
+                      <TableCell>
+                        <SubscriptionBadge
+                          tier={u.subscription_tier}
+                          expiresAt={u.subscription_expires_at}
+                          paidChecks={u.paid_checks}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <HumanizeBadge
+                          tier={u.humanize_subscription_tier}
+                          expiresAt={u.humanize_subscription_expires_at}
+                          credits={u.humanize_credits}
+                        />
+                      </TableCell>
                       <TableCell>{u.checks_count}</TableCell>
-                      <TableCell>{new Date(u.created_at).toLocaleDateString("uz-UZ")}</TableCell>
+                      <TableCell className="whitespace-nowrap">{new Date(u.created_at).toLocaleDateString("uz-UZ")}</TableCell>
                       <TableCell>
                         {u.banned ? (
                           <span className="text-destructive text-xs font-medium">Bloklangan</span>
@@ -380,7 +656,7 @@ const AdminPage = () => {
                             onClick={() => grantSubscription(u.user_id, "teacher")}
                           >
                             <Sparkles className="h-3 w-3 mr-1" />
-                            Ustoz (30 kun)
+                            Ustoz (30 k)
                           </Button>
                           <Button
                             size="sm"
@@ -389,8 +665,47 @@ const AdminPage = () => {
                             onClick={() => grantSubscription(u.user_id, "yearly")}
                           >
                             <Crown className="h-3 w-3 mr-1" />
-                            PRO (365 kun)
+                            PRO (365 k)
                           </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-purple-500/40 text-purple-600 hover:bg-purple-500/5"
+                            onClick={() => grantHumanize(u.user_id)}
+                          >
+                            <Wand2 className="h-3 w-3 mr-1" />
+                            Humanizer (30 k)
+                          </Button>
+                          {u.subscription_tier && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="border-orange-400/40 text-orange-600"
+                              onClick={() => {
+                                if (confirm(`${u.phone || u.user_id.slice(0, 8)} foydalanuvchining plagiat obunasi bekor qilinsinmi?`)) {
+                                  revokeSubscription(u.user_id, "plagiat");
+                                }
+                              }}
+                            >
+                              <X className="h-3 w-3 mr-1" />
+                              Plagiat obuna
+                            </Button>
+                          )}
+                          {u.humanize_subscription_tier && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="border-orange-400/40 text-orange-600"
+                              onClick={() => {
+                                if (confirm(`${u.phone || u.user_id.slice(0, 8)} foydalanuvchining humanizer obunasi bekor qilinsinmi?`)) {
+                                  revokeSubscription(u.user_id, "humanize");
+                                }
+                              }}
+                            >
+                              <X className="h-3 w-3 mr-1" />
+                              Humanizer obuna
+                            </Button>
+                          )}
                           <Button
                             size="sm"
                             variant={u.banned ? "outline" : "destructive"}
@@ -405,6 +720,49 @@ const AdminPage = () => {
                   ))}
                 </TableBody>
               </Table>
+              </div>
+            </div>
+          )}
+
+          {tab === "receipts" && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-1">
+                {([
+                  { id: "pending_admin", label: `Kutilmoqda (${pendingReceiptsCount})` },
+                  { id: "rejected", label: "Rad etilgan" },
+                  { id: "approved", label: "Tasdiqlangan" },
+                  { id: "all", label: "Hammasi" },
+                ] as const).map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => setReceiptStatusFilter(f.id)}
+                    className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                      receiptStatusFilter === f.id
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border text-muted-foreground hover:bg-muted"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid gap-4">
+                {filteredReceipts.length === 0 ? (
+                  <div className="rounded-xl border border-border p-8 text-center text-muted-foreground">
+                    Bu yerda hech narsa yo'q
+                  </div>
+                ) : filteredReceipts.map((r) => (
+                  <ReceiptCard
+                    key={r.id}
+                    attempt={r}
+                    imageUrl={receiptImageUrls[r.id]}
+                    onLoadImage={() => r.image_path && loadReceiptImage(r.id, r.image_path)}
+                    onApprove={() => approveReceipt(r.id)}
+                    onReject={() => rejectReceipt(r.id)}
+                  />
+                ))}
+              </div>
             </div>
           )}
 
@@ -443,11 +801,147 @@ const AdminPage = () => {
                 </div>
                 <Button className="mt-4" onClick={savePrices}>Narxlarni saqlash</Button>
               </div>
+
+              {/* Receipt verification settings */}
+              <div className="rounded-xl border border-border p-6">
+                <h3 className="font-semibold mb-1">Karta orqali to'lov sozlamalari</h3>
+                <p className="text-sm text-muted-foreground mb-4">
+                  AI chek tekshiruvi shu kartaga to'lov tushganini tasdiqlaydi
+                </p>
+                <div className="space-y-3">
+                  <div>
+                    <Label>Karta raqami</Label>
+                    <Input
+                      value={receiptCardNumber}
+                      onChange={(e) => setReceiptCardNumber(e.target.value)}
+                      placeholder="5614 6822 0313 4871"
+                    />
+                  </div>
+                  <div>
+                    <Label>Karta egasi (ism familiya)</Label>
+                    <Input
+                      value={receiptCardHolder}
+                      onChange={(e) => setReceiptCardHolder(e.target.value)}
+                      placeholder="Mavlonov Oybek"
+                    />
+                  </div>
+                  <div>
+                    <Label>Telegram chat ID (qo'lda tekshirish kerak bo'lganda xabar keladi)</Label>
+                    <Input
+                      value={adminChatId}
+                      onChange={(e) => setAdminChatId(e.target.value)}
+                      placeholder="123456789"
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      O'z chat ID'ingizni bilish uchun Telegram'da @userinfobot ga yozing.
+                    </p>
+                  </div>
+                </div>
+                <Button className="mt-4" onClick={saveReceiptSettings}>Saqlash</Button>
+              </div>
             </div>
           )}
         </div>
       </main>
       <Footer />
+    </div>
+  );
+};
+
+const ReceiptCard = ({
+  attempt,
+  imageUrl,
+  onLoadImage,
+  onApprove,
+  onReject,
+}: {
+  attempt: ReceiptAttemptRow;
+  imageUrl: string | undefined;
+  onLoadImage: () => void;
+  onApprove: () => void;
+  onReject: () => void;
+}) => {
+  useEffect(() => {
+    if (attempt.image_path && !imageUrl) onLoadImage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt.image_path, imageUrl]);
+
+  const statusColor =
+    attempt.status === "pending_admin"
+      ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+      : attempt.status === "approved"
+        ? "bg-success/15 text-success"
+        : "bg-destructive/15 text-destructive";
+
+  const statusLabel =
+    attempt.status === "pending_admin"
+      ? "🟡 Kutilmoqda"
+      : attempt.status === "approved"
+        ? "✅ Tasdiqlangan"
+        : "❌ Rad etilgan";
+
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-col gap-4 md:flex-row">
+        {imageUrl ? (
+          <a href={imageUrl} target="_blank" rel="noopener noreferrer" className="shrink-0">
+            <img src={imageUrl} alt="To'lov cheki" className="h-48 w-48 rounded-lg border border-border object-contain" />
+          </a>
+        ) : (
+          <div className="flex h-48 w-48 shrink-0 items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
+            {attempt.image_path ? "Yuklanmoqda..." : "Rasm yo'q"}
+          </div>
+        )}
+
+        <div className="flex-1 space-y-2 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${statusColor}`}>
+              {statusLabel}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {new Date(attempt.created_at).toLocaleString("uz-UZ")}
+            </span>
+          </div>
+
+          <div className="grid gap-1 sm:grid-cols-2">
+            <div><b>Foydalanuvchi:</b> <span className="font-mono">{attempt.user_phone || attempt.user_id.slice(0, 8)}</span></div>
+            <div><b>Tarif:</b> {PLAN_LABELS[attempt.plan] || attempt.plan}</div>
+            <div><b>Kutilgan summa:</b> {attempt.expected_amount.toLocaleString()} so'm</div>
+            <div><b>AI summasi:</b> {attempt.ai_amount?.toLocaleString() ?? "—"} so'm</div>
+            <div><b>Sana:</b> {attempt.ai_date || "—"}</div>
+            <div><b>Karta (oxirgi 4):</b> {attempt.ai_card_last4 || "—"}</div>
+            <div><b>Egasi (chekda):</b> {attempt.ai_card_holder || "—"}</div>
+            <div><b>Usul:</b> {attempt.ai_payment_method || "—"}</div>
+            <div><b>Tranz. ID:</b> <span className="font-mono text-xs">{attempt.ai_transaction_id || "—"}</span></div>
+            <div><b>AI ishonch:</b> {attempt.ai_confidence ?? 0}%</div>
+          </div>
+
+          {attempt.reject_reason && (
+            <div className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">
+              <b>AI sababi:</b> {attempt.reject_reason}
+            </div>
+          )}
+
+          {attempt.admin_note && (
+            <div className="rounded-md bg-muted p-2 text-xs">
+              <b>Admin izohi:</b> {attempt.admin_note}
+            </div>
+          )}
+
+          {attempt.status === "pending_admin" && (
+            <div className="flex gap-2 pt-2">
+              <Button size="sm" className="bg-success hover:bg-success/90 text-primary-foreground" onClick={onApprove}>
+                <CheckCircle2 className="h-4 w-4 mr-1" />
+                Tasdiqlash
+              </Button>
+              <Button size="sm" variant="destructive" onClick={onReject}>
+                <XCircle className="h-4 w-4 mr-1" />
+                Rad etish
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 };
@@ -461,5 +955,94 @@ const StatCard = ({ label, value, icon: Icon }: { label: string; value: string |
     <p className="text-2xl font-bold">{value}</p>
   </div>
 );
+
+const daysLeft = (expiresAt: string | null): number | null => {
+  if (!expiresAt) return null;
+  const ms = new Date(expiresAt).getTime() - Date.now();
+  if (ms <= 0) return 0;
+  return Math.ceil(ms / 86400000);
+};
+
+const SubscriptionBadge = ({
+  tier,
+  expiresAt,
+  paidChecks,
+}: {
+  tier: string | null;
+  expiresAt: string | null;
+  paidChecks: number;
+}) => {
+  const left = daysLeft(expiresAt);
+  const active = tier && left !== null && left > 0;
+
+  if (active && tier === "yearly") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
+        <Crown className="h-3 w-3" />
+        PRO · {left} kun
+      </span>
+    );
+  }
+  if (active && tier === "teacher") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">
+        <Sparkles className="h-3 w-3" />
+        Ustoz · {left} kun
+      </span>
+    );
+  }
+  if (paidChecks > 0) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success">
+        {paidChecks} ta kredit
+      </span>
+    );
+  }
+  if (tier && left === 0) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground line-through">
+        muddati o'tgan
+      </span>
+    );
+  }
+  return <span className="text-xs text-muted-foreground">—</span>;
+};
+
+const HumanizeBadge = ({
+  tier,
+  expiresAt,
+  credits,
+}: {
+  tier: string | null;
+  expiresAt: string | null;
+  credits: number;
+}) => {
+  const left = daysLeft(expiresAt);
+  const active = tier && left !== null && left > 0;
+
+  if (active) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/15 px-2 py-0.5 text-xs font-semibold text-purple-700 dark:text-purple-400">
+        <Wand2 className="h-3 w-3" />
+        Oylik · {left} kun
+      </span>
+    );
+  }
+  if (credits > 0) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success">
+        {credits} ta kredit
+      </span>
+    );
+  }
+  if (tier && left === 0) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground line-through">
+        muddati o'tgan
+      </span>
+    );
+  }
+  return <span className="text-xs text-muted-foreground">—</span>;
+};
 
 export default AdminPage;
