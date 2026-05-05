@@ -28,7 +28,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 
-const MAX_WORDS = 10000;
+const MAX_WORDS = 3000;
 const DAILY_LIMIT = 10;
 
 const HumanizePage = () => {
@@ -95,7 +95,9 @@ const HumanizePage = () => {
       return;
     }
     if (wordCount > MAX_WORDS) {
-      toast.error(`Matn juda uzun: ${wordCount}/${MAX_WORDS} so'z`);
+      toast.error(
+        `Matn juda uzun: ${wordCount.toLocaleString()} so'z. Maksimal ${MAX_WORDS.toLocaleString()} so'z ruxsat etiladi. Iltimos, matnni qismlarga bo'lib humanize qiling.`
+      );
       return;
     }
     if (!canHumanize) {
@@ -201,7 +203,7 @@ const HumanizePage = () => {
                           <span className="text-primary">{credits}</span> ta
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          Har bir humanize — 1 ta huquq sarflaydi (10,000 so'zgacha).
+                          Har bir humanize — 1 ta huquq sarflaydi (3,000 so'zgacha).
                         </div>
                       </>
                     )}
@@ -262,7 +264,11 @@ const HumanizePage = () => {
                   <h3 className="text-sm font-semibold">Asl matn</h3>
                   <span
                     className={`text-xs ${
-                      wordCount > MAX_WORDS ? "text-destructive" : "text-muted-foreground"
+                      wordCount > MAX_WORDS
+                        ? "text-destructive font-medium"
+                        : wordCount > MAX_WORDS * 0.85
+                        ? "text-amber-500"
+                        : "text-muted-foreground"
                     }`}
                   >
                     {wordCount.toLocaleString()} / {MAX_WORDS.toLocaleString()} so'z
