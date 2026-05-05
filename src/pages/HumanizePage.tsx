@@ -28,7 +28,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 
-const MAX_WORDS = 3000;
+const MAX_WORDS = 10000;
 const DAILY_LIMIT = 10;
 
 const HumanizePage = () => {
@@ -95,9 +95,7 @@ const HumanizePage = () => {
       return;
     }
     if (wordCount > MAX_WORDS) {
-      toast.error(
-        `Matn juda uzun: ${wordCount.toLocaleString()} so'z. Maksimal ${MAX_WORDS.toLocaleString()} so'z ruxsat etiladi. Iltimos, matnni qismlarga bo'lib humanize qiling.`
-      );
+      toast.error(`Matn juda uzun: ${wordCount.toLocaleString()}/${MAX_WORDS.toLocaleString()} so'z`);
       return;
     }
     if (!canHumanize) {
@@ -203,7 +201,7 @@ const HumanizePage = () => {
                           <span className="text-primary">{credits}</span> ta
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          Har bir humanize — 1 ta huquq sarflaydi (3,000 so'zgacha).
+                          Har bir humanize — 1 ta huquq sarflaydi (10,000 so'zgacha).
                         </div>
                       </>
                     )}
@@ -315,7 +313,11 @@ const HumanizePage = () => {
                     <div className="flex h-full min-h-[340px] flex-col items-center justify-center gap-3 text-muted-foreground">
                       <Loader2 className="h-6 w-6 animate-spin text-primary" />
                       <p className="text-sm">AI matnni qayta yozmoqda...</p>
-                      <p className="text-xs">Bu 20–60 soniya olishi mumkin</p>
+                      <p className="text-xs">
+                        {wordCount > 2000
+                          ? `Matn katta (${wordCount.toLocaleString()} so'z) — qismlarga bo'lib ishlayapti. 1–3 daqiqa kutish mumkin.`
+                          : "Bu 20–60 soniya olishi mumkin"}
+                      </p>
                     </div>
                   ) : output ? (
                     <div className="whitespace-pre-wrap">{output}</div>
