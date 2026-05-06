@@ -290,6 +290,53 @@ const AdminPage = () => {
     await loadData();
   };
 
+  // Admin grants humanize credits based on the sum the user paid.
+  // 5,000 so'm = 1 credit (1 humanize, up to 10,000 words). Always rounds UP
+  // so a 7,500 so'm payment grants 2 credits.
+  const grantHumanizeCredits = async (userId: string, currentCredits: number) => {
+    const raw = prompt(
+      "Foydalanuvchi qancha to'lagan? (so'mda)\n\n" +
+      "Misol: 15000 → 3 ta kredit (har biri 1 humanize, 10,000 so'zgacha)\n" +
+      "5,000 so'm = 1 kredit (yuqoriga yaxlitlanadi)",
+      "5000"
+    );
+    if (!raw) return;
+    const amount = parseInt(raw.replace(/\D/g, ""), 10);
+    if (!amount || amount < 5000) {
+      toast({
+        title: "Noto'g'ri summa",
+        description: "Kamida 5,000 so'm kiriting.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const creditsToAdd = Math.ceil(amount / 5000);
+    const ok = confirm(
+      `${amount.toLocaleString("ru-RU")} so'm uchun ${creditsToAdd} ta humanize krediti qo'shilsinmi?\n\n` +
+      `Hozirgi balans: ${currentCredits} ta\nYangi balans: ${currentCredits + creditsToAdd} ta`
+    );
+    if (!ok) return;
+
+    const { error } = await supabase.rpc("grant_humanize_credits", {
+      _user_id: userId,
+      _credits: creditsToAdd,
+    });
+
+    if (error) {
+      toast({
+        title: "Xatolik",
+        description: error.message || "Kredit qo'shishda xato",
+        variant: "destructive",
+      });
+      return;
+    }
+    toast({
+      title: "✅ Kredit qo'shildi",
+      description: `${creditsToAdd} ta humanize krediti berildi (${amount.toLocaleString("ru-RU")} so'm)`,
+    });
+    await loadData();
+  };
+
   const loadReceiptImage = async (attemptId: string, imagePath: string) => {
     if (receiptImageUrls[attemptId]) return;
     const { data, error } = await supabase.storage
@@ -675,6 +722,16 @@ const AdminPage = () => {
                           >
                             <Wand2 className="h-3 w-3 mr-1" />
                             Humanizer (30 k)
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-fuchsia-500/40 text-fuchsia-600 hover:bg-fuchsia-500/5"
+                            onClick={() => grantHumanizeCredits(u.user_id, u.humanize_credits)}
+                            title="Foydalanuvchi to'lagan summaga yarasha humanize kreditlari qo'shish (5,000 so'm = 1 kredit)"
+                          >
+                            <Wand2 className="h-3 w-3 mr-1" />
+                            + Kredit
                           </Button>
                           {u.subscription_tier && (
                             <Button
