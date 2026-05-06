@@ -17,9 +17,15 @@ const CARD_HOLDER = "Mavlonov Oybek";
 const PAYME_SINGLE_TIYIN = 2_700_000;      // 27,000 so'm — 1 ta tekshiruv
 const PAYME_TEACHER_TIYIN = 29_700_000;    // 297,000 so'm — Ustoz oylik
 const PAYME_YEARLY_TIYIN = 99_700_000;     // 997,000 so'm — Ustoz PRO yillik
-const PAYME_HUMANIZE_SINGLE_TIYIN = 1_900_000;   // 19,000 so'm — Humanizer 1 marta
 const PAYME_HUMANIZE_MONTHLY_TIYIN = 19_700_000; // 197,000 so'm — Humanizer Ustoz oylik
 const TEACHER_DAILY_LIMIT = 10;
+
+// Humanizer pay-per-text: 5,000 so'm har 1,000 so'z uchun (yuqoriga yaxlitlanadi)
+const HUMANIZE_PRICE_PER_1K_SUM = 5000;
+function calcHumanizePrice(words: number): number {
+  const blocks = Math.max(1, Math.ceil(words / 1000));
+  return blocks * HUMANIZE_PRICE_PER_1K_SUM;
+}
 
 const docTypes = [
   { id: "course", label: "Kurs ishi", price: "27,000", priceNum: 27000 },
@@ -86,6 +92,11 @@ const CheckPage = () => {
     plan === "teacher" || plan === "yearly" || plan === "humanize-monthly";
   const isHumanizePlan = plan === "humanize-single" || plan === "humanize-monthly";
   const isPlagiarismSubscriptionPlan = plan === "teacher" || plan === "yearly";
+
+  // For humanize-single, price depends on `words` query param (default 1000 = 5,000 so'm)
+  const wordsParam = Math.max(1, Math.min(10000, parseInt(searchParams.get("words") || "1000", 10) || 1000));
+  const humanizeSinglePriceNum = plan === "humanize-single" ? calcHumanizePrice(wordsParam) : 0;
+
   const PAYME_AMOUNT_TIYIN =
     plan === "yearly"
       ? PAYME_YEARLY_TIYIN
@@ -94,7 +105,7 @@ const CheckPage = () => {
         : plan === "humanize-monthly"
           ? PAYME_HUMANIZE_MONTHLY_TIYIN
           : plan === "humanize-single"
-            ? PAYME_HUMANIZE_SINGLE_TIYIN
+            ? humanizeSinglePriceNum * 100
             : PAYME_SINGLE_TIYIN;
   const PAYME_PRICE_LABEL =
     plan === "yearly"
@@ -104,7 +115,7 @@ const CheckPage = () => {
         : plan === "humanize-monthly"
           ? "197,000"
           : plan === "humanize-single"
-            ? "19,000"
+            ? humanizeSinglePriceNum.toLocaleString("ru-RU")
             : "27,000";
   const PAYME_PRICE_NUM =
     plan === "yearly"
@@ -114,7 +125,7 @@ const CheckPage = () => {
         : plan === "humanize-monthly"
           ? 197000
           : plan === "humanize-single"
-            ? 19000
+            ? humanizeSinglePriceNum
             : 27000;
 
   // Require login before using the checker

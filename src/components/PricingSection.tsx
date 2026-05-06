@@ -32,12 +32,12 @@ const yearlyFeatures = [
 ];
 
 const humanizerSingleFeatures = [
-  "1 marta ishlatish",
+  "Faqat o'zingizga kerakli so'z miqdorida to'lov",
+  "Har 1,000 so'z — atigi 5,000 so'm",
   "10,000 so'zgacha (~33 sahifa)",
   "4 ta tilda: o'zbek, rus, ingliz",
   "4 ta uslub: akademik, ilmiy, prof., sodda",
-  "Yonma-yon taqqoslash",
-  "Mazmun saqlanadi",
+  "Mazmun saqlanadi — faqat uslub o'zgaradi",
 ];
 
 const humanizerProFeatures = [
@@ -244,14 +244,14 @@ const PricingSection = () => {
               <div className="mb-2 inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
                 <Wand2 className="h-5 w-5 text-primary" />
               </div>
-              <h3 className="text-lg font-semibold">Humanizer — bir martalik</h3>
-              <p className="mt-1 text-sm text-muted-foreground">Bitta katta hujjat uchun</p>
+              <h3 className="text-lg font-semibold">Humanizer — so'z bo'yicha</h3>
+              <p className="mt-1 text-sm text-muted-foreground">Faqat kerakli miqdorda to'lov</p>
               <div className="mt-4">
-                <span className="text-4xl font-bold">19,000</span>
-                <span className="text-muted-foreground"> UZS / 1 ta</span>
+                <span className="text-4xl font-bold">5,000</span>
+                <span className="text-muted-foreground"> so'm / 1,000 so'z</span>
               </div>
               <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-success/10 px-3 py-1 text-xs font-semibold text-success">
-                10,000 so'zgacha — taxminan 33 sahifa
+                Misol: 3,000 so'z = 15,000 so'm
               </div>
             </div>
             <ul className="mb-6 flex-1 space-y-3">
@@ -262,9 +262,9 @@ const PricingSection = () => {
                 </li>
               ))}
             </ul>
-            <Link to="/check?plan=humanize-single">
+            <Link to="/humanize">
               <Button variant="outline" className="w-full">
-                1 marta humanize — 19,000 so'm
+                Humanizer'ga o'tish
               </Button>
             </Link>
           </motion.div>
