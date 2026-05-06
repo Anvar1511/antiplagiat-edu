@@ -19,6 +19,7 @@ const ResultsPage = () => {
     fileName?: string;
     docType?: string;
     price?: string;
+    historyId?: string;
     originalityPercent?: number;
     plagiarismPercent?: number;
     aiPercent?: number;
@@ -81,24 +82,32 @@ const ResultsPage = () => {
     }
     setGeneratingCert(true);
     try {
-      // 1) check_history yozuvi yaratamiz — UUID = sertifikat ID
-      const { data: history, error: histErr } = await supabase
-        .from("check_history")
-        .insert({
-          user_id: user.id,
-          file_name: state?.fileName || "document.docx",
-          doc_type: state?.docType || "other",
-          originality_percent: originalityPercent,
-          ai_percent: aiPercent,
-          price: 0,
-          author_name: authorName.trim(),
-        })
-        .select("id")
-        .single();
-
-      if (histErr || !history) throw histErr || new Error("Yozuv yaratilmadi");
-
-      const id = history.id;
+      // Tekshiruv check_history yozuvi allaqachon mavjud (check-plagiarism yaratgan).
+      // Faqat author_name ni yangilaymiz va shuningdek certificate_url ni keyin set qilamiz.
+      // Agar historyId yo'q bo'lsa (eski sahifa), zarur hollarda yangi yozuv yaratamiz.
+      let id = state?.historyId || "";
+      if (!id) {
+        const { data: history, error: histErr } = await supabase
+          .from("check_history")
+          .insert({
+            user_id: user.id,
+            file_name: state?.fileName || "document.docx",
+            doc_type: state?.docType || "other",
+            originality_percent: originalityPercent,
+            ai_percent: aiPercent,
+            price: 0,
+            author_name: authorName.trim(),
+          })
+          .select("id")
+          .single();
+        if (histErr || !history) throw histErr || new Error("Yozuv yaratilmadi");
+        id = history.id;
+      } else {
+        await supabase
+          .from("check_history")
+          .update({ author_name: authorName.trim() })
+          .eq("id", id);
+      }
 
       // 2) PDF generatsiya (avtomatik yuklanmaydi — biz qo'lda yuklaymiz)
       const result = await generateCertificate({
