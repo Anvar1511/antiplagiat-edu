@@ -122,6 +122,7 @@ const AdminPage = () => {
   const [receiptImageUrls, setReceiptImageUrls] = useState<Record<string, string>>({});
   const [receiptStatusFilter, setReceiptStatusFilter] = useState<"pending_admin" | "rejected" | "approved" | "all">("pending_admin");
   const [tab, setTab] = useState<"stats" | "checks" | "users" | "receipts" | "settings">("stats");
+  const [statsPeriod, setStatsPeriod] = useState<"day" | "week" | "month" | "all">("day");
   const [userFilter, setUserFilter] = useState<string | null>(null);
   const [checkSearch, setCheckSearch] = useState("");
   const [userSearch, setUserSearch] = useState("");
