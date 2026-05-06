@@ -530,6 +530,7 @@ const CheckPage = () => {
           fileName: file.name,
           docType,
           price: selectedDoc?.price,
+          historyId: data.historyId,
           originalityPercent: data.originalityPercent,
           plagiarismPercent: data.plagiarismPercent,
           aiPercent: data.aiPercent,
