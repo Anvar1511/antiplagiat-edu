@@ -30,6 +30,11 @@ import { useIsAdmin } from "@/hooks/useIsAdmin";
 
 const MAX_WORDS = 10000;
 const DAILY_LIMIT = 10;
+const HUMANIZE_PRICE_PER_1K_SUM = 5000;
+function calcHumanizePrice(words: number): number {
+  const blocks = Math.max(1, Math.ceil(words / 1000));
+  return blocks * HUMANIZE_PRICE_PER_1K_SUM;
+}
 
 const HumanizePage = () => {
   const { user, loading: authLoading } = useAuth();
@@ -194,23 +199,40 @@ const HumanizePage = () => {
                             : "—"}
                         </div>
                       </>
-                    ) : (
+                    ) : credits > 0 ? (
                       <>
                         <div className="text-sm font-semibold">
-                          Bir martalik balans:{" "}
+                          Sizdagi humanize krediti:{" "}
                           <span className="text-primary">{credits}</span> ta
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          Har bir humanize — 1 ta huquq sarflaydi (10,000 so'zgacha).
+                          Har bir humanize — 1 ta kreditni sarflaydi (10,000 so'zgacha).
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="text-sm font-semibold">
+                          Tarif: <span className="text-primary">5,000 so'm / 1,000 so'z</span>
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Matnni yuklang — narx avtomatik hisoblanadi (yuqoriga 1,000 so'zgacha yaxlitlanadi).
                         </div>
                       </>
                     )}
                   </div>
                 </div>
                 {!canHumanize && (
-                  <Link to="/check?plan=humanize-single">
+                  <Link
+                    to={
+                      wordCount > 0 && wordCount <= MAX_WORDS
+                        ? `/check?plan=humanize-single&words=${wordCount}`
+                        : "/check?plan=humanize-single&words=1000"
+                    }
+                  >
                     <Button size="sm">
-                      Tarif sotib olish
+                      {wordCount > 0 && wordCount <= MAX_WORDS
+                        ? `${calcHumanizePrice(wordCount).toLocaleString("ru-RU")} so'mga to'lash`
+                        : "Tarif sotib olish"}
                       <ArrowRight className="ml-1 h-4 w-4" />
                     </Button>
                   </Link>
@@ -260,17 +282,24 @@ const HumanizePage = () => {
               <Card className="flex flex-col p-4">
                 <div className="mb-2 flex items-center justify-between">
                   <h3 className="text-sm font-semibold">Asl matn</h3>
-                  <span
-                    className={`text-xs ${
-                      wordCount > MAX_WORDS
-                        ? "text-destructive font-medium"
-                        : wordCount > MAX_WORDS * 0.85
-                        ? "text-amber-500"
-                        : "text-muted-foreground"
-                    }`}
-                  >
-                    {wordCount.toLocaleString()} / {MAX_WORDS.toLocaleString()} so'z
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {wordCount > 0 && wordCount <= MAX_WORDS && !isAdmin && !subActive && credits === 0 && (
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
+                        {calcHumanizePrice(wordCount).toLocaleString("ru-RU")} so'm
+                      </span>
+                    )}
+                    <span
+                      className={`text-xs ${
+                        wordCount > MAX_WORDS
+                          ? "text-destructive font-medium"
+                          : wordCount > MAX_WORDS * 0.85
+                          ? "text-amber-500"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {wordCount.toLocaleString()} / {MAX_WORDS.toLocaleString()} so'z
+                    </span>
+                  </div>
                 </div>
                 <Textarea
                   value={input}
