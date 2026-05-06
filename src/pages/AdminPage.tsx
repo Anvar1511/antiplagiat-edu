@@ -128,6 +128,27 @@ const AdminPage = () => {
   const [userSearch, setUserSearch] = useState("");
   const [userTierFilter, setUserTierFilter] = useState<"all" | "active" | "yearly" | "teacher" | "humanizer" | "none">("all");
 
+  const periodLabel = statsPeriod === "day" ? "kunlik" : statsPeriod === "week" ? "haftalik" : statsPeriod === "month" ? "oylik" : "jami";
+  const periodStats = useMemo(() => {
+    const now = new Date();
+    let from: Date | null = null;
+    if (statsPeriod === "day") {
+      from = new Date(now); from.setHours(0, 0, 0, 0);
+    } else if (statsPeriod === "week") {
+      from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    } else if (statsPeriod === "month") {
+      from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    }
+    const inRange = (iso: string) => !from || new Date(iso) >= from;
+    const filteredChecks = checks.filter((c) => inRange(c.created_at));
+    const filteredUsers = users.filter((u) => inRange(u.created_at));
+    return {
+      checksCount: filteredChecks.length,
+      revenue: filteredChecks.reduce((s, c) => s + (c.price || 0), 0),
+      newUsers: filteredUsers.length,
+    };
+  }, [statsPeriod, checks, users]);
+
   useEffect(() => {
     if (!isAdmin) return;
     loadData();
