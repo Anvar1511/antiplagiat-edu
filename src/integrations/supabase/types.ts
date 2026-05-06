@@ -493,6 +493,10 @@ export type Database = {
         Args: { _daily_limit: number; _user_id: string }
         Returns: boolean
       }
+      grant_humanize_credits: {
+        Args: { _credits: number; _user_id: string }
+        Returns: number
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
