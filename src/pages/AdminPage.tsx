@@ -443,11 +443,32 @@ const AdminPage = () => {
 
           {tab === "stats" && (
             <div className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                {([
+                  { id: "day", label: "Kunlik" },
+                  { id: "week", label: "Haftalik" },
+                  { id: "month", label: "Oylik" },
+                  { id: "all", label: "Jami" },
+                ] as const).map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => setStatsPeriod(p.id)}
+                    className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
+                      statsPeriod === p.id
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted text-muted-foreground hover:bg-muted/70"
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              {(() => null)()}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <StatCard label="Foydalanuvchilar" value={stats.totalUsers} icon={Users} />
-                <StatCard label="Jami tekshiruvlar" value={stats.totalChecks} icon={FileCheck} />
-                <StatCard label="Bugungi tekshiruvlar" value={stats.todayChecks} icon={FileCheck} />
-                <StatCard label="Jami daromad" value={`${stats.totalRevenue.toLocaleString()} so'm`} icon={DollarSign} />
+                <StatCard label={`Tekshiruvlar (${periodLabel})`} value={periodStats.checksCount} icon={FileCheck} />
+                <StatCard label={`Yangi foydalanuvchilar (${periodLabel})`} value={periodStats.newUsers} icon={Users} />
+                <StatCard label={`Daromad (${periodLabel})`} value={`${periodStats.revenue.toLocaleString()} so'm`} icon={DollarSign} />
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <StatCard
@@ -470,6 +491,14 @@ const AdminPage = () => {
                   value={users.reduce((s, u) => s + (u.paid_checks || 0), 0)}
                   icon={FileCheck}
                 />
+              </div>
+              <div className="rounded-lg border border-border bg-card p-4">
+                <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Umumiy ko'rsatkichlar (jami)</h3>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="text-sm"><span className="text-muted-foreground">Jami tekshiruvlar:</span> <span className="font-semibold">{stats.totalChecks}</span></div>
+                  <div className="text-sm"><span className="text-muted-foreground">Jami daromad:</span> <span className="font-semibold">{stats.totalRevenue.toLocaleString()} so'm</span></div>
+                  <div className="text-sm"><span className="text-muted-foreground">Bugungi tekshiruvlar:</span> <span className="font-semibold">{stats.todayChecks}</span></div>
+                </div>
               </div>
             </div>
           )}
