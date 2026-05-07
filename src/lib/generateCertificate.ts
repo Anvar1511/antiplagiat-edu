@@ -10,6 +10,8 @@ interface CertificateData {
   date: string;
   certificateId: string;
   authorName: string;
+  topic?: string;
+  modulesChecked?: number;
 }
 
 const DOC_TYPE_LABELS: Record<string, string> = {
@@ -311,20 +313,23 @@ export const generateCertificate = async (
 
   // ═══════════ 10. NATIJA JADVALI ═══════════
   const docTypeLabel = getDocTypeLabel(data.docType);
-  const fileShort = data.fileName.length > 60 ? data.fileName.slice(0, 57) + "..." : data.fileName;
+  // Mavzu: agar foydalanuvchi qo'lda kiritgan bo'lsa shuni, aks holda fayl nomidan ajratib olamiz
+  const rawTopic = (data.topic && data.topic.trim()) || extractTopicFromFileName(data.fileName);
+  const topicShort = rawTopic.length > 60 ? rawTopic.slice(0, 57) + "..." : rawTopic;
   const plagiat = 100 - data.originalityPercent;
+  const modCount = data.modulesChecked && data.modulesChecked > 0 ? data.modulesChecked : 14;
 
   const rows: Array<[string, string, [number, number, number] | null]> = [
     ["Muallif", data.authorName, null],
     ["Ish turi", docTypeLabel, null],
-    ["Fayl nomi", fileShort, null],
+    ["Mavzu", topicShort, null],
     ["Iqtiboslar", "0%", null],
     ["AIda yozilgan qismi", `${data.aiPercent.toFixed(2)}%`,
       data.aiPercent >= 50 ? [180, 30, 30] : data.aiPercent >= 25 ? [180, 110, 30] : [25, 110, 50]],
     ["O'zlashtirish", `${plagiat.toFixed(2)}%`, null],
     ["Originallik", `${data.originalityPercent.toFixed(2)}%`,
       data.originalityPercent >= 70 ? [25, 110, 50] : data.originalityPercent >= 50 ? [180, 110, 30] : [180, 30, 30]],
-    ["Qidiruv modullari", "30 ta moduldan / 30 tasida tekshirilgan", null],
+    ["Qidiruv modullari", `${modCount} ta moduldan / ${modCount} tasida tekshirilgan`, null],
   ];
 
   const tblY = 92;

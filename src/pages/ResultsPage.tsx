@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send, Database, BookOpen, FileText, Quote, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { generateCertificate, getDocTypeLabel } from "@/lib/generateCertificate";
+import { generateCertificate, getDocTypeLabel, extractTopicFromFileName } from "@/lib/generateCertificate";
 import { generateDetailedReport } from "@/lib/generateDetailedReport";
 import { generateShareImage } from "@/lib/generateShareImage";
 import { useToast } from "@/hooks/use-toast";
@@ -54,6 +54,7 @@ const ResultsPage = () => {
   const { toast } = useToast();
   const { user } = useAuth();
   const [authorName, setAuthorName] = useState("");
+  const [topic, setTopic] = useState(() => extractTopicFromFileName(state?.fileName ?? ""));
   const [certGenerated, setCertGenerated] = useState(false);
   const [certId, setCertId] = useState("");
   const [verifyUrl, setVerifyUrl] = useState("");
@@ -118,6 +119,8 @@ const ResultsPage = () => {
         date: new Date().toLocaleDateString("uz-UZ", { year: "numeric", month: "long", day: "numeric" }),
         certificateId: id,
         authorName: authorName.trim(),
+        topic: topic.trim() || extractTopicFromFileName(state?.fileName || ""),
+        modulesChecked: databasesUsed.length,
       }, { skipDownload: true });
 
       // 3) Storage'ga yuklash: {user_id}/{cert_id}.pdf (public bucket)
@@ -535,11 +538,23 @@ const ResultsPage = () => {
                         className="bg-background"
                       />
                     </div>
+                    <div>
+                      <label className="text-sm font-medium mb-1.5 block">Ish mavzusi</label>
+                      <Input
+                        placeholder="Masalan: Iqtisodiyot nazariyasi asoslari"
+                        value={topic}
+                        onChange={(e) => setTopic(e.target.value)}
+                        className="bg-background"
+                      />
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Fayl nomidan avtomatik to'ldirildi — istasangiz to'g'rilang
+                      </p>
+                    </div>
                     <Button
                       className="w-full gap-2 bg-success hover:bg-success/90"
                       size="lg"
                       onClick={handleGenerateCert}
-                      disabled={!authorName.trim() || generatingCert}
+                      disabled={!authorName.trim() || !topic.trim() || generatingCert}
                     >
                       {generatingCert ? (
                         <Loader2 className="h-5 w-5 animate-spin" />
