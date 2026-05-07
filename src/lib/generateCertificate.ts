@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import QRCode from "qrcode";
 import signatureImg from "@/assets/signature.png";
+import logoImg from "@/assets/logo.png";
 
 interface CertificateData {
   fileName: string;
@@ -27,17 +28,11 @@ export const getDocTypeLabel = (id: string): string => {
   return DOC_TYPE_LABELS[id] || id;
 };
 
-// Fayl nomidan ish mavzusini avtomatik ajratib olish
-// Masalan: "kurs_ishi-iqtisodiyot_nazariyasi.docx" -> "Iqtisodiyot nazariyasi"
 export const extractTopicFromFileName = (fileName: string): string => {
   if (!fileName) return "";
-  // Kengaytmani olib tashlash
   let name = fileName.replace(/\.[a-zA-Z0-9]+$/, "");
-  // _ va - ni probelga aylantirish
   name = name.replace(/[_\-]+/g, " ");
-  // Ortiqcha probellarni tozalash
   name = name.replace(/\s+/g, " ").trim();
-  // Hujjat turi nomlarini olib tashlash (agar fayl nomida bor bo'lsa)
   const stopWords = [
     "kurs ishi", "kurs", "ishi", "ish",
     "bitiruv malakaviy ish", "bitiruv malakaviy", "bitiruv", "malakaviy",
@@ -52,33 +47,28 @@ export const extractTopicFromFileName = (fileName: string): string => {
     "copy", "nusxa", "oxirgi", "yangi",
   ];
   let lower = " " + name.toLowerCase() + " ";
-  // Eng uzunlaridan boshlab olib tashlash
   stopWords.sort((a, b) => b.length - a.length).forEach((w) => {
     lower = lower.replace(new RegExp(`\\s${w}\\s`, "gi"), " ");
   });
   let topic = lower.trim().replace(/\s+/g, " ");
-  if (!topic) topic = name; // hammasi olib tashlangan bo'lsa, asl nomga qaytamiz
-  // Birinchi harfni katta qilish
+  if (!topic) topic = name;
   topic = topic.charAt(0).toUpperCase() + topic.slice(1);
   return topic;
 };
 
-// jsPDF helvetica/times fontlari uchun maxsus belgilarni standartlashtirish
 const sanitize = (s: string) =>
   s
-    .replace(/[\u2018\u2019\u02BB\u02BC`']/g, "'")
-    .replace(/[\u201C\u201D\u201E]/g, '"')
-    .replace(/[\u2013\u2014]/g, "-")
-    .replace(/\u00A0/g, " ");
+    .replace(/[‘’ʻʼ`']/g, "'")
+    .replace(/[“”„]/g, '"')
+    .replace(/[–—]/g, "-")
+    .replace(/ /g, " ");
 
-// Sanani chiroyli formatga keltirish: "2026-04-17" -> "17.04.2026"
 const formatDate = (raw: string): string => {
   const m = raw.match(/(\d{4})[^\d]?(\d{1,2})[^\d]?(\d{1,2})/);
   if (m) return `${m[3].padStart(2, "0")}.${m[2].padStart(2, "0")}.${m[1]}`;
   return raw;
 };
 
-// Sanani so'z bilan: "17.04.2026" -> "2026-yil 17-aprel"
 const MONTHS = [
   "yanvar", "fevral", "mart", "aprel", "may", "iyun",
   "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr",
@@ -96,157 +86,233 @@ export const generateCertificate = async (
   data: CertificateData,
   options?: { skipDownload?: boolean }
 ) => {
-  // PORTRAIT (rasmiy hujjat shaklida — A4 vertikal, notarial guvohnoma kabi)
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  const w = 210;
-  const h = 297;
+  const W = 210;
+  const H = 297;
+
+  // Brand colors
+  const NAVY: [number, number, number] = [10, 30, 65];
+  const NAVY_LIGHT: [number, number, number] = [25, 55, 100];
+  const GOLD: [number, number, number] = [170, 130, 60];
+  const GOLD_LIGHT: [number, number, number] = [210, 180, 120];
+  const CREAM: [number, number, number] = [251, 247, 238];
+  const STAMP_RED: [number, number, number] = [140, 30, 35];
 
   const verifyUrl = `https://antiplagiat-edu.uz/verify/${data.certificateId}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
-    width: 400,
+    width: 600,
     margin: 0,
-    color: { dark: "#0a2540", light: "#ffffff" },
+    color: { dark: "#0a1e41", light: "#ffffff" },
     errorCorrectionLevel: "H",
   });
 
-  // ───────── BACKGROUND: NOTARIAL QOG'OZ (krem-bej, sariqroq tus) ─────────
-  doc.setFillColor(250, 246, 235); // ivory / cream paper
-  doc.rect(0, 0, w, h, "F");
+  // ═══════════ 1. KREM-BEJ NOTARIAL QOG'OZ FONI ═══════════
+  doc.setFillColor(...CREAM);
+  doc.rect(0, 0, W, H, "F");
 
-  // Mayda fiber tolalari (haqiqiy qog'oz tolalari taqlidi)
-  for (let i = 0; i < 280; i++) {
-    const x = Math.random() * w;
-    const y = Math.random() * h;
-    const len = 0.6 + Math.random() * 1.4;
-    const ang = Math.random() * Math.PI;
+  // Mayda qog'oz tolalari (real qog'oz taqlidi)
+  for (let i = 0; i < 800; i++) {
+    const x = Math.random() * W;
+    const y = Math.random() * H;
+    const len = 0.3 + Math.random() * 1.2;
+    const ang = Math.random() * Math.PI * 2;
     const r = Math.random();
-    if (r < 0.4) doc.setDrawColor(200, 175, 130);
-    else if (r < 0.7) doc.setDrawColor(180, 145, 100);
-    else doc.setDrawColor(220, 200, 170);
-    doc.setLineWidth(0.08);
+    if (r < 0.45) doc.setDrawColor(210, 185, 135);
+    else if (r < 0.75) doc.setDrawColor(180, 145, 90);
+    else doc.setDrawColor(225, 205, 165);
+    doc.setLineWidth(0.06);
     doc.line(x, y, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
   }
 
-  // ───────── GUILLOCHÉ TO'LQIN NAQSH (banknotadagi kabi, butun varaqda) ─────────
-  doc.setLineWidth(0.06);
-  doc.setDrawColor(190, 160, 100); // soluq oltin
-  for (let y = 18; y < h - 18; y += 1.6) {
-    let prevX = 18;
-    let prevY = y + Math.sin(y * 0.45) * 0.9;
-    for (let x = 18; x <= w - 18; x += 1.2) {
-      const ny = y + Math.sin((x + y) * 0.35) * 0.9 + Math.cos(x * 0.18) * 0.5;
+  // ═══════════ 2. GUILLOCHÉ TO'LIQ FON NAQSHI (banknotalar kabi) ═══════════
+  // Diagonal to'lqinli chiziqlar — ikki yo'nalishda
+  doc.setLineWidth(0.04);
+  doc.setDrawColor(195, 165, 110);
+  for (let y = 14; y < H - 14; y += 1.3) {
+    let prevX = 14;
+    let prevY = y + Math.sin(y * 0.5) * 0.8;
+    for (let x = 14; x <= W - 14; x += 1) {
+      const ny = y + Math.sin((x + y) * 0.32) * 0.8 + Math.cos(x * 0.21) * 0.4;
       doc.line(prevX, prevY, x, ny);
       prevX = x;
       prevY = ny;
     }
   }
-
-  // ───────── WATERMARK: MARKAZDAGI YIRIK GERB (suv belgisi) ─────────
-  const wmCx = w / 2;
-  const wmCy = h / 2;
+  // Ikkinchi qatlam — boshqa burchak
+  doc.setLineWidth(0.04);
   doc.setDrawColor(200, 175, 130);
-  doc.setLineWidth(0.18);
-  // Konsentrik aylanalar (rosette)
-  for (let r = 16; r <= 42; r += 2) {
-    doc.circle(wmCx, wmCy, r, "S");
+  for (let x = 14; x < W - 14; x += 1.3) {
+    let prevX = x + Math.sin(x * 0.5) * 0.8;
+    let prevY = 14;
+    for (let y = 14; y <= H - 14; y += 1) {
+      const nx = x + Math.sin((x + y) * 0.28) * 0.7 + Math.cos(y * 0.19) * 0.4;
+      doc.line(prevX, prevY, nx, y);
+      prevX = nx;
+      prevY = y;
+    }
   }
-  // Petals (gul yaproqlari)
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
-    const x1 = wmCx + Math.cos(a) * 18;
-    const y1 = wmCy + Math.sin(a) * 18;
-    const x2 = wmCx + Math.cos(a) * 42;
-    const y2 = wmCy + Math.sin(a) * 42;
+
+  // ═══════════ 3. WATERMARK: KATTA LOGO MARKAZDA (suv belgisi) ═══════════
+  // Logo PNG ni shaffof ko'rinish bilan markazga joylashtiramiz
+  const wmSize = 120;
+  const wmX = (W - wmSize) / 2;
+  const wmY = (H - wmSize) / 2 - 6;
+  try {
+    // jsPDF da opacity uchun GState ishlatamiz
+    // @ts-ignore - GState mavjud lekin types eskirgan
+    const gstate = new (doc as any).GState({ opacity: 0.06 });
+    // @ts-ignore
+    doc.setGState(gstate);
+    doc.addImage(logoImg, "PNG", wmX, wmY, wmSize, wmSize);
+    // @ts-ignore
+    doc.setGState(new (doc as any).GState({ opacity: 1 }));
+  } catch {
+    // Fallback: just skip watermark logo
+  }
+
+  // Konsentrik halqa-rosette markazda (logo orqasida)
+  const cx = W / 2;
+  const cy = H / 2 - 6;
+  doc.setLineWidth(0.15);
+  doc.setDrawColor(205, 180, 130);
+  for (let r = 22; r <= 65; r += 2.5) {
+    doc.circle(cx, cy, r, "S");
+  }
+  // Yulduz nurlari
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2;
+    const x1 = cx + Math.cos(a) * 22;
+    const y1 = cy + Math.sin(a) * 22;
+    const x2 = cx + Math.cos(a) * 65;
+    const y2 = cy + Math.sin(a) * 65;
+    doc.setLineWidth(0.1);
     doc.line(x1, y1, x2, y2);
   }
-  // Markazda monogramma
-  doc.setFont("times", "bold");
-  doc.setFontSize(60);
-  doc.setTextColor(220, 195, 150);
-  doc.text("AE", wmCx, wmCy + 8, { align: "center" });
 
-  // ───────── ASOSIY RAMKA (uch qatlam) ─────────
-  doc.setDrawColor(10, 37, 64);
-  doc.setLineWidth(1.6);
-  doc.rect(8, 8, w - 16, h - 16);
-  doc.setDrawColor(160, 130, 70);
-  doc.setLineWidth(0.4);
-  doc.rect(10.5, 10.5, w - 21, h - 21);
-  doc.setDrawColor(10, 37, 64);
-  doc.setLineWidth(0.25);
-  doc.rect(12, 12, w - 24, h - 24);
-
-  // ───────── BOSH QISM: GERB + RASMIY YOZUV ─────────
-  // Gerb (markazda yuqorida)
-  const crestCx = w / 2;
-  const crestCy = 26;
-  doc.setFillColor(10, 37, 64);
-  doc.circle(crestCx, crestCy, 7.5, "F");
-  doc.setDrawColor(160, 130, 70);
+  // ═══════════ 4. UCH QATLAMLI ORNAMENTAL RAMKA ═══════════
+  // Tashqi qalin ramka
+  doc.setDrawColor(...NAVY);
+  doc.setLineWidth(2.2);
+  doc.rect(7, 7, W - 14, H - 14);
+  // Oltin chiziq
+  doc.setDrawColor(...GOLD);
   doc.setLineWidth(0.6);
-  doc.circle(crestCx, crestCy, 7.5, "S");
-  doc.circle(crestCx, crestCy, 6, "S");
-  // Ichidagi monogramma
-  doc.setFont("times", "bold");
-  doc.setFontSize(10);
-  doc.setTextColor(220, 195, 150);
-  doc.text("AE", crestCx, crestCy + 1.5, { align: "center" });
+  doc.rect(9.5, 9.5, W - 19, H - 19);
+  // Yana navy chiziq
+  doc.setDrawColor(...NAVY);
+  doc.setLineWidth(0.4);
+  doc.rect(11.2, 11.2, W - 22.4, H - 22.4);
+  // Eng ichki nozik
+  doc.setDrawColor(...GOLD_LIGHT);
+  doc.setLineWidth(0.2);
+  doc.rect(13, 13, W - 26, H - 26);
 
-  // Rasmiy tashkilot yozuvi
+  // Burchaklarda bezak (ornamentalcorner flowers)
+  const drawCornerOrnament = (x: number, y: number, dx: number, dy: number) => {
+    doc.setDrawColor(...GOLD);
+    doc.setLineWidth(0.5);
+    // Bog'langan halqalar
+    doc.circle(x + dx * 4, y + dy * 4, 2.5, "S");
+    doc.setLineWidth(0.3);
+    doc.circle(x + dx * 4, y + dy * 4, 1.2, "S");
+    doc.line(x + dx * 1.5, y + dy * 1.5, x + dx * 8, y + dy * 1.5);
+    doc.line(x + dx * 1.5, y + dy * 1.5, x + dx * 1.5, y + dy * 8);
+    // Mini gul
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      doc.circle(x + dx * 4 + Math.cos(a) * 2.5, y + dy * 4 + Math.sin(a) * 2.5, 0.4, "S");
+    }
+  };
+  drawCornerOrnament(13, 13, 1, 1);
+  drawCornerOrnament(W - 13, 13, -1, 1);
+  drawCornerOrnament(13, H - 13, 1, -1);
+  drawCornerOrnament(W - 13, H - 13, -1, -1);
+
+  // ═══════════ 5. SECURITY MICROTEXT — ramka ichida ═══════════
+  doc.setFont("times", "normal");
+  doc.setFontSize(2.2);
+  doc.setTextColor(...GOLD);
+  const microText = "ANTIPLAGIAT-EDU.UZ • RASMIY SERTIFIKAT • ".repeat(40);
+  // Yuqori
+  doc.text(microText, 16, 15.5, { maxWidth: W - 32 });
+  // Pastki
+  doc.text(microText, 16, H - 14.5, { maxWidth: W - 32 });
+
+  // ═══════════ 6. BOSH QISM: KATTA LOGO + TASHKILOT NOMI ═══════════
+  // Katta logo yuqorida (notarial muhrlar kabi)
+  const headerLogoSize = 22;
+  doc.addImage(logoImg, "PNG", W / 2 - headerLogoSize / 2, 18, headerLogoSize, headerLogoSize);
+
+  // Tashkilot nomi
+  doc.setFont("times", "bold");
+  doc.setFontSize(13);
+  doc.setTextColor(...NAVY);
+  doc.text("ANTIPLAGIAT-EDU.UZ", W / 2, 47, { align: "center" });
+
+  doc.setFont("times", "italic");
+  doc.setFontSize(8);
+  doc.setTextColor(80, 80, 80);
+  doc.text("O'ZBEKISTON RESPUBLIKASI RASMIY ANTIPLAGIAT TIZIMI", W / 2, 51.5, { align: "center" });
+
+  // Reg + Sana yon yonlama
   doc.setFont("times", "bold");
   doc.setFontSize(8);
+  doc.setTextColor(...NAVY);
+  doc.text("REG. RAQAM:", 18, 25);
+  doc.text("SANA:", W - 18, 25, { align: "right" });
+  doc.setFont("times", "normal");
+  doc.setFontSize(7.5);
   doc.setTextColor(40, 40, 40);
-  doc.text("ANTIPLAGIAT-EDU.UZ", w / 2, 40, { align: "center" });
-  doc.setFont("times", "normal");
-  doc.setFontSize(6.5);
-  doc.setTextColor(90, 90, 90);
-  doc.text("RASMIY TEKSHIRUV TIZIMI", w / 2, 43.5, { align: "center" });
+  doc.text(data.certificateId, 18, 29);
+  doc.text(formatDate(data.date), W - 18, 29, { align: "right" });
 
-  // ───────── REG NUMBER + DATE (yuqori chap va o'ng) ─────────
-  doc.setFont("times", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(60, 60, 60);
-  doc.text(`Reg. raqam: ${data.certificateId}`, 18, 22);
-  doc.text(`Sana: ${formatDate(data.date)}`, w - 18, 22, { align: "right" });
+  // Oltin gorizontal chiziq
+  doc.setDrawColor(...GOLD);
+  doc.setLineWidth(0.7);
+  doc.line(25, 56, W - 25, 56);
+  doc.setLineWidth(0.2);
+  doc.line(25, 57, W - 25, 57);
 
-  // ───────── SARLAVHA ─────────
-  doc.setDrawColor(160, 130, 70);
-  doc.setLineWidth(0.5);
-  doc.line(35, 52, w - 35, 52);
-
+  // ═══════════ 7. SARLAVHA "SERTIFIKAT" ═══════════
   doc.setFont("times", "bold");
-  doc.setFontSize(28);
-  doc.setTextColor(10, 37, 64);
-  doc.text("SERTIFIKAT", w / 2, 64, { align: "center" });
+  doc.setFontSize(36);
+  doc.setTextColor(...NAVY);
+  doc.text("SERTIFIKAT", W / 2, 72, { align: "center" });
 
   doc.setFont("times", "italic");
   doc.setFontSize(11);
   doc.setTextColor(80, 80, 80);
-  doc.text("antiplagiat tekshiruvidan o'tganligi haqida", w / 2, 71, { align: "center" });
+  doc.text("antiplagiat tekshiruvidan o'tganligi haqida rasmiy guvohlik", W / 2, 79, { align: "center" });
 
-  doc.setLineWidth(0.5);
-  doc.line(35, 76, w - 35, 76);
+  // Pastki oltin chiziq
+  doc.setDrawColor(...GOLD);
+  doc.setLineWidth(0.7);
+  doc.line(25, 84, W - 25, 84);
+  doc.setLineWidth(0.2);
+  doc.line(25, 85, W - 25, 85);
 
-  // ───────── ASOSIY MATN (rasmiy guvohlik tarzida) ─────────
+  // ═══════════ 8. MUALLIF VA TAVSIF ═══════════
   doc.setFont("times", "normal");
   doc.setFontSize(11);
-  doc.setTextColor(30, 30, 30);
+  doc.setTextColor(40, 40, 40);
+  doc.text("Mazkur sertifikat quyidagi shaxsga berildi:", W / 2, 96, { align: "center" });
 
-  const introY = 88;
-  doc.text("Mazkur sertifikat quyidagi shaxsga berildi:", w / 2, introY, { align: "center" });
-
-  // ISM (yirik, kursiv)
+  // Ism — yirik, kursiv, navy
   doc.setFont("times", "bolditalic");
-  doc.setFontSize(22);
-  doc.setTextColor(10, 37, 64);
-  doc.text(sanitize(data.authorName), w / 2, introY + 14, { align: "center" });
+  doc.setFontSize(24);
+  doc.setTextColor(...NAVY);
+  doc.text(sanitize(data.authorName), W / 2, 110, { align: "center" });
 
-  // Ism ostidagi nozik chiziq
-  doc.setDrawColor(160, 130, 70);
-  doc.setLineWidth(0.3);
-  doc.line(45, introY + 18, w - 45, introY + 18);
+  // Ism ostida bezakli chiziq
+  doc.setDrawColor(...GOLD);
+  doc.setLineWidth(0.4);
+  doc.line(40, 114, W - 40, 114);
+  // Markazda mini ornament
+  doc.setLineWidth(0.5);
+  doc.circle(W / 2, 114, 1.2, "S");
+  doc.circle(W / 2, 114, 0.5, "S");
 
-  // Tavsif paragrafi
+  // Tavsif
   const docTypeLabel = getDocTypeLabel(data.docType);
   const topic = extractTopicFromFileName(data.fileName);
   doc.setFont("times", "normal");
@@ -254,64 +320,71 @@ export const generateCertificate = async (
   doc.setTextColor(40, 40, 40);
 
   const desc = topic
-    ? `Yuqorida nomi keltirilgan shaxs tomonidan "${topic}" mavzusida taqdim etilgan "${docTypeLabel}" turidagi hujjat antiplagiat-edu.uz tizimining 15 dan ortiq qidiruv moduli orqali to'liq tekshirildi. Tekshiruv natijalari quyida keltirilgan ma'lumotlar bilan tasdiqlanadi.`
-    : `Yuqorida nomi keltirilgan shaxs tomonidan taqdim etilgan "${docTypeLabel}" turidagi hujjat antiplagiat-edu.uz tizimining 15 dan ortiq qidiruv moduli orqali to'liq tekshirildi. Tekshiruv natijalari quyida keltirilgan ma'lumotlar bilan tasdiqlanadi.`;
+    ? `Yuqorida nomi keltirilgan shaxs tomonidan "${topic}" mavzusida taqdim etilgan "${docTypeLabel}" turidagi hujjat antiplagiat-edu.uz tizimining 30 dan ortiq qidiruv moduli orqali to'liq tekshirildi. Tekshiruv natijalari quyida keltirilgan ma'lumotlar bilan tasdiqlanadi.`
+    : `Yuqorida nomi keltirilgan shaxs tomonidan taqdim etilgan "${docTypeLabel}" turidagi hujjat antiplagiat-edu.uz tizimining 30 dan ortiq qidiruv moduli orqali to'liq tekshirildi. Tekshiruv natijalari quyida keltirilgan ma'lumotlar bilan tasdiqlanadi.`;
 
-  const descLines = doc.splitTextToSize(sanitize(desc), w - 70);
-  doc.text(descLines, w / 2, introY + 26, { align: "center" });
+  const descLines = doc.splitTextToSize(sanitize(desc), W - 60);
+  doc.text(descLines, W / 2, 122, { align: "center" });
 
-  // ───────── NATIJA JADVALI (rasmiy tartibda) ─────────
-  const tblY = 145;
-  const tblX = 30;
-  const tblW = w - 60;
+  // ═══════════ 9. NATIJA JADVALI ═══════════
+  const tblY = 144;
+  const tblX = 25;
+  const tblW = W - 50;
   const rowH = 9;
 
-  const fileShort = data.fileName.length > 45 ? data.fileName.slice(0, 42) + "..." : data.fileName;
+  const fileShort = data.fileName.length > 50 ? data.fileName.slice(0, 47) + "..." : data.fileName;
   const plagiat = 100 - data.originalityPercent;
 
   const rows: Array<[string, string]> = [
+    ["Muallif", data.authorName],
     ["Hujjat turi", docTypeLabel],
-    ["Ish mavzusi", topic || "—"],
     ["Fayl nomi", fileShort],
     ["Tekshiruv sanasi", formatDateLong(data.date)],
     ["Originallik darajasi", `${data.originalityPercent}%`],
     ["O'zlashtirish (plagiat)", `${plagiat}%`],
     ["Sun'iy intellekt (AI)", `${data.aiPercent}%`],
-    ["Tekshirilgan modullar", "15 / 15 modul"],
+    ["Qidiruv modullari", "30 ta moduldan / 30 tasida tekshirilgan"],
   ];
 
-  // Jadval ramkasi (faqat nozik chiziqlar — fon shaffof, guilloché ko'rinib tursin)
-  doc.setDrawColor(120, 90, 40);
-  doc.setLineWidth(0.3);
-  doc.rect(tblX, tblY, tblW, rowH * rows.length);
+  // Jadval foni — yengil oltin
+  doc.setFillColor(252, 248, 235);
+  doc.rect(tblX, tblY, tblW, rowH * rows.length, "F");
 
-  // Vertikal chiziq (label/value)
-  const splitX = tblX + 65;
+  // Asosiy ramka — ikki qatlam
+  doc.setDrawColor(...NAVY);
+  doc.setLineWidth(0.5);
+  doc.rect(tblX, tblY, tblW, rowH * rows.length);
+  doc.setDrawColor(...GOLD);
+  doc.setLineWidth(0.2);
+  doc.rect(tblX + 0.7, tblY + 0.7, tblW - 1.4, rowH * rows.length - 1.4);
+
+  // Vertikal ajratuvchi
+  const splitX = tblX + 60;
+  doc.setDrawColor(...NAVY);
+  doc.setLineWidth(0.3);
   doc.line(splitX, tblY, splitX, tblY + rowH * rows.length);
 
   rows.forEach((r, i) => {
     const ry = tblY + i * rowH;
-    // Ajratuvchi chiziq (nozik, oltin tusda — qog'oz fonida)
     if (i > 0) {
       doc.setDrawColor(180, 150, 90);
-      doc.setLineWidth(0.12);
+      doc.setLineWidth(0.1);
       doc.line(tblX, ry, tblX + tblW, ry);
     }
-    // Label
+    // Label (chap ustun)
     doc.setFont("times", "normal");
-    doc.setFontSize(10);
+    doc.setFontSize(9.5);
     doc.setTextColor(70, 50, 20);
     doc.text(sanitize(r[0]), tblX + 3, ry + rowH / 2 + 1.5);
-    // Value
+    // Value (o'ng ustun)
     doc.setFont("times", "bold");
-    doc.setFontSize(10.5);
-    // Originallik qator uchun rang
+    doc.setFontSize(10);
     if (r[0] === "Originallik darajasi") {
       const c: [number, number, number] = data.originalityPercent >= 70
-        ? [25, 90, 50]
+        ? [25, 110, 50]
         : data.originalityPercent >= 50
-        ? [160, 100, 20]
-        : [160, 30, 30];
+        ? [180, 110, 30]
+        : [180, 30, 30];
       doc.setTextColor(c[0], c[1], c[2]);
     } else {
       doc.setTextColor(20, 20, 20);
@@ -319,127 +392,134 @@ export const generateCertificate = async (
     doc.text(sanitize(r[1]), splitX + 3, ry + rowH / 2 + 1.5);
   });
 
-  // ───────── XULOSA ─────────
+  // ═══════════ 10. XULOSA ═══════════
   const concY = tblY + rowH * rows.length + 12;
   doc.setFont("times", "italic");
-  doc.setFontSize(10.5);
-  doc.setTextColor(30, 30, 30);
+  doc.setFontSize(11);
+  doc.setTextColor(...NAVY);
   const conclusion = data.originalityPercent >= 70
     ? `Hujjatning originallik darajasi belgilangan me'yorga (70%) javob beradi. Mazkur ish antiplagiat tekshiruvidan muvaffaqiyatli o'tdi.`
     : `Hujjatning originallik darajasi belgilangan me'yordan (70%) past. Ishni qayta ko'rib chiqish tavsiya etiladi.`;
-  const concLines = doc.splitTextToSize(sanitize(conclusion), w - 60);
-  doc.text(concLines, w / 2, concY, { align: "center" });
+  const concLines = doc.splitTextToSize(sanitize(conclusion), W - 60);
+  doc.text(concLines, W / 2, concY, { align: "center" });
 
-  // ───────── PASTKI QISM: IMZO + MUHR + QR ─────────
-  const footY = h - 60;
+  // ═══════════ 11. PASTKI QISM: IMZO + MUHR + KATTA QR ═══════════
+  const footY = H - 70;
 
-  // Chap: Imzo (rasm) + chiziq + lavozim
-  // Imzo rasmini chiziq ustiga joylashtiramiz
+  // ── CHAP: Imzo ──
   try {
-    doc.addImage(signatureImg, "PNG", 26, footY - 14, 50, 16);
-  } catch (e) {
+    doc.addImage(signatureImg, "PNG", 22, footY - 12, 50, 16);
+  } catch {
     // ignore
   }
   doc.setDrawColor(40, 40, 40);
   doc.setLineWidth(0.4);
-  doc.line(22, footY, 80, footY);
+  doc.line(20, footY + 4, 80, footY + 4);
   doc.setFont("times", "italic");
   doc.setFontSize(8);
   doc.setTextColor(60, 60, 60);
-  doc.text("Mas'ul shaxs imzosi", 51, footY + 4, { align: "center" });
+  doc.text("Mas'ul shaxs imzosi", 50, footY + 8, { align: "center" });
   doc.setFont("times", "normal");
-  doc.setFontSize(7.5);
+  doc.setFontSize(7);
   doc.setTextColor(80, 80, 80);
-  doc.text("Antiplagiat-Edu tizimi", 51, footY + 8, { align: "center" });
-  doc.text("rasmiy tasdiqladi", 51, footY + 11, { align: "center" });
+  doc.text("Antiplagiat-Edu rasmiy tasdiqlovchisi", 50, footY + 11.5, { align: "center" });
 
-  // Markaz: RASMIY MUHR (dumaloq, oltin-ko'k)
-  const stampCx = w / 2;
-  const stampCy = footY + 2;
-  const stampR = 16;
-  // Tashqi halqa
-  doc.setDrawColor(140, 30, 40); // qizil-bordo (rasmiy muhr rangi)
-  doc.setLineWidth(0.7);
+  // ── MARKAZ: KATTA RASMIY MUHR ──
+  const stampCx = W / 2;
+  const stampCy = footY + 4;
+  const stampR = 19;
+  // Tashqi ikkita halqa
+  doc.setDrawColor(...STAMP_RED);
+  doc.setLineWidth(0.9);
   doc.circle(stampCx, stampCy, stampR, "S");
-  doc.setLineWidth(0.3);
-  doc.circle(stampCx, stampCy, stampR - 1.5, "S");
-  doc.circle(stampCx, stampCy, stampR - 4, "S");
+  doc.setLineWidth(0.4);
+  doc.circle(stampCx, stampCy, stampR - 2, "S");
+  doc.setLineWidth(0.25);
+  doc.circle(stampCx, stampCy, stampR - 4.5, "S");
 
-  // Aylana matnlari uchun (joy uchun) yulduzchalar
+  // Aylanma matn (yuqori)
   doc.setFont("times", "bold");
-  doc.setFontSize(5);
-  doc.setTextColor(140, 30, 40);
-  // Yuqori arc
-  const topText = "* ANTIPLAGIAT-EDU.UZ *";
+  doc.setFontSize(5.5);
+  doc.setTextColor(...STAMP_RED);
+  const topText = "* ANTIPLAGIAT-EDU.UZ * RASMIY MUHR *";
   const topChars = topText.split("");
-  const topRadius = stampR - 2.7;
+  const topRadius = stampR - 3;
   topChars.forEach((ch, i) => {
-    const angle = -Math.PI / 2 + (i - topChars.length / 2 + 0.5) * 0.18;
+    const angle = -Math.PI / 2 + (i - topChars.length / 2 + 0.5) * 0.155;
     const cx = stampCx + Math.cos(angle) * topRadius;
     const cy = stampCy + Math.sin(angle) * topRadius;
     const rot = (angle + Math.PI / 2) * (180 / Math.PI);
     doc.text(ch, cx, cy, { align: "center", angle: -rot });
   });
 
-  // Pastki yarim aylana — TEKSHIRILDI
-  const botText = "RASMIY TASDIQ";
+  // Aylanma matn (pastki)
+  const botText = "TEKSHIRUVDAN O'TGAN HUJJAT";
   const botChars = botText.split("");
-  const botRadius = stampR - 2.7;
+  const botRadius = stampR - 3;
   botChars.forEach((ch, i) => {
-    const angle = Math.PI / 2 + (i - botChars.length / 2 + 0.5) * 0.18;
+    const angle = Math.PI / 2 + (i - botChars.length / 2 + 0.5) * 0.155;
     const cx = stampCx + Math.cos(angle) * botRadius;
     const cy = stampCy + Math.sin(angle) * botRadius;
     const rot = (angle - Math.PI / 2) * (180 / Math.PI);
     doc.text(ch, cx, cy, { align: "center", angle: -rot });
   });
 
-  // Markazda yulduzcha + sana
+  // Markaz: yulduzli muhr
   doc.setFont("times", "bold");
-  doc.setFontSize(7);
-  doc.setTextColor(140, 30, 40);
-  doc.text("TEKSHIRILDI", stampCx, stampCy - 1, { align: "center" });
-  doc.setFontSize(6);
-  doc.text(formatDate(data.date), stampCx, stampCy + 3, { align: "center" });
-  // Mayda yulduz
   doc.setFontSize(8);
+  doc.setTextColor(...STAMP_RED);
+  doc.text("TASDIQLANDI", stampCx, stampCy - 1.5, { align: "center" });
+  doc.setFontSize(6.5);
+  doc.text(formatDate(data.date), stampCx, stampCy + 3, { align: "center" });
+  doc.setFontSize(10);
   doc.text("*", stampCx, stampCy + 8, { align: "center" });
 
-  // O'ng: QR kod
-  const qrSize = 24;
-  const qrX = w - 22 - qrSize;
-  const qrY = footY - 8;
+  // ── O'NG: KATTA QR KOD (avvalgi 24mm dan 36mm ga) ──
+  const qrSize = 36;
+  const qrX = W - 22 - qrSize;
+  const qrY = footY - 14;
+  // QR atrofida ramka — oltin
   doc.setFillColor(255, 255, 255);
-  doc.rect(qrX - 1.2, qrY - 1.2, qrSize + 2.4, qrSize + 2.4, "F");
-  doc.setDrawColor(10, 37, 64);
-  doc.setLineWidth(0.3);
-  doc.rect(qrX - 1.2, qrY - 1.2, qrSize + 2.4, qrSize + 2.4);
+  doc.rect(qrX - 2, qrY - 2, qrSize + 4, qrSize + 4, "F");
+  doc.setDrawColor(...NAVY);
+  doc.setLineWidth(0.5);
+  doc.rect(qrX - 2, qrY - 2, qrSize + 4, qrSize + 4);
+  doc.setDrawColor(...GOLD);
+  doc.setLineWidth(0.25);
+  doc.rect(qrX - 1, qrY - 1, qrSize + 2, qrSize + 2);
   doc.addImage(qrDataUrl, "PNG", qrX, qrY, qrSize, qrSize);
+  // QR ostida matn
   doc.setFont("times", "normal");
-  doc.setFontSize(6.5);
+  doc.setFontSize(7);
   doc.setTextColor(70, 70, 70);
-  doc.text("Haqiqiyligini tekshirish", qrX + qrSize / 2, qrY + qrSize + 3, { align: "center" });
+  doc.text("Haqiqiyligini tekshirish:", qrX + qrSize / 2, qrY + qrSize + 4, { align: "center" });
   doc.setFont("times", "bold");
-  doc.setTextColor(10, 37, 64);
-  doc.text("antiplagiat-edu.uz/verify", qrX + qrSize / 2, qrY + qrSize + 6.5, { align: "center" });
+  doc.setFontSize(7);
+  doc.setTextColor(...NAVY);
+  doc.text("antiplagiat-edu.uz/verify", qrX + qrSize / 2, qrY + qrSize + 7.5, { align: "center" });
 
-  // ───────── PASTKI CHIZIQ + COPYRIGHT ─────────
-  doc.setDrawColor(160, 130, 70);
-  doc.setLineWidth(0.4);
-  doc.line(20, h - 20, w - 20, h - 20);
+  // ═══════════ 12. PASTKI BO'LIM: COPYRIGHT + SECURITY ═══════════
+  // Oltin chiziq
+  doc.setDrawColor(...GOLD);
+  doc.setLineWidth(0.5);
+  doc.line(20, H - 22, W - 20, H - 22);
+  doc.setLineWidth(0.15);
+  doc.line(20, H - 21.2, W - 20, H - 21.2);
 
   doc.setFont("times", "italic");
   doc.setFontSize(7);
   doc.setTextColor(100, 100, 100);
   doc.text(
-    "(C) 2024-2026, Antiplagiat-Edu MCHJ. Mazkur sertifikat elektron tarzda tasdiqlangan va imzo talab etilmaydi.",
-    w / 2,
-    h - 16,
+    "(C) 2024-2026, ANTIPLAGIAT-EDU MCHJ. Mazkur sertifikat elektron tarzda tasdiqlangan va qo'l imzosi talab etilmaydi.",
+    W / 2,
+    H - 18,
     { align: "center" },
   );
+  doc.setFont("times", "normal");
   doc.text(
-    "Hujjat haqiqiyligini yuqoridagi QR kod yoki Reg. raqam orqali rasmiy saytda tekshiring.",
-    w / 2,
-    h - 13,
+    "Hujjat haqiqiyligini QR kod yoki Reg. raqam orqali rasmiy saytda tekshiring.",
+    W / 2,
+    H - 15,
     { align: "center" },
   );
 
