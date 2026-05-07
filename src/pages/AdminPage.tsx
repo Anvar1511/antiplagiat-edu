@@ -339,7 +339,7 @@ const AdminPage = () => {
     );
     if (!ok) return;
 
-    const { error } = await supabase.rpc("grant_humanize_credits", {
+    const { error } = await (supabase.rpc as any)("grant_humanize_credits", {
       _user_id: userId,
       _credits: creditsToAdd,
     });

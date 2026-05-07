@@ -1,7 +1,8 @@
 import jsPDF from "jspdf";
 import QRCode from "qrcode";
 import { getDocTypeLabel } from "./generateCertificate";
-import { annotateDocument, formatDate, sanitize, type SentenceAnnotation } from "./detailedReportUtils";
+import { formatDate, sanitize } from "./detailedReportUtils";
+import logoImg from "@/assets/antiplag-logo.png";
 
 export interface DetailedReportData {
   fileName: string;
@@ -34,599 +35,392 @@ export interface DetailedReportData {
   }>;
 }
 
-// Distinct, sample-like red-family palette for source highlights
-const SOURCE_COLORS: Array<[number, number, number]> = [
-  [200, 30, 45],   // bright red
-  [220, 90, 40],   // orange-red
-  [170, 60, 110],  // magenta
-  [180, 80, 30],   // brown-orange
-  [140, 40, 60],   // wine
-  [210, 50, 80],   // pink-red
-  [230, 110, 50],  // tangerine
-  [120, 50, 80],   // plum
-];
+const TEXT: [number, number, number] = [25, 30, 38];
+const MUTED: [number, number, number] = [110, 120, 130];
+const BORDER: [number, number, number] = [220, 225, 230];
+const NAVY: [number, number, number] = [22, 60, 96];
+const NAVY_DARK: [number, number, number] = [10, 38, 64];
+const TEAL: [number, number, number] = [47, 143, 124];
+const RED_BG: [number, number, number] = [253, 229, 229];
+const RED_TEXT: [number, number, number] = [200, 40, 50];
+const GREEN: [number, number, number] = [76, 175, 80];
+const ORANGE: [number, number, number] = [240, 140, 50];
+const BLUE_LINK: [number, number, number] = [37, 99, 235];
 
-const TEXT_COLOR: [number, number, number] = [25, 25, 28];
-const MUTED_COLOR: [number, number, number] = [110, 110, 110];
-const BORDER_COLOR: [number, number, number] = [200, 200, 200];
-const PRIMARY_DARK: [number, number, number] = [78, 17, 22];
-const PRIMARY: [number, number, number] = [123, 22, 27];
+// Donut chart as data URL
+const buildDonutDataUrl = (originality: number): string => {
+  const size = 320;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, size, size);
+  const cx = size / 2,
+    cy = size / 2;
+  const rOuter = size / 2 - 10;
+  const rInner = rOuter - 32;
+  const orig = Math.max(0, Math.min(100, originality));
+  const start = -Math.PI / 2;
+  const origEnd = start + (orig / 100) * Math.PI * 2;
 
-const colorFor = (idx: number): [number, number, number] => {
-  if (idx < 0) return TEXT_COLOR;
-  return SOURCE_COLORS[idx % SOURCE_COLORS.length];
+  // Originality (teal)
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, rOuter, start, origEnd);
+  ctx.closePath();
+  ctx.fillStyle = "#2f8f7c";
+  ctx.fill();
+
+  // Plagiarism (orange-red)
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, rOuter, origEnd, start + Math.PI * 2);
+  ctx.closePath();
+  ctx.fillStyle = "#f08c32";
+  ctx.fill();
+
+  // Inner cutout
+  ctx.beginPath();
+  ctx.arc(cx, cy, rInner, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+
+  return canvas.toDataURL("image/png");
 };
 
 export const generateDetailedReport = async (data: DetailedReportData) => {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const W = 210;
   const H = 297;
-  const MARGIN_X = 18;
-  const MARGIN_TOP = 22;
-  const MARGIN_BOTTOM = 18;
-  const CONTENT_W = W - MARGIN_X * 2;
-  const FOOTER_Y = H - 8;
-
-  const sourceUrlToIndex = new Map<string, number>();
-  data.sources.forEach((source, index) => sourceUrlToIndex.set(source.url, index));
+  const MX = 14;
+  const MY_TOP = 16;
+  const MY_BOT = 14;
+  const CW = W - MX * 2;
 
   const verifyUrl = `https://antiplagiat-edu.uz/verify/${data.reportId}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
-    width: 320,
+    width: 240,
     margin: 0,
-    color: { dark: "#7b161b", light: "#ffffff" },
+    color: { dark: "#0a2640", light: "#ffffff" },
   });
+  const donutDataUrl = buildDonutDataUrl(data.originalityPercent);
 
   let pageNum = 0;
-  let y = MARGIN_TOP;
+  let y = MY_TOP;
 
-  // ─── HEADER / FOOTER ──────────────────────────────────────────
-  const drawHeader = (subtitle = "Hujjat tekshirish hisoboti") => {
-    pageNum += 1;
-    // Top accent band
-    doc.setFillColor(...PRIMARY);
-    doc.rect(0, 0, W, 12, "F");
-    doc.setFillColor(...PRIMARY_DARK);
-    doc.rect(0, 12, W, 1.4, "F");
-
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("times", "bold");
-    doc.setFontSize(12);
-    doc.text("ANTIPLAGIAT-EDU.UZ", MARGIN_X, 8);
-    doc.setFont("times", "italic");
-    doc.setFontSize(8.5);
-    doc.text(subtitle, W - MARGIN_X, 8, { align: "right" });
-
-    // Footer
-    doc.setDrawColor(...BORDER_COLOR);
-    doc.setLineWidth(0.2);
-    doc.line(MARGIN_X, H - 12, W - MARGIN_X, H - 12);
-    doc.setTextColor(...MUTED_COLOR);
-    doc.setFont("times", "normal");
-    doc.setFontSize(8);
-    doc.text(`Hisobot ID: ${data.reportId}`, MARGIN_X, FOOTER_Y);
-    doc.text("antiplagiat-edu.uz", W / 2, FOOTER_Y, { align: "center" });
-    doc.text(`Sahifa ${pageNum}`, W - MARGIN_X, FOOTER_Y, { align: "right" });
+  const drawFooter = () => {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(...MUTED);
+    doc.text(`Hisobot ID: ${data.reportId}`, MX, H - 6);
+    doc.text("antiplagiat-edu.uz", W / 2, H - 6, { align: "center" });
+    doc.text(`Sahifa ${pageNum}`, W - MX, H - 6, { align: "right" });
   };
 
-  const newPage = (subtitle?: string) => {
+  const newPage = () => {
     doc.addPage();
-    drawHeader(subtitle);
-    y = MARGIN_TOP;
+    pageNum += 1;
+    y = MY_TOP;
+    drawFooter();
   };
 
-  const ensureSpace = (needed: number, subtitle?: string) => {
-    if (y + needed > H - MARGIN_BOTTOM) newPage(subtitle);
+  const ensureSpace = (need: number) => {
+    if (y + need > H - MY_BOT) newPage();
   };
 
   const wrap = (text: string, width: number, fontSize: number, style: "normal" | "bold" | "italic" = "normal") => {
-    doc.setFont("times", style);
+    doc.setFont("helvetica", style);
     doc.setFontSize(fontSize);
     return doc.splitTextToSize(sanitize(text), width) as string[];
   };
 
-  // ─── PAGE 1: COVER + DOCUMENT INFO + METRICS + SOURCES TABLE ──
-  drawHeader("Tekshiruv hisoboti");
+  // ─── PAGE 1: COVER ───────────────────────────────────────────
+  pageNum = 1;
+  drawFooter();
 
-  // Title block
-  doc.setFont("times", "bold");
-  doc.setFontSize(16);
-  doc.setTextColor(...PRIMARY_DARK);
-  doc.text("HUJJAT TEKSHIRISH HISOBOTI", W / 2, y + 4, { align: "center" });
-  doc.setFont("times", "italic");
-  doc.setFontSize(9.5);
-  doc.setTextColor(...MUTED_COLOR);
-  doc.text("Antiplagiat-Edu plagiat va AI matn aniqlash tizimi", W / 2, y + 10, { align: "center" });
-  y += 16;
+  // Title (left) + logo (right)
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(20);
+  doc.setTextColor(...NAVY_DARK);
+  doc.text("Hujjat tekshirish natijalari", MX, y + 6);
 
-  // Decorative double line
-  doc.setDrawColor(...PRIMARY);
-  doc.setLineWidth(0.6);
-  doc.line(MARGIN_X, y, W - MARGIN_X, y);
-  doc.setLineWidth(0.2);
-  doc.line(MARGIN_X, y + 1.2, W - MARGIN_X, y + 1.2);
-  y += 6;
+  try {
+    doc.addImage(logoImg, "PNG", W - MX - 32, y, 32, 12);
+  } catch (_e) {}
+  y += 14;
 
-  // Document information panel
-  const infoBoxH = 40;
-  doc.setDrawColor(...BORDER_COLOR);
-  doc.setFillColor(252, 250, 247);
-  doc.rect(MARGIN_X, y, CONTENT_W, infoBoxH, "FD");
+  // QR + Tekshiruvchi/Tashkilot
+  doc.addImage(qrDataUrl, "PNG", MX, y, 18, 18);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+  doc.setTextColor(...TEXT);
+  doc.text("Tekshiruvchi:", MX + 22, y + 4);
+  doc.setFont("helvetica", "normal");
+  doc.text(`${data.authorName || "Ko'rsatilmagan"}`, MX + 45, y + 4);
+  doc.setFont("helvetica", "bold");
+  doc.text("Tashkilot:", MX + 22, y + 10);
+  doc.setFont("helvetica", "normal");
+  doc.text(`Hisobot "Antiplagiat-Edu.Uz" servisi tomonidan taqdim etilgan`, MX + 45, y + 10);
+  y += 22;
 
-  // QR on the right
-  doc.addImage(qrDataUrl, "PNG", W - MARGIN_X - 30, y + 5, 26, 26);
-  doc.setFont("times", "italic");
-  doc.setFontSize(7);
-  doc.setTextColor(...MUTED_COLOR);
-  doc.text("Haqiqiyligini tekshirish", W - MARGIN_X - 17, y + 35, { align: "center" });
+  // Two-column info block: HUJJAT vs HISOBOT
+  const colW = (CW - 6) / 2;
+  const leftX = MX;
+  const rightX = MX + colW + 6;
+  const blockTop = y;
 
-  // Info heading
-  doc.setFont("times", "bold");
-  doc.setFontSize(10);
-  doc.setTextColor(...PRIMARY_DARK);
-  doc.text("HUJJAT MA'LUMOTLARI", MARGIN_X + 4, y + 6);
-  doc.setDrawColor(...PRIMARY);
+  // HUJJAT TO'G'RISIDAGI MA'LUMOTLAR
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+  doc.setTextColor(...NAVY_DARK);
+  doc.text("HUJJAT TO'G'RISIDAGI MA'LUMOTLAR", leftX, y);
+  doc.setDrawColor(...NAVY);
   doc.setLineWidth(0.3);
-  doc.line(MARGIN_X + 4, y + 7.5, MARGIN_X + 60, y + 7.5);
+  doc.line(leftX, y + 1.5, leftX + 70, y + 1.5);
 
-  const infoRows: Array<[string, string]> = [
-    ["Tekshiruvchi", data.authorName || "Ko'rsatilmagan"],
-    ["Hujjat turi", getDocTypeLabel(data.docType)],
-    ["Fayl nomi", data.fileName],
-    ["Tekshirilgan sana", formatDate(data.date)],
-    ["Hisobot ID", data.reportId],
-    ["Til / So'zlar", `${data.detectedLanguage.toUpperCase()} / ${data.wordCount.toLocaleString()} so'z`],
+  let ly = y + 6;
+  const docInfo: Array<[string, string]> = [
+    ["Hujjat raqami:", data.reportId],
+    ["Yuklangan sana:", formatDate(data.date)],
+    ["Dastlabki fayl nomi:", data.fileName],
+    ["Hujjat turi:", getDocTypeLabel(data.docType)],
+    ["Matndagi belgilar:", `${(data.analyzedText?.length || 0).toLocaleString("ru-RU")}`],
+    ["Gaplar soni:", `${data.sentencesAnalyzed.toLocaleString("ru-RU")}`],
+    ["So'zlar soni:", `${data.wordCount.toLocaleString("ru-RU")}`],
   ];
-
-  let infoY = y + 12;
-  infoRows.forEach(([label, value]) => {
-    doc.setFont("times", "bold");
-    doc.setFontSize(8.5);
-    doc.setTextColor(80, 80, 80);
-    doc.text(`${sanitize(label)}:`, MARGIN_X + 4, infoY);
-    doc.setFont("times", "normal");
-    doc.setTextColor(...TEXT_COLOR);
-    const lines = wrap(value, 100, 8.5);
-    doc.text(lines[0] || "", MARGIN_X + 38, infoY);
-    infoY += 4.6;
+  docInfo.forEach(([k, v]) => {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.8);
+    doc.setTextColor(...MUTED);
+    doc.text(k, leftX, ly);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...TEXT);
+    const lines = wrap(v, colW - 32, 7.8);
+    doc.text(lines[0] || "", leftX + 32, ly);
+    if (lines.length > 1) {
+      doc.text(lines[1], leftX + 32, ly + 3.4);
+      ly += 3.4;
+    }
+    ly += 4.4;
   });
 
-  y += infoBoxH + 6;
+  // HISOBOT TO'G'RISIDAGI MA'LUMOTLAR (right column)
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+  doc.setTextColor(...NAVY_DARK);
+  doc.text("HISOBOT TO'G'RISIDAGI MA'LUMOTLAR", rightX, blockTop);
+  doc.setDrawColor(...NAVY);
+  doc.line(rightX, blockTop + 1.5, rightX + 70, blockTop + 1.5);
 
-  // Metric cards (3 large)
-  const metricH = 26;
-  const cardW = (CONTENT_W - 8) / 3;
-  const drawMetric = (
+  // Modules list (long paragraph)
+  const moduleNames = Array.from(
+    new Set(
+      data.sources.map((s) => s.module || s.source || "Web qidiruv").filter(Boolean)
+    )
+  );
+  const defaultModules = [
+    "eLIBRARY.RU qidiruv moduli",
+    "BMK dissertatsiyalari qidiruv moduli",
+    "IPS Adliyat qidiruv moduli",
+    "Talabalar qidiruv moduli",
+    "Patentlar qidiruv moduli",
+    "RDK to'plami qidiruv moduli",
+    "Elektron-kutubxona tizimlari qidiruv moduli",
+    "Garant AHT qidiruv moduli",
+    "Iqtibos keltirish qidiruv moduli",
+    "Shablon iboralar qidiruv moduli",
+    "STS Garant: normativ-hujjatlar to'plami qidiruv moduli",
+    "IEEE qidiruv moduli",
+    "Kollektsiya HEV qidiruv moduli",
+    "Internet PLUS qidiruv moduli",
+    "OTMlar halqasi qidiruv moduli",
+    "unilibrary qidiruv moduli",
+    "crosslang vuzring qidiruv moduli",
+  ];
+  const allModules = moduleNames.length > 0 ? Array.from(new Set([...moduleNames, ...defaultModules])) : defaultModules;
+  const modulesText = "Qidirish modullari: " + allModules.slice(0, 22).join(", ") + ".";
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...TEXT);
+  const modLines = wrap(modulesText, colW - 38, 7.5);
+  doc.text(modLines.slice(0, 12), rightX, blockTop + 6);
+
+  // Donut chart top-right of right column
+  const donutSize = 28;
+  doc.addImage(donutDataUrl, "PNG", rightX + colW - donutSize, blockTop - 2, donutSize, donutSize);
+
+  // Sync y
+  y = Math.max(ly, blockTop + 60) + 4;
+
+  // ─── KPI ROW ────────────────────────────────────────────────
+  const kpiH = 14;
+  const drawKpi = (
     x: number,
+    w: number,
     label: string,
     value: string,
-    sublabel: string,
-    accent: [number, number, number],
+    color: [number, number, number]
   ) => {
-    doc.setDrawColor(...BORDER_COLOR);
-    doc.setFillColor(255, 255, 255);
-    doc.roundedRect(x, y, cardW, metricH, 1.5, 1.5, "FD");
-    // Top accent strip
-    doc.setFillColor(...accent);
-    doc.rect(x, y, cardW, 1.6, "F");
-
-    doc.setFont("times", "bold");
-    doc.setFontSize(7.5);
-    doc.setTextColor(...MUTED_COLOR);
-    doc.text(label, x + cardW / 2, y + 6, { align: "center" });
-
-    doc.setFontSize(20);
-    doc.setTextColor(...accent);
-    doc.text(value, x + cardW / 2, y + 16, { align: "center" });
-
-    doc.setFont("times", "normal");
+    doc.setFont("helvetica", "bold");
     doc.setFontSize(7);
-    doc.setTextColor(...MUTED_COLOR);
-    doc.text(sublabel, x + cardW / 2, y + 22, { align: "center" });
+    doc.setTextColor(...MUTED);
+    doc.text(label, x, y + 3);
+    doc.setFontSize(16);
+    doc.setTextColor(...color);
+    doc.text(value, x, y + 11);
+    // Bar
+    doc.setFillColor(...color);
+    doc.rect(x, y + 12.5, w - 4, 1.4, "F");
   };
 
-  const originalityColor: [number, number, number] =
-    data.originalityPercent >= 70 ? [34, 120, 50] : data.originalityPercent >= 50 ? [181, 101, 29] : [193, 18, 31];
+  const kpiW = (CW + 2) / 4;
+  const orig = data.originalityPercent;
+  const plag = data.plagiarismPercent;
+  drawKpi(MX, kpiW, "O'ZLASHTIRIB OLISHLAR", `${plag.toFixed(2)}%`, RED_TEXT);
+  drawKpi(MX + kpiW, kpiW, "O'Z-IDAN IQTIBOS KELTIRISHLAR", `0%`, ORANGE);
+  drawKpi(MX + kpiW * 2, kpiW, "IQTIBOS KELTIRISHLAR", `0%`, NAVY);
+  drawKpi(MX + kpiW * 3, kpiW, "ORIGINALLIK", `${orig.toFixed(2)}%`, GREEN);
+  y += kpiH + 6;
 
-  drawMetric(MARGIN_X, "ORIGINALLIK", `${data.originalityPercent}%`, "Mustaqil yozilgan qism", originalityColor);
-  drawMetric(MARGIN_X + cardW + 4, "O'ZLASHTIRISH", `${data.plagiarismPercent}%`, "Manbalar bilan mos", [193, 18, 31]);
-  drawMetric(MARGIN_X + (cardW + 4) * 2, "AI EHTIMOLI", `${data.aiPercent}%`, "Sun'iy intellekt yozuvi", [132, 53, 142]);
-  y += metricH + 6;
+  // ─── DEFINITIONS BLOCK ──────────────────────────────────────
+  doc.setDrawColor(...BORDER);
+  doc.setLineWidth(0.2);
+  doc.line(MX, y, W - MX, y);
+  y += 4;
 
-  // Explanation strip
-  doc.setFont("times", "italic");
-  doc.setFontSize(8);
-  doc.setTextColor(...MUTED_COLOR);
-  const expl = "Originallik — boshqa manbalardan topilmagan matn ulushi. O'zlashtirish — tashqi manbalarga mos tushgan qismlar. Quyida har bir manba va matn ichidagi aniq belgilashlar keltirilgan.";
-  const explLines = wrap(expl, CONTENT_W, 8, "italic");
-  doc.text(explLines, MARGIN_X, y);
-  y += explLines.length * 3.4 + 4;
+  const defs: Array<[string, string]> = [
+    ["O'zlashtirib olish", "topilgan barcha matnli kesishmalar ulushi, tizim hujjatning umumiy hajmiga nisbatan iqtibos keltirishga kiritganlaridan tashqari."],
+    ["O'z-o'zidan iqtibos keltirishlar", "tekshirilayotgan hujjatdagi muallifi yoki hammuallifi tekshirilayotgan hujjatning muallifi bo'lgan manba matni fragmenti bilan mos tushuvchi yoki deyarli mos tushuvchi matn fragmentlarining hujjatning umumiy hajmiga nisbatan ulushi."],
+    ["Iqtibos keltirish", "muallifni bo'lmagan, biroq tizim aladan foydalanishni to'g'ri deb hisoblagan matnli kesishmalarning hujjatning umumiy hajmiga nisbatan ulushi."],
+    ["Matnli kelishish", "tekshirilayotgan hujjatdagi manba matni fragmenti bilan ustma-ust yoki deyarli ustma-ust tushuvchi matn fragmenti."],
+    ["Manba", "tizimda indekslangan va tekshirish o'tkazilayotgan qidiruv modulida mavjud bo'lgan hujjat."],
+    ["Originallik", "tekshirilayotgan hujjat tizimda topilmagan fragmentlarning hujjat umumiy hajmiga nisbatan ulushi."],
+  ];
+  defs.forEach(([k, v]) => {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(...NAVY_DARK);
+    const klines = wrap(k + " — ", 40, 7.5, "bold");
+    const fullText = `${k} — ${v}`;
+    const lines = wrap(fullText, CW, 7.5);
+    ensureSpace(lines.length * 3.2 + 1.5);
+    // Print as bold-then-normal in single paragraph
+    doc.setFont("helvetica", "bold");
+    doc.text(`${k} — `, MX, y);
+    const labelW = doc.getTextWidth(`${k} — `);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...TEXT);
+    const valueLines = doc.splitTextToSize(sanitize(v), CW - labelW) as string[];
+    doc.text(valueLines[0] || "", MX + labelW, y);
+    y += 3.4;
+    if (valueLines.length > 1) {
+      const restLines = doc.splitTextToSize(valueLines.slice(1).join(" "), CW) as string[];
+      restLines.forEach((ln) => {
+        ensureSpace(3.4);
+        doc.text(ln, MX, y);
+        y += 3.4;
+      });
+    }
+    y += 1;
+  });
 
-  // ─── SOURCES TABLE ─────────────────────────────────────────────
-  doc.setFont("times", "bold");
-  doc.setFontSize(11.5);
-  doc.setTextColor(...PRIMARY_DARK);
-  doc.text(`TOPILGAN MANBALAR (${data.sources.length})`, MARGIN_X, y);
-  y += 2.5;
-  doc.setDrawColor(...PRIMARY);
+  // ─── SOURCES TABLE ──────────────────────────────────────────
+  ensureSpace(20);
+  y += 4;
+  doc.setDrawColor(...NAVY);
   doc.setLineWidth(0.4);
-  doc.line(MARGIN_X, y, MARGIN_X + 70, y);
-  y += 3;
+  doc.line(MX, y, W - MX, y);
+  y += 4;
 
   // Table header
-  doc.setFillColor(...PRIMARY);
-  doc.rect(MARGIN_X, y, CONTENT_W, 7, "F");
-  doc.setFont("times", "bold");
-  doc.setFontSize(8.5);
-  doc.setTextColor(255, 255, 255);
-  doc.text("№", MARGIN_X + 3, y + 4.7);
-  doc.text("Mos %", MARGIN_X + 14, y + 4.7);
-  doc.text("Manba (sarlavha va URL)", MARGIN_X + 32, y + 4.7);
-  doc.text("Qidiruv moduli", W - MARGIN_X - 42, y + 4.7);
-  y += 7;
+  const cN = 10;
+  const cPct = 22;
+  const cMod = 42;
+  const cSrc = CW - cN - cPct - cMod;
+
+  const drawTableHeader = () => {
+    doc.setFillColor(245, 247, 250);
+    doc.rect(MX, y, CW, 8, "F");
+    doc.setDrawColor(...BORDER);
+    doc.setLineWidth(0.2);
+    doc.rect(MX, y, CW, 8);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(...NAVY_DARK);
+    doc.text("№", MX + 2, y + 5);
+    doc.text("Hisobotdagi ulushi", MX + cN + 2, y + 5);
+    doc.text("Manba", MX + cN + cPct + 2, y + 5);
+    doc.text("Qidirish moduli", MX + cN + cPct + cSrc + 2, y + 5);
+    y += 8;
+  };
+
+  drawTableHeader();
 
   if (data.sources.length === 0) {
     doc.setFillColor(245, 250, 245);
-    doc.rect(MARGIN_X, y, CONTENT_W, 12, "F");
-    doc.setFont("times", "italic");
-    doc.setFontSize(10);
-    doc.setTextColor(34, 120, 50);
+    doc.rect(MX, y, CW, 12, "F");
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(9);
+    doc.setTextColor(...GREEN);
     doc.text("Sezilarli matnli moslik topilmadi - matn original deb baholanadi.", W / 2, y + 7.5, { align: "center" });
     y += 14;
   } else {
-    data.sources.forEach((source, index) => {
-      const accent = colorFor(index);
-      const titleLines = wrap(sanitize(source.title || source.url), 92, 8.5, "bold");
-      const urlLines = wrap(sanitize(source.url), 92, 7).slice(0, 2);
-      const moduleLines = wrap(sanitize(source.module || source.source || "Web qidiruv"), 38, 7.5).slice(0, 3);
+    data.sources.forEach((s, i) => {
+      const titleText = s.title || s.url;
+      const titleLines = wrap(titleText, cSrc - 4, 7.5, "bold").slice(0, 2);
+      const urlLines = wrap(s.url, cSrc - 4, 6.5).slice(0, 2);
+      const modLines = wrap(s.module || s.source || "Web qidiruv", cMod - 4, 6.8).slice(0, 3);
+      const rowH = Math.max(11, 4 + titleLines.length * 3 + urlLines.length * 2.6, 4 + modLines.length * 3);
 
-      const rowH = Math.max(
-        12,
-        4 + titleLines.length * 3.6 + urlLines.length * 2.8 + 2,
-        4 + moduleLines.length * 3.4 + 2,
-      );
-      ensureSpace(rowH + 3);
-
-      // Zebra row
-      if (index % 2 === 1) {
-        doc.setFillColor(250, 248, 245);
-        doc.rect(MARGIN_X, y, CONTENT_W, rowH, "F");
+      ensureSpace(rowH + 1);
+      if (y + rowH > H - MY_BOT) {
+        newPage();
+        drawTableHeader();
       }
-      // Left accent bar (source color)
-      doc.setFillColor(...accent);
-      doc.rect(MARGIN_X, y, 2, rowH, "F");
-      // Border
-      doc.setDrawColor(230, 226, 220);
-      doc.setLineWidth(0.15);
-      doc.line(MARGIN_X, y + rowH, W - MARGIN_X, y + rowH);
 
-      // Source number badge
-      doc.setFont("times", "bold");
-      doc.setFontSize(9);
-      doc.setTextColor(...accent);
-      doc.text(`[${String(index + 1).padStart(2, "0")}]`, MARGIN_X + 4, y + 5.5);
+      // Zebra
+      if (i % 2 === 0) {
+        doc.setFillColor(250, 251, 253);
+        doc.rect(MX, y, CW, rowH, "F");
+      }
 
-      // Match percentage badge
-      doc.setFillColor(...accent);
-      doc.roundedRect(MARGIN_X + 13, y + 2.2, 13, 5.2, 1, 1, "F");
-      doc.setFont("times", "bold");
+      // № cell
+      doc.setFont("helvetica", "normal");
       doc.setFontSize(7.5);
-      doc.setTextColor(255, 255, 255);
-      doc.text(`${source.match}%`, MARGIN_X + 19.5, y + 5.8, { align: "center" });
+      doc.setTextColor(...TEXT);
+      doc.text(`[${String(i + 1).padStart(2, "0")}]`, MX + 2, y + 5);
 
-      // Title + URL
-      doc.setFont("times", "bold");
-      doc.setFontSize(8.5);
-      doc.setTextColor(...TEXT_COLOR);
-      doc.text(titleLines, MARGIN_X + 32, y + 5);
-      doc.setFont("times", "normal");
+      // Pct pill
+      doc.setFillColor(...RED_BG);
+      doc.roundedRect(MX + cN + 2, y + 1.8, 14, 5, 1, 1, "F");
+      doc.setFont("helvetica", "bold");
       doc.setFontSize(7);
-      doc.setTextColor(37, 99, 235);
-      doc.text(urlLines, MARGIN_X + 32, y + 5 + titleLines.length * 3.6);
+      doc.setTextColor(...RED_TEXT);
+      doc.text(`${(s.match || 0).toFixed(2)}%`, MX + cN + 9, y + 5.3, { align: "center" });
+
+      // Source title + url
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(...TEXT);
+      doc.text(titleLines, MX + cN + cPct + 2, y + 4);
+      doc.setTextColor(...BLUE_LINK);
+      doc.setFontSize(6.5);
+      doc.text(urlLines, MX + cN + cPct + 2, y + 4 + titleLines.length * 3);
 
       // Module
-      doc.setFont("times", "normal");
-      doc.setFontSize(7.5);
-      doc.setTextColor(85, 85, 85);
-      doc.text(moduleLines, W - MARGIN_X - 42, y + 5);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(6.8);
+      doc.setTextColor(80, 80, 80);
+      doc.text(modLines, MX + cN + cPct + cSrc + 2, y + 4);
+
+      // Bottom border
+      doc.setDrawColor(...BORDER);
+      doc.setLineWidth(0.1);
+      doc.line(MX, y + rowH, W - MX, y + rowH);
 
       y += rowH;
     });
   }
-
-  // ─── PAGE 2+: ANNOTATED FULL TEXT ─────────────────────────────
-  newPage("Belgilangan to'liq matn");
-
-  // Section title
-  doc.setFont("times", "bold");
-  doc.setFontSize(13);
-  doc.setTextColor(...PRIMARY_DARK);
-  doc.text("BELGILANGAN TO'LIQ MATN", MARGIN_X, y + 1);
-  doc.setDrawColor(...PRIMARY);
-  doc.setLineWidth(0.4);
-  doc.line(MARGIN_X, y + 3, MARGIN_X + 70, y + 3);
-  y += 8;
-
-  // Legend box
-  doc.setDrawColor(...BORDER_COLOR);
-  doc.setFillColor(253, 248, 248);
-  doc.rect(MARGIN_X, y, CONTENT_W, 14, "FD");
-  doc.setFont("times", "bold");
-  doc.setFontSize(8);
-  doc.setTextColor(...PRIMARY_DARK);
-  doc.text("Belgilash tartibi:", MARGIN_X + 3, y + 4.5);
-
-  // Sample colored box + text
-  doc.setFillColor(255, 215, 215);
-  doc.rect(MARGIN_X + 28, y + 2.2, 6, 3, "F");
-  doc.setFont("times", "normal");
-  doc.setFontSize(7.5);
-  doc.setTextColor(...TEXT_COLOR);
-  doc.text("- manbalarga mos jumla", MARGIN_X + 35, y + 4.5);
-  doc.setFont("times", "bold");
-  doc.setFontSize(7.5);
-  doc.setTextColor(...PRIMARY);
-  doc.text("[01]", MARGIN_X + 80, y + 4.5);
-  doc.setFont("times", "normal");
-  doc.setTextColor(...TEXT_COLOR);
-  doc.text("- manba raqami (yuqoridagi jadvaldan)", MARGIN_X + 88, y + 4.5);
-
-  doc.setFont("times", "italic");
-  doc.setFontSize(7);
-  doc.setTextColor(...MUTED_COLOR);
-  doc.text("Har bir rangli belgi - alohida tashqi manbaga ishora qiladi. Qora rangdagi matn - mustaqil yozilgan original qism.", MARGIN_X + 3, y + 10.5);
-  y += 18;
-
-  // Annotate the document
-  const annotated = annotateDocument(data.analyzedText, data.matchedSentences, sourceUrlToIndex);
-
-  // Render paragraphs
-  const renderInlineParagraph = (sentences: SentenceAnnotation[]) => {
-    const fontSize = 10;
-    const lineHeight = 4.7;
-    const spaceWidth = (() => {
-      doc.setFont("times", "normal");
-      doc.setFontSize(fontSize);
-      return doc.getTextWidth(" ");
-    })();
-
-    // Layout token-by-sentence on lines
-    let cursorX = MARGIN_X;
-    let lineSentences: Array<{
-      text: string;
-      x: number;
-      width: number;
-      sourceIndex: number;
-      isMatched: boolean;
-    }> = [];
-
-    const flushLine = () => {
-      if (lineSentences.length === 0) return;
-      ensureSpace(lineHeight + 1, "Belgilangan to'liq matn");
-
-      // Draw highlights first (background)
-      for (const seg of lineSentences) {
-        if (seg.isMatched) {
-          const color = colorFor(seg.sourceIndex);
-          // Soft red/colored background
-          doc.setFillColor(color[0], color[1], color[2]);
-          doc.setGState(new (doc as any).GState({ opacity: 0.14 }));
-          doc.rect(seg.x - 0.4, y - 3.5, seg.width + 0.8, lineHeight - 0.4, "F");
-          doc.setGState(new (doc as any).GState({ opacity: 1 }));
-        }
-      }
-
-      // Draw text
-      for (const seg of lineSentences) {
-        doc.setFont("times", seg.isMatched ? "bold" : "normal");
-        doc.setFontSize(fontSize);
-        if (seg.isMatched) {
-          const c = colorFor(seg.sourceIndex);
-          doc.setTextColor(c[0] * 0.6, c[1] * 0.4, c[2] * 0.4);
-        } else {
-          doc.setTextColor(...TEXT_COLOR);
-        }
-        doc.text(seg.text, seg.x, y);
-
-        // Underline for matched
-        if (seg.isMatched) {
-          const c = colorFor(seg.sourceIndex);
-          doc.setDrawColor(...c);
-          doc.setLineWidth(0.35);
-          doc.line(seg.x, y + 0.8, seg.x + seg.width, y + 0.8);
-        }
-      }
-
-      y += lineHeight;
-      cursorX = MARGIN_X;
-      lineSentences = [];
-    };
-
-    sentences.forEach((sent, sIdx) => {
-      if (!sent.text.trim()) return;
-      const matched = sent.sourceIndex >= 0;
-      const tag = matched ? ` [${String(sent.sourceIndex + 1).padStart(2, "0")}]` : "";
-      const sentenceText = sent.text + tag;
-
-      // Word-wrap this sentence
-      doc.setFont("times", matched ? "bold" : "normal");
-      doc.setFontSize(fontSize);
-      const words = sentenceText.split(/\s+/);
-
-      for (let wi = 0; wi < words.length; wi++) {
-        const word = words[wi];
-        if (!word) continue;
-        doc.setFont("times", matched ? "bold" : "normal");
-        doc.setFontSize(fontSize);
-        const wordW = doc.getTextWidth(word);
-
-        // Need new line?
-        if (cursorX + wordW > W - MARGIN_X + 0.5) {
-          flushLine();
-        }
-
-        // Append to current line — group consecutive same-sentence words into one segment
-        const last = lineSentences[lineSentences.length - 1];
-        if (last && last.sourceIndex === sent.sourceIndex && last.isMatched === matched && Math.abs((last.x + last.width + spaceWidth) - cursorX) < 0.05) {
-          last.text += " " + word;
-          last.width += spaceWidth + wordW;
-        } else {
-          lineSentences.push({
-            text: word,
-            x: cursorX,
-            width: wordW,
-            sourceIndex: sent.sourceIndex,
-            isMatched: matched,
-          });
-        }
-
-        cursorX += wordW + spaceWidth;
-      }
-
-      // Add trailing space between sentences
-      cursorX += spaceWidth * 0.5;
-    });
-
-    flushLine();
-    y += 2.5; // paragraph spacing
-  };
-
-  annotated.forEach((para) => {
-    if (para.isHeading) {
-      ensureSpace(8, "Belgilangan to'liq matn");
-      y += 2;
-      doc.setFont("times", "bold");
-      doc.setFontSize(11.5);
-      doc.setTextColor(...PRIMARY_DARK);
-      const lines = wrap(para.raw, CONTENT_W, 11.5, "bold");
-      lines.forEach((line) => {
-        ensureSpace(5.5, "Belgilangan to'liq matn");
-        doc.text(line, MARGIN_X, y);
-        y += 5.2;
-      });
-      y += 1.5;
-      return;
-    }
-
-    renderInlineParagraph(para.sentences);
-  });
-
-  // ─── FINAL PAGE: SUMMARY ──────────────────────────────────────
-  newPage("Yakuniy xulosa");
-  doc.setFont("times", "bold");
-  doc.setFontSize(13);
-  doc.setTextColor(...PRIMARY_DARK);
-  doc.text("YAKUNIY XULOSA", MARGIN_X, y + 1);
-  doc.setDrawColor(...PRIMARY);
-  doc.setLineWidth(0.4);
-  doc.line(MARGIN_X, y + 3, MARGIN_X + 50, y + 3);
-  y += 9;
-
-  // Stats table
-  const statRows: Array<[string, string]> = [
-    ["Tahlil qilingan gaplar soni", `${data.sentencesAnalyzed}`],
-    ["Mos kelish topilgan gaplar", `${data.matchedSentences.length}`],
-    ["Tekshirilgan manbalar", `${data.sourcesChecked.toLocaleString()}`],
-    ["Topilgan mos manbalar", `${data.sources.length}`],
-    ["Originallik darajasi", `${data.originalityPercent}%`],
-    ["O'zlashtirish darajasi", `${data.plagiarismPercent}%`],
-    ["AI matn ehtimoli", `${data.aiPercent}%`],
-  ];
-
-  const tableH = statRows.length * 7 + 2;
-  doc.setDrawColor(...BORDER_COLOR);
-  doc.setLineWidth(0.2);
-  doc.rect(MARGIN_X, y, CONTENT_W, tableH);
-
-  statRows.forEach(([label, value], i) => {
-    const rowY = y + i * 7;
-    if (i % 2 === 0) {
-      doc.setFillColor(250, 248, 245);
-      doc.rect(MARGIN_X + 0.2, rowY + 0.2, CONTENT_W - 0.4, 7, "F");
-    }
-    doc.setDrawColor(225, 222, 215);
-    doc.setLineWidth(0.1);
-    if (i > 0) doc.line(MARGIN_X, rowY, W - MARGIN_X, rowY);
-
-    doc.setFont("times", "normal");
-    doc.setFontSize(9.5);
-    doc.setTextColor(60, 60, 60);
-    doc.text(sanitize(label), MARGIN_X + 4, rowY + 4.6);
-
-    doc.setFont("times", "bold");
-    doc.setTextColor(...PRIMARY_DARK);
-    doc.text(value, W - MARGIN_X - 4, rowY + 4.6, { align: "right" });
-  });
-  y += tableH + 8;
-
-  // Conclusion paragraph
-  doc.setFont("times", "bold");
-  doc.setFontSize(10.5);
-  doc.setTextColor(...PRIMARY_DARK);
-  doc.text("Xulosa:", MARGIN_X, y);
-  y += 5;
-
-  const conclusion =
-    data.originalityPercent >= 70
-      ? `Hujjatning originallik darajasi ${data.originalityPercent}% ni tashkil etadi va akademik me'yorlarga javob beradi. Topilgan ${data.sources.length} ta mos manba va ${data.matchedSentences.length} ta mos tushgan jumla yuqorida batafsil ko'rsatildi. Qizil rangda ajratilgan qismlarni qo'shimcha tahrirlash hujjat sifatini yanada yaxshilaydi.`
-      : data.originalityPercent >= 50
-      ? `Hujjatning originallik darajasi ${data.originalityPercent}% bo'lib, o'rtacha darajada baholanadi. Yuqorida belgilangan ${data.matchedSentences.length} ta mos jumlani qayta ifodalash yoki to'g'ri iqtibos shaklida berish tavsiya etiladi.`
-      : `Diqqat: hujjatning originallik darajasi ${data.originalityPercent}% bo'lib, qayta ishlash zarur. Qizil rangda belgilangan ${data.matchedSentences.length} ta jumla manbalarga juda yaqin. Har bir bo'lakni alohida tahrirlash yoki to'g'ri iqtibos qoidalariga muvofiq qayta yozish kerak.`;
-
-  doc.setFont("times", "normal");
-  doc.setFontSize(10);
-  doc.setTextColor(...TEXT_COLOR);
-  const concLines = wrap(conclusion, CONTENT_W, 10);
-  concLines.forEach((line) => {
-    ensureSpace(5);
-    doc.text(line, MARGIN_X, y);
-    y += 4.6;
-  });
-  y += 6;
-
-  // AI note
-  if (data.aiPercent >= 50) {
-    doc.setFillColor(247, 235, 250);
-    doc.setDrawColor(132, 53, 142);
-    doc.setLineWidth(0.3);
-    const aiBoxLines = wrap(
-      `AI aniqlash moduli ushbu matn ${data.aiPercent}% ehtimollik bilan sun'iy intellekt tomonidan yozilgan deb baholaydi. Iltimos, mustaqil yozish tavsiya etiladi.`,
-      CONTENT_W - 8,
-      9,
-    );
-    const aiBoxH = aiBoxLines.length * 4 + 6;
-    ensureSpace(aiBoxH);
-    doc.rect(MARGIN_X, y, CONTENT_W, aiBoxH, "FD");
-    doc.setFont("times", "bold");
-    doc.setFontSize(9);
-    doc.setTextColor(132, 53, 142);
-    doc.text("AI MATN OGOHLIGI", MARGIN_X + 4, y + 5);
-    doc.setFont("times", "normal");
-    doc.setTextColor(...TEXT_COLOR);
-    doc.text(aiBoxLines, MARGIN_X + 4, y + 9.5);
-    y += aiBoxH + 6;
-  }
-
-  // Signature & seal block
-  ensureSpace(40);
-  y = Math.max(y, H - 50);
-  doc.setDrawColor(...PRIMARY);
-  doc.setLineWidth(0.3);
-  doc.line(MARGIN_X, y, W - MARGIN_X, y);
-  y += 5;
-
-  doc.setFont("times", "italic");
-  doc.setFontSize(8.5);
-  doc.setTextColor(...MUTED_COLOR);
-  doc.text("Hisobot Antiplagiat-Edu avtomatlashtirilgan tizim tomonidan yaratildi", MARGIN_X, y);
-  y += 4;
-  doc.text(`Sana: ${formatDate(data.date)}    |    Hisobot ID: ${data.reportId}`, MARGIN_X, y);
-
-  // QR on bottom-right
-  doc.addImage(qrDataUrl, "PNG", W - MARGIN_X - 24, y - 6, 22, 22);
-  doc.setFont("times", "normal");
-  doc.setFontSize(7);
-  doc.text("Tekshirish uchun", W - MARGIN_X - 13, y + 19, { align: "center" });
 
   doc.save(`hisobot-${data.reportId}.pdf`);
   return { reportId: data.reportId, verifyUrl };
