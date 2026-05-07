@@ -319,7 +319,8 @@ export const generateCertificate = async (
     ["Ish turi", docTypeLabel, null],
     ["Fayl nomi", fileShort, null],
     ["Iqtiboslar", "0%", null],
-    ["O'z-o'ziga iqtibos", "0%", null],
+    ["AIda yozilgan qismi", `${data.aiPercent.toFixed(2)}%`,
+      data.aiPercent >= 50 ? [180, 30, 30] : data.aiPercent >= 25 ? [180, 110, 30] : [25, 110, 50]],
     ["O'zlashtirish", `${plagiat.toFixed(2)}%`, null],
     ["Originallik", `${data.originalityPercent.toFixed(2)}%`,
       data.originalityPercent >= 70 ? [25, 110, 50] : data.originalityPercent >= 50 ? [180, 110, 30] : [180, 30, 30]],
@@ -355,7 +356,7 @@ export const generateCertificate = async (
     doc.text(sanitize(r[0]), tblX, ry + rowH / 2 + 1.5);
     // Value
     doc.setFont("helvetica", "bold");
-    if (r[0] === "Originallik") {
+    if (r[0] === "Originallik" || r[0] === "AIda yozilgan qismi") {
       doc.setFontSize(13);
       doc.setTextColor(...(r[2] ?? TEXT));
     } else {
