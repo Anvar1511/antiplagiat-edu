@@ -249,7 +249,7 @@ export const generateCertificate = async (
   doc.setTextColor(...GOLD);
   const microText = "ANTIPLAGIAT-EDU.UZ • RASMIY SERTIFIKAT • ".repeat(40);
   doc.text(microText, 18, 17.3, { maxWidth: W - 36 });
-  doc.text(microText, 18, H - 16.5, { maxWidth: W - 36 });
+  doc.text(microText, 18, H - 18, { maxWidth: W - 36 });
 
   // ═══════════ 8. HEADER: KATTA LOGO + RAQAM/SANA ═══════════
   // KATTA LOGO chap yuqorida (28mm dan 42mm gacha)
@@ -427,22 +427,40 @@ export const generateCertificate = async (
   doc.setFont("helvetica", "italic");
   doc.text("QR kodni skanerlang", qrX + qrSize / 2, qrY + qrSize + 7.5, { align: "center" });
 
-  // ═══════════ 12. PASTKI MARKAZ: COPYRIGHT ═══════════
-  // Logo + brand text
+  // ═══════════ 12. PASTKI MARKAZ: BRAND + COPYRIGHT ═══════════
+  // Hammasini ramka va bottom microtext ustida saqlash uchun yuqoriroqqa ko'tardik
+  // (avval copyright ramkaga tushib qolayotgan edi).
+  const brandY = H - 30;
+  const brandText = "ANTIPLAGIAT-EDU.UZ";
+  const brandSize = 13;
+
+  // Logo + matn yonma-yon — markazga tekislash
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(brandSize);
+  const brandTextWidth = doc.getTextWidth(brandText);
+  const logoSize = 9;
+  const gap = 3;
+  const totalWidth = logoSize + gap + brandTextWidth;
+  const startX = W / 2 - totalWidth / 2;
+
   try {
-    doc.addImage(logoImg, "PNG", W / 2 - 7, H - 30, 14, 14);
+    doc.addImage(logoImg, "PNG", startX, brandY - logoSize + 1, logoSize, logoSize);
   } catch {
     /* ignore */
   }
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
   doc.setTextColor(...NAVY_DARK);
-  doc.text("ANTIPLAGIAT-EDU", W / 2, H - 13, { align: "center" });
+  doc.text(brandText, startX + logoSize + gap, brandY, { align: "left" });
+
   doc.setFont("helvetica", "italic");
-  doc.setFontSize(7);
+  doc.setFontSize(7.5);
   doc.setTextColor(...MUTED);
-  doc.text("(C) 2024-2026, Antiplagiat-Edu MCHJ. Barcha huquqlar himoyalangan.", W / 2, H - 9, { align: "center" });
+  doc.text(
+    "(C) 2024-2026, Antiplagiat-Edu MCHJ. Barcha huquqlar himoyalangan.",
+    W / 2,
+    brandY + 5,
+    { align: "center" },
+  );
 
   if (!options?.skipDownload) {
     doc.save(`sertifikat-${data.certificateId}.pdf`);
