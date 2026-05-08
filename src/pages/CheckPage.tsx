@@ -523,10 +523,20 @@ const CheckPage = () => {
 
       let text: string;
       try {
+        // UI ga "Tekshirilmoqda..." holatini ko'rsatish uchun nafas beramiz
+        await yieldToUI();
         text = await extractTextFromFile(file);
       } catch (extractErr) {
         await refundCredit();
-        throw extractErr;
+        console.error("File extract error:", extractErr);
+        toast({
+          title: "Faylni o'qib bo'lmadi",
+          description:
+            "Fayl buzilgan yoki juda katta bo'lishi mumkin. Boshqa fayl yoki formatda urinib ko'ring (PDF, DOCX).",
+          variant: "destructive",
+        });
+        setChecking(false);
+        return;
       }
 
       if (text.trim().length < 50) {
