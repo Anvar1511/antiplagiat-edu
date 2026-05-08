@@ -41,6 +41,13 @@ const docTypes = [
 const ACCEPTED_EXTENSIONS = [".pdf", ".docx", ".doc", ".ppt", ".pptx", ".odt", ".rtf", ".txt"];
 const ACCEPT_ATTR = ACCEPTED_EXTENSIONS.join(",");
 const MAX_ANALYSIS_TEXT_CHARS = 12000;
+const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
+const MAX_PDF_PAGES = 80; // mobil brauzerlar uchun cheklov
+const MAX_RECEIPT_SIZE_BYTES = 8 * 1024 * 1024; // 8MB — chek rasmi
+
+// Brauzerga UI ni yangilashga imkon berish uchun
+const yieldToUI = () =>
+  new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 const steps = [
   { icon: Upload, label: "Fayl yuklash" },
