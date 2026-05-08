@@ -240,6 +240,14 @@ const CheckPage = () => {
     setDragOver(false);
     const dropped = e.dataTransfer.files[0];
     if (dropped && isAcceptedFile(dropped.name)) {
+      if (dropped.size > MAX_FILE_SIZE_BYTES) {
+        toast({
+          title: "Fayl juda katta",
+          description: "Maksimal hajm 50MB. Iltimos, kichikroq fayl yuklang.",
+          variant: "destructive",
+        });
+        return;
+      }
       setFile(dropped);
       setStep(1);
     } else if (dropped) {
@@ -254,6 +262,16 @@ const CheckPage = () => {
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0];
     if (selected) {
+      if (selected.size > MAX_FILE_SIZE_BYTES) {
+        toast({
+          title: "Fayl juda katta",
+          description: "Maksimal hajm 50MB. Iltimos, kichikroq fayl yuklang.",
+          variant: "destructive",
+        });
+        // input ni reset qilamiz, qayta tanlash mumkin bo'lsin
+        e.target.value = "";
+        return;
+      }
       setFile(selected);
       setStep(1);
     }
@@ -262,6 +280,15 @@ const CheckPage = () => {
   const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0];
     if (selected && selected.type.startsWith("image/")) {
+      if (selected.size > MAX_RECEIPT_SIZE_BYTES) {
+        toast({
+          title: "Chek rasmi juda katta",
+          description: "Maksimal hajm 8MB. Iltimos, kichikroq rasm yuklang.",
+          variant: "destructive",
+        });
+        e.target.value = "";
+        return;
+      }
       setReceipt(selected);
       setReceiptPreview(URL.createObjectURL(selected));
       setReceiptVerified(false);
