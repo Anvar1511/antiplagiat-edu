@@ -41,6 +41,13 @@ const docTypes = [
 const ACCEPTED_EXTENSIONS = [".pdf", ".docx", ".doc", ".ppt", ".pptx", ".odt", ".rtf", ".txt"];
 const ACCEPT_ATTR = ACCEPTED_EXTENSIONS.join(",");
 const MAX_ANALYSIS_TEXT_CHARS = 12000;
+const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
+const MAX_PDF_PAGES = 80; // mobil brauzerlar uchun cheklov
+const MAX_RECEIPT_SIZE_BYTES = 8 * 1024 * 1024; // 8MB — chek rasmi
+
+// Brauzerga UI ni yangilashga imkon berish uchun
+const yieldToUI = () =>
+  new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 const steps = [
   { icon: Upload, label: "Fayl yuklash" },
@@ -233,6 +240,14 @@ const CheckPage = () => {
     setDragOver(false);
     const dropped = e.dataTransfer.files[0];
     if (dropped && isAcceptedFile(dropped.name)) {
+      if (dropped.size > MAX_FILE_SIZE_BYTES) {
+        toast({
+          title: "Fayl juda katta",
+          description: "Maksimal hajm 50MB. Iltimos, kichikroq fayl yuklang.",
+          variant: "destructive",
+        });
+        return;
+      }
       setFile(dropped);
       setStep(1);
     } else if (dropped) {
@@ -247,6 +262,16 @@ const CheckPage = () => {
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0];
     if (selected) {
+      if (selected.size > MAX_FILE_SIZE_BYTES) {
+        toast({
+          title: "Fayl juda katta",
+          description: "Maksimal hajm 50MB. Iltimos, kichikroq fayl yuklang.",
+          variant: "destructive",
+        });
+        // input ni reset qilamiz, qayta tanlash mumkin bo'lsin
+        e.target.value = "";
+        return;
+      }
       setFile(selected);
       setStep(1);
     }
@@ -255,6 +280,15 @@ const CheckPage = () => {
   const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0];
     if (selected && selected.type.startsWith("image/")) {
+      if (selected.size > MAX_RECEIPT_SIZE_BYTES) {
+        toast({
+          title: "Chek rasmi juda katta",
+          description: "Maksimal hajm 8MB. Iltimos, kichikroq rasm yuklang.",
+          variant: "destructive",
+        });
+        e.target.value = "";
+        return;
+      }
       setReceipt(selected);
       setReceiptPreview(URL.createObjectURL(selected));
       setReceiptVerified(false);
@@ -354,16 +388,27 @@ const CheckPage = () => {
   const extractTextFromFile = async (file: File): Promise<string> => {
     if (file.name.toLowerCase().endsWith(".pdf")) {
       const pdfjs = await import("pdfjs-dist");
-      // @ts-ignore - worker URL import
-      const workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-      pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+      try {
+        // @ts-ignore - worker URL import
+        const workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+        pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+      } catch (workerErr) {
+        console.warn("PDF worker yuklashda xatolik, fallback rejimida ishlaymiz:", workerErr);
+      }
 
       const arrayBuffer = await file.arrayBuffer();
-      const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
+      // disableWorker holatida ham ishlaydi (mobil brauzerlar uchun fallback)
+      const loadingTask = pdfjs.getDocument({
+        data: arrayBuffer,
+        disableAutoFetch: true,
+        disableStream: true,
+      } as any);
+      const pdf = await loadingTask.promise;
+      const totalPages = Math.min(pdf.numPages, MAX_PDF_PAGES);
       const Y_TOLERANCE = 3;
       let fullText = "";
 
-      for (let i = 1; i <= pdf.numPages; i++) {
+      for (let i = 1; i <= totalPages; i++) {
         const page = await pdf.getPage(i);
         const content = await page.getTextContent();
         const items = (content.items as any[])
@@ -410,6 +455,10 @@ const CheckPage = () => {
           .join("\n\n");
 
         fullText += pageText + "\n\n";
+        // Har sahifadan keyin UI ga nafas beramiz — mobilda qotishni oldini oladi
+        await yieldToUI();
+        // Yetarli matn to'plansa to'xtaymiz
+        if (fullText.length > MAX_ANALYSIS_TEXT_CHARS * 3) break;
       }
 
       return fullText.replace(/\n{3,}/g, "\n\n").trim();
@@ -474,10 +523,20 @@ const CheckPage = () => {
 
       let text: string;
       try {
+        // UI ga "Tekshirilmoqda..." holatini ko'rsatish uchun nafas beramiz
+        await yieldToUI();
         text = await extractTextFromFile(file);
       } catch (extractErr) {
         await refundCredit();
-        throw extractErr;
+        console.error("File extract error:", extractErr);
+        toast({
+          title: "Faylni o'qib bo'lmadi",
+          description:
+            "Fayl buzilgan yoki juda katta bo'lishi mumkin. Boshqa fayl yoki formatda urinib ko'ring (PDF, DOCX).",
+          variant: "destructive",
+        });
+        setChecking(false);
+        return;
       }
 
       if (text.trim().length < 50) {
