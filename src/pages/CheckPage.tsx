@@ -388,16 +388,27 @@ const CheckPage = () => {
   const extractTextFromFile = async (file: File): Promise<string> => {
     if (file.name.toLowerCase().endsWith(".pdf")) {
       const pdfjs = await import("pdfjs-dist");
-      // @ts-ignore - worker URL import
-      const workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-      pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+      try {
+        // @ts-ignore - worker URL import
+        const workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+        pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+      } catch (workerErr) {
+        console.warn("PDF worker yuklashda xatolik, fallback rejimida ishlaymiz:", workerErr);
+      }
 
       const arrayBuffer = await file.arrayBuffer();
-      const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
+      // disableWorker holatida ham ishlaydi (mobil brauzerlar uchun fallback)
+      const loadingTask = pdfjs.getDocument({
+        data: arrayBuffer,
+        disableAutoFetch: true,
+        disableStream: true,
+      } as any);
+      const pdf = await loadingTask.promise;
+      const totalPages = Math.min(pdf.numPages, MAX_PDF_PAGES);
       const Y_TOLERANCE = 3;
       let fullText = "";
 
-      for (let i = 1; i <= pdf.numPages; i++) {
+      for (let i = 1; i <= totalPages; i++) {
         const page = await pdf.getPage(i);
         const content = await page.getTextContent();
         const items = (content.items as any[])
@@ -444,6 +455,10 @@ const CheckPage = () => {
           .join("\n\n");
 
         fullText += pageText + "\n\n";
+        // Har sahifadan keyin UI ga nafas beramiz — mobilda qotishni oldini oladi
+        await yieldToUI();
+        // Yetarli matn to'plansa to'xtaymiz
+        if (fullText.length > MAX_ANALYSIS_TEXT_CHARS * 3) break;
       }
 
       return fullText.replace(/\n{3,}/g, "\n\n").trim();
