@@ -25,6 +25,22 @@ const DOC_TYPE_LABELS: Record<string, string> = {
   other: "Boshqa",
 };
 
+const slugifyFileName = (s: string) =>
+  s
+    .trim()
+    .replace(/[\/\\:*?"<>|]/g, "")
+    .replace(/\s+/g, "_")
+    .slice(0, 50);
+
+const buildCertFileName = (topic: string, authorName: string) => {
+  const rawTopic = (topic && topic.trim()) || "ish";
+  const topicPart = slugifyFileName(rawTopic);
+  // Uzbek naming: family name is typically first word (e.g. "Mavlonov Oybek")
+  const firstWord = authorName.trim().split(/\s+/)[0] || "muallif";
+  const familyPart = slugifyFileName(firstWord);
+  return `${topicPart}_${familyPart}.pdf`;
+};
+
 export const getDocTypeLabel = (id: string): string => DOC_TYPE_LABELS[id] || id;
 
 export const extractTopicFromFileName = (fileName: string): string => {
