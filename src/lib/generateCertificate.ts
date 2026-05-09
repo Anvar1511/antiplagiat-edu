@@ -484,7 +484,6 @@ export const generateCertificate = async (
     { align: "center" },
   );
 
-  const rawTopic = (data.topic && data.topic.trim()) || extractTopicFromFileName(data.fileName);
   const downloadFileName = buildCertFileName(rawTopic, data.authorName);
 
   if (!options?.skipDownload) {
