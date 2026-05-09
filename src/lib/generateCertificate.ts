@@ -484,9 +484,12 @@ export const generateCertificate = async (
     { align: "center" },
   );
 
+  const rawTopic = (data.topic && data.topic.trim()) || extractTopicFromFileName(data.fileName);
+  const downloadFileName = buildCertFileName(rawTopic, data.authorName);
+
   if (!options?.skipDownload) {
-    doc.save(`sertifikat-${data.certificateId}.pdf`);
+    doc.save(downloadFileName);
   }
   const blob = doc.output("blob");
-  return { certificateId: data.certificateId, verifyUrl, blob };
+  return { certificateId: data.certificateId, verifyUrl, blob, downloadFileName };
 };
