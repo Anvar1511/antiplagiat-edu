@@ -144,7 +144,7 @@ const ResultsPage = () => {
       const blobUrl = URL.createObjectURL(result.blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = `sertifikat-${id}.pdf`;
+      a.download = result.downloadFileName || `sertifikat-${id}.pdf`;
       a.click();
       URL.revokeObjectURL(blobUrl);
 
