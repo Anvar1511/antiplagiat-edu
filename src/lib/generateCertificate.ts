@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import QRCode from "qrcode";
 import logoImg from "@/assets/antiplag-logo.png";
+import { useUnicodeFonts } from "./pdfFonts";
 
 interface CertificateData {
   fileName: string;
