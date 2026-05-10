@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import QRCode from "qrcode";
 import logoImg from "@/assets/antiplag-logo.png";
+import { useUnicodeFonts } from "./pdfFonts";
 
 interface CertificateData {
   fileName: string;
@@ -25,8 +26,25 @@ const DOC_TYPE_LABELS: Record<string, string> = {
   other: "Boshqa",
 };
 
-const slugifyFileName = (s: string) =>
+const CYR_MAP: Record<string, string> = {
+  а:"a",б:"b",в:"v",г:"g",ғ:"g",д:"d",е:"e",ё:"yo",ж:"j",з:"z",и:"i",й:"y",
+  к:"k",қ:"q",л:"l",м:"m",н:"n",ң:"ng",о:"o",ў:"o",п:"p",р:"r",с:"s",т:"t",
+  у:"u",ф:"f",х:"x",ҳ:"h",ц:"ts",ч:"ch",ш:"sh",щ:"sh",ъ:"",ы:"i",ь:"",э:"e",
+  ю:"yu",я:"ya",
+};
+const translit = (s: string) =>
   s
+    .split("")
+    .map((ch) => {
+      const lower = ch.toLowerCase();
+      const m = CYR_MAP[lower];
+      if (m === undefined) return ch;
+      return ch === lower ? m : m.charAt(0).toUpperCase() + m.slice(1);
+    })
+    .join("");
+
+const slugifyFileName = (s: string) =>
+  translit(s)
     .trim()
     .replace(/[\/\\:*?"<>|]/g, "")
     .replace(/\s+/g, "_")
@@ -90,6 +108,7 @@ export const generateCertificate = async (
 ) => {
   // LANDSCAPE A4 — notarial sertifikat formati
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  await useUnicodeFonts(doc);
   const W = 297;
   const H = 210;
 
