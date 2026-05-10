@@ -91,6 +91,7 @@ export const generateCertificate = async (
 ) => {
   // LANDSCAPE A4 — notarial sertifikat formati
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  await useUnicodeFonts(doc);
   const W = 297;
   const H = 210;
 
