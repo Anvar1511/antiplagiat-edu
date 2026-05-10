@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { getDocTypeLabel } from "./generateCertificate";
 import { formatDate, sanitize } from "./detailedReportUtils";
 import logoImg from "@/assets/antiplag-logo.png";
+import { useUnicodeFonts } from "./pdfFonts";
 
 export interface DetailedReportData {
   fileName: string;
@@ -90,6 +91,7 @@ const buildDonutDataUrl = (originality: number): string => {
 
 export const generateDetailedReport = async (data: DetailedReportData) => {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  await useUnicodeFonts(doc);
   const W = 210;
   const H = 297;
   const MX = 14;
