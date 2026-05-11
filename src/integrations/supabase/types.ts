@@ -170,6 +170,33 @@ export type Database = {
         }
         Relationships: []
       }
+      otp_telegram_tokens: {
+        Row: {
+          code: string
+          created_at: string
+          expires_at: string
+          phone: string
+          token: string
+          used: boolean
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          expires_at: string
+          phone: string
+          token: string
+          used?: boolean
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          expires_at?: string
+          phone?: string
+          token?: string
+          used?: boolean
+        }
+        Relationships: []
+      }
       payme_invoices: {
         Row: {
           amount: number
@@ -404,6 +431,42 @@ export type Database = {
           status?: string
           user_id?: string
           user_phone?: string | null
+        }
+        Relationships: []
+      }
+      sms_logs: {
+        Row: {
+          code_last: string | null
+          created_at: string
+          error: string | null
+          eskiz_message_id: string | null
+          id: string
+          phone: string
+          provider: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          code_last?: string | null
+          created_at?: string
+          error?: string | null
+          eskiz_message_id?: string | null
+          id?: string
+          phone: string
+          provider?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          code_last?: string | null
+          created_at?: string
+          error?: string | null
+          eskiz_message_id?: string | null
+          id?: string
+          phone?: string
+          provider?: string
+          status?: string
+          updated_at?: string
         }
         Relationships: []
       }
