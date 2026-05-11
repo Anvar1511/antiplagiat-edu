@@ -101,6 +101,42 @@ export type Database = {
         }
         Relationships: []
       }
+      document_fingerprints: {
+        Row: {
+          check_id: string | null
+          created_at: string
+          doc_type: string | null
+          file_name: string
+          full_hash: string
+          id: string
+          shingles: string[]
+          text_length: number
+          user_id: string
+        }
+        Insert: {
+          check_id?: string | null
+          created_at?: string
+          doc_type?: string | null
+          file_name: string
+          full_hash: string
+          id?: string
+          shingles?: string[]
+          text_length?: number
+          user_id: string
+        }
+        Update: {
+          check_id?: string | null
+          created_at?: string
+          doc_type?: string | null
+          file_name?: string
+          full_hash?: string
+          id?: string
+          shingles?: string[]
+          text_length?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       humanize_history: {
         Row: {
           created_at: string
