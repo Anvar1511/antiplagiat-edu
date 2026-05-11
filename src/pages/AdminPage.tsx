@@ -898,6 +898,79 @@ const AdminPage = () => {
             </div>
           )}
 
+          {tab === "sms" && (
+            <div>
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <Input
+                  placeholder="Telefon raqam bo'yicha qidirish..."
+                  value={smsSearch}
+                  onChange={(e) => setSmsSearch(e.target.value)}
+                  className="max-w-xs"
+                />
+                <span className="text-sm text-muted-foreground">
+                  Jami: {smsLogs.length}
+                </span>
+              </div>
+              <div className="rounded-xl border border-border overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Telefon</TableHead>
+                      <TableHead>Kod</TableHead>
+                      <TableHead>Provider</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Eskiz ID</TableHead>
+                      <TableHead>Xato</TableHead>
+                      <TableHead>Sana</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {smsLogs.filter((l) => !smsSearch || l.phone.includes(smsSearch)).length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center text-muted-foreground">
+                          SMS loglar yo'q
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                    {smsLogs
+                      .filter((l) => !smsSearch || l.phone.includes(smsSearch))
+                      .map((l) => (
+                        <TableRow key={l.id}>
+                          <TableCell className="font-mono text-xs">{l.phone}</TableCell>
+                          <TableCell className="font-mono">{l.code_last || "—"}</TableCell>
+                          <TableCell>
+                            <span className="text-xs">{l.provider}</span>
+                          </TableCell>
+                          <TableCell>
+                            <span
+                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                                l.status === "delivered"
+                                  ? "bg-success/15 text-success"
+                                  : l.status === "failed"
+                                    ? "bg-destructive/15 text-destructive"
+                                    : "bg-muted text-muted-foreground"
+                              }`}
+                            >
+                              {l.status}
+                            </span>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs max-w-[160px] truncate">
+                            {l.eskiz_message_id || "—"}
+                          </TableCell>
+                          <TableCell className="max-w-[220px] truncate text-xs text-muted-foreground">
+                            {l.error || "—"}
+                          </TableCell>
+                          <TableCell className="text-xs whitespace-nowrap">
+                            {new Date(l.created_at).toLocaleString("uz-UZ")}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          )}
+
           {tab === "settings" && (
             <div className="space-y-6 max-w-2xl">
               {/* Test mode */}
