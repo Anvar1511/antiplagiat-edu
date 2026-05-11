@@ -428,6 +428,99 @@ const AdminPage = () => {
     await loadData();
   };
 
+  // Admin removes paid check credits from a user (e.g. correction or transfer).
+  const removePaidChecks = async (userId: string, currentChecks: number) => {
+    if (currentChecks <= 0) {
+      toast({ title: "Foydalanuvchida kredit yo'q", variant: "destructive" });
+      return;
+    }
+    const raw = prompt(
+      `Nechta tekshiruv krediti ayirilsin?\n\nHozirgi balans: ${currentChecks} ta`,
+      "1"
+    );
+    if (!raw) return;
+    const count = parseInt(raw.replace(/\D/g, ""), 10);
+    if (!count || count < 1) {
+      toast({ title: "Noto'g'ri qiymat", variant: "destructive" });
+      return;
+    }
+    const toRemove = Math.min(count, currentChecks);
+    if (!confirm(`${toRemove} ta kredit ayirilsinmi?\nYangi balans: ${currentChecks - toRemove} ta`)) return;
+    const { error } = await (supabase.rpc as any)("grant_paid_checks", {
+      _user_id: userId,
+      _checks: -toRemove,
+    });
+    if (error) {
+      toast({ title: "Xatolik", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: `✅ ${toRemove} ta kredit ayirildi` });
+    await loadData();
+  };
+
+  // Admin transfers paid checks from one user to another (by target phone).
+  const transferPaidChecks = async (
+    fromUserId: string,
+    fromPhone: string | null,
+    currentChecks: number,
+  ) => {
+    if (currentChecks <= 0) {
+      toast({ title: "Foydalanuvchida ko'chiriladigan kredit yo'q", variant: "destructive" });
+      return;
+    }
+    const phoneRaw = prompt(
+      `Qaysi raqamga ko'chirilsin?\n(998 bilan boshlanadigan to'liq raqam)\n\nManba: ${fromPhone || "-"} (${currentChecks} ta)`,
+      "998"
+    );
+    if (!phoneRaw) return;
+    const targetPhone = phoneRaw.replace(/\D/g, "");
+    if (targetPhone.length < 9) {
+      toast({ title: "Noto'g'ri raqam", variant: "destructive" });
+      return;
+    }
+    const target = users.find((u) => (u.phone || "").replace(/\D/g, "").endsWith(targetPhone.slice(-9)));
+    if (!target) {
+      toast({ title: "Bunday foydalanuvchi topilmadi", variant: "destructive" });
+      return;
+    }
+    if (target.user_id === fromUserId) {
+      toast({ title: "Bir xil foydalanuvchi", variant: "destructive" });
+      return;
+    }
+    const countRaw = prompt(
+      `Nechta kredit ko'chirilsin?\n\n${fromPhone} → ${target.phone}\nMavjud: ${currentChecks} ta`,
+      String(currentChecks)
+    );
+    if (!countRaw) return;
+    const count = parseInt(countRaw.replace(/\D/g, ""), 10);
+    if (!count || count < 1 || count > currentChecks) {
+      toast({ title: "Noto'g'ri qiymat", variant: "destructive" });
+      return;
+    }
+    if (!confirm(`${count} ta kredit ${target.phone} raqamiga ko'chirilsinmi?`)) return;
+
+    const { error: subErr } = await (supabase.rpc as any)("grant_paid_checks", {
+      _user_id: fromUserId,
+      _checks: -count,
+    });
+    if (subErr) {
+      toast({ title: "Ayirishda xato", description: subErr.message, variant: "destructive" });
+      return;
+    }
+    const { error: addErr } = await (supabase.rpc as any)("grant_paid_checks", {
+      _user_id: target.user_id,
+      _checks: count,
+    });
+    if (addErr) {
+      // Rollback: kreditni qaytaramiz
+      await (supabase.rpc as any)("grant_paid_checks", { _user_id: fromUserId, _checks: count });
+      toast({ title: "Qo'shishda xato", description: addErr.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: `✅ ${count} ta kredit ${target.phone} raqamiga ko'chirildi` });
+    await loadData();
+  };
+
   const loadReceiptImage = async (attemptId: string, imagePath: string) => {
     if (receiptImageUrls[attemptId]) return;
     const { data, error } = await supabase.storage
@@ -863,6 +956,24 @@ const AdminPage = () => {
                           >
                             <Sparkles className="h-3 w-3 mr-1" />
                             + Tekshiruv
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-rose-500/40 text-rose-600 hover:bg-rose-500/5"
+                            onClick={() => removePaidChecks(u.user_id, u.paid_checks)}
+                            title="Tekshiruv kreditlarini ayirish"
+                          >
+                            − Tekshiruv
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-sky-500/40 text-sky-600 hover:bg-sky-500/5"
+                            onClick={() => transferPaidChecks(u.user_id, u.phone, u.paid_checks)}
+                            title="Tekshiruv kreditlarini boshqa foydalanuvchiga ko'chirish"
+                          >
+                            ⇄ Ko'chirish
                           </Button>
                           {u.subscription_tier && (
                             <Button
