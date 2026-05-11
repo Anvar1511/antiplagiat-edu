@@ -571,14 +571,27 @@ const CheckPage = () => {
         // supabase.functions.invoke yashirib qo'yadigan, server qaytargan
         // haqiqiy xato matnini ajratib olishga harakat qilamiz.
         let serverMsg = "";
+        let serverStatus = 0;
         try {
           // @ts-ignore — context xato obyektida bo'lishi mumkin
           const ctxRes: Response | undefined = (error as any)?.context;
           if (ctxRes && typeof ctxRes.json === "function") {
+            serverStatus = ctxRes.status || 0;
             const body = await ctxRes.json().catch(() => null);
             if (body?.error) serverMsg = String(body.error);
           }
         } catch (_) {/* noop */}
+        // Sessiya tugagan yoki yaroqsiz — foydalanuvchini qayta kirishga yo'naltiramiz.
+        if (serverStatus === 401 || /aniqlanmadi|Avtorizatsiya/i.test(serverMsg)) {
+          toast({
+            title: "Sessiya tugagan",
+            description: "Iltimos, qaytadan tizimga kiring.",
+            variant: "destructive",
+          });
+          await supabase.auth.signOut().catch(() => {});
+          navigate("/login");
+          return;
+        }
         const e2: any = new Error(serverMsg || (error as any)?.message || "Tekshirishda xatolik");
         e2.serverMsg = serverMsg;
         throw e2;
