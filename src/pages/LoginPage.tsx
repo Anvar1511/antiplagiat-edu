@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Phone, ArrowRight, Shield, Loader2, Lock, KeyRound } from "lucide-react";
+import { Phone, ArrowRight, Shield, Loader2, Lock, KeyRound, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,6 +23,42 @@ const LoginPage = () => {
   const [mode, setMode] = useState<Mode>("phone");
   const [isNewUser, setIsNewUser] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [tgLoading, setTgLoading] = useState(false);
+  const [tgCountdown, setTgCountdown] = useState(30);
+
+  useEffect(() => {
+    if (mode !== "register-otp") return;
+    setTgCountdown(30);
+    const t = setInterval(() => {
+      setTgCountdown((s) => (s > 0 ? s - 1 : 0));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [mode]);
+
+  const handleTelegramFallback = async () => {
+    setTgLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("request-otp-telegram", {
+        body: { phone },
+      });
+      if (error || data?.error || !data?.deep_link) {
+        toast({
+          title: "Xato",
+          description: data?.error || "Telegram orqali yuborib bo'lmadi",
+          variant: "destructive",
+        });
+      } else {
+        window.open(data.deep_link, "_blank");
+        toast({
+          title: "Telegram ochildi",
+          description: "Botda 'Start' tugmasini bosing — kod yuboriladi",
+        });
+      }
+    } catch {
+      toast({ title: "Xato", description: "Tarmoq xatosi", variant: "destructive" });
+    }
+    setTgLoading(false);
+  };
 
   // Step 1: check if phone exists -> route to login or register
   const handlePhoneNext = async () => {
@@ -227,6 +263,22 @@ const LoginPage = () => {
               </div>
               <Button className="w-full" onClick={handleRegister} disabled={loading}>
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Ro'yxatdan o'tish"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full gap-2"
+                onClick={handleTelegramFallback}
+                disabled={tgLoading || tgCountdown > 0}
+              >
+                {tgLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+                {tgCountdown > 0
+                  ? `SMS kelmadimi? Telegram orqali (${tgCountdown}s)`
+                  : "SMS kelmadi — Telegram orqali kod olish"}
               </Button>
               <button
                 onClick={() => { setMode("phone"); setOtp(""); setPassword(""); }}
