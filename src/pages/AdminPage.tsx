@@ -383,13 +383,12 @@ const AdminPage = () => {
   };
 
   // Admin grants paid check credits based on the sum a user paid via card transfer.
-  // 1 paid check ≈ 25,000 so'm (single-check average price). Rounds UP, so a
-  // 27,000 so'м payment grants 2 credits, 25,000 so'м grants 1 credit, etc.
+  // 1 paid check = 27,000 so'm. Rounds UP, so 27,000 → 1, 30,000 → 2, 54,000 → 2.
   const grantPaidChecks = async (userId: string, currentChecks: number) => {
     const raw = prompt(
       "Foydalanuvchi qancha to'lagan? (so'mda)\n\n" +
-      "1 tekshiruv krediti ≈ 25,000 so'm (yuqoriga yaxlitlanadi)\n" +
-      "Misol: 27000 → 2 ta kredit, 50000 → 2 ta kredit, 75000 → 3 ta kredit",
+      "1 tekshiruv krediti = 27,000 so'm (yuqoriga yaxlitlanadi)\n" +
+      "Misol: 27000 → 1 ta, 54000 → 2 ta, 81000 → 3 ta",
       "27000"
     );
     if (!raw) return;
@@ -402,7 +401,7 @@ const AdminPage = () => {
       });
       return;
     }
-    const checksToAdd = Math.max(1, Math.ceil(amount / 25000));
+    const checksToAdd = Math.max(1, Math.ceil(amount / 27000));
     const ok = confirm(
       `${amount.toLocaleString("ru-RU")} so'm uchun ${checksToAdd} ta tekshiruv krediti qo'shilsinmi?\n\n` +
       `Hozirgi balans: ${currentChecks} ta\nYangi balans: ${currentChecks + checksToAdd} ta`
@@ -860,7 +859,7 @@ const AdminPage = () => {
                             variant="outline"
                             className="border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/5"
                             onClick={() => grantPaidChecks(u.user_id, u.paid_checks)}
-                            title="Foydalanuvchi to'lagan summaga yarasha tekshiruv kreditlari qo'shish (25,000 so'm = 1 kredit)"
+                            title="Foydalanuvchi to'lagan summaga yarasha tekshiruv kreditlari qo'shish (27,000 so'm = 1 kredit)"
                           >
                             <Sparkles className="h-3 w-3 mr-1" />
                             + Tekshiruv
