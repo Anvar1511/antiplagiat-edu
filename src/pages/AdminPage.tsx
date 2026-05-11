@@ -957,6 +957,24 @@ const AdminPage = () => {
                             <Sparkles className="h-3 w-3 mr-1" />
                             + Tekshiruv
                           </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-rose-500/40 text-rose-600 hover:bg-rose-500/5"
+                            onClick={() => removePaidChecks(u.user_id, u.paid_checks)}
+                            title="Tekshiruv kreditlarini ayirish"
+                          >
+                            − Tekshiruv
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-sky-500/40 text-sky-600 hover:bg-sky-500/5"
+                            onClick={() => transferPaidChecks(u.user_id, u.phone, u.paid_checks)}
+                            title="Tekshiruv kreditlarini boshqa foydalanuvchiga ko'chirish"
+                          >
+                            ⇄ Ko'chirish
+                          </Button>
                           {u.subscription_tier && (
                             <Button
                               size="sm"
