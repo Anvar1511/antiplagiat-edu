@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck, ExternalLink, Eye, Crown, Sparkles, X, Wand2, ReceiptText, CheckCircle2, XCircle } from "lucide-react";
+import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck, ExternalLink, Eye, Crown, Sparkles, X, Wand2, ReceiptText, CheckCircle2, XCircle, MessageSquare } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -121,7 +121,18 @@ const AdminPage = () => {
   const [receiptAttempts, setReceiptAttempts] = useState<ReceiptAttemptRow[]>([]);
   const [receiptImageUrls, setReceiptImageUrls] = useState<Record<string, string>>({});
   const [receiptStatusFilter, setReceiptStatusFilter] = useState<"pending_admin" | "rejected" | "approved" | "all">("pending_admin");
-  const [tab, setTab] = useState<"stats" | "checks" | "users" | "receipts" | "settings">("stats");
+  const [tab, setTab] = useState<"stats" | "checks" | "users" | "receipts" | "sms" | "settings">("stats");
+  const [smsLogs, setSmsLogs] = useState<Array<{
+    id: string;
+    phone: string;
+    code_last: string | null;
+    status: string;
+    provider: string;
+    eskiz_message_id: string | null;
+    error: string | null;
+    created_at: string;
+  }>>([]);
+  const [smsSearch, setSmsSearch] = useState("");
   const [statsPeriod, setStatsPeriod] = useState<"day" | "week" | "month" | "all">("day");
   const [userFilter, setUserFilter] = useState<string | null>(null);
   const [checkSearch, setCheckSearch] = useState("");
@@ -153,6 +164,18 @@ const AdminPage = () => {
     if (!isAdmin) return;
     loadData();
   }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin || tab !== "sms") return;
+    (async () => {
+      const { data } = await supabase
+        .from("sms_logs" as any)
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(300);
+      setSmsLogs((data as any) ?? []);
+    })();
+  }, [isAdmin, tab]);
 
   const loadData = async () => {
     const [profilesRes, checksRes, settingsRes, bannedRes, receiptsRes] = await Promise.all([
@@ -487,6 +510,7 @@ const AdminPage = () => {
               { id: "checks", label: "Tekshiruvlar", icon: FileCheck, badge: 0 },
               { id: "users", label: "Foydalanuvchilar", icon: Users, badge: 0 },
               { id: "receipts", label: "Cheklar", icon: ReceiptText, badge: pendingReceiptsCount },
+              { id: "sms", label: "SMS loglar", icon: MessageSquare, badge: 0 },
               { id: "settings", label: "Sozlamalar", icon: Settings, badge: 0 },
             ].map((t) => (
               <button
