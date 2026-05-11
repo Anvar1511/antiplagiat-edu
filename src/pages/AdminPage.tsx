@@ -382,6 +382,53 @@ const AdminPage = () => {
     await loadData();
   };
 
+  // Admin grants paid check credits based on the sum a user paid via card transfer.
+  // 1 paid check ≈ 25,000 so'm (single-check average price). Rounds UP, so a
+  // 27,000 so'м payment grants 2 credits, 25,000 so'м grants 1 credit, etc.
+  const grantPaidChecks = async (userId: string, currentChecks: number) => {
+    const raw = prompt(
+      "Foydalanuvchi qancha to'lagan? (so'mda)\n\n" +
+      "1 tekshiruv krediti ≈ 25,000 so'm (yuqoriga yaxlitlanadi)\n" +
+      "Misol: 27000 → 2 ta kredit, 50000 → 2 ta kredit, 75000 → 3 ta kredit",
+      "27000"
+    );
+    if (!raw) return;
+    const amount = parseInt(raw.replace(/\D/g, ""), 10);
+    if (!amount || amount < 1000) {
+      toast({
+        title: "Noto'g'ri summa",
+        description: "Kamida 1,000 so'm kiriting.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const checksToAdd = Math.max(1, Math.ceil(amount / 25000));
+    const ok = confirm(
+      `${amount.toLocaleString("ru-RU")} so'm uchun ${checksToAdd} ta tekshiruv krediti qo'shilsinmi?\n\n` +
+      `Hozirgi balans: ${currentChecks} ta\nYangi balans: ${currentChecks + checksToAdd} ta`
+    );
+    if (!ok) return;
+
+    const { error } = await (supabase.rpc as any)("grant_paid_checks", {
+      _user_id: userId,
+      _checks: checksToAdd,
+    });
+
+    if (error) {
+      toast({
+        title: "Xatolik",
+        description: error.message || "Kredit qo'shishda xato",
+        variant: "destructive",
+      });
+      return;
+    }
+    toast({
+      title: "✅ Kredit qo'shildi",
+      description: `${checksToAdd} ta tekshiruv krediti berildi (${amount.toLocaleString("ru-RU")} so'm)`,
+    });
+    await loadData();
+  };
+
   const loadReceiptImage = async (attemptId: string, imagePath: string) => {
     if (receiptImageUrls[attemptId]) return;
     const { data, error } = await supabase.storage
