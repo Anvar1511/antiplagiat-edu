@@ -855,6 +855,16 @@ const AdminPage = () => {
                             <Wand2 className="h-3 w-3 mr-1" />
                             + Kredit
                           </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/5"
+                            onClick={() => grantPaidChecks(u.user_id, u.paid_checks)}
+                            title="Foydalanuvchi to'lagan summaga yarasha tekshiruv kreditlari qo'shish (25,000 so'm = 1 kredit)"
+                          >
+                            <Sparkles className="h-3 w-3 mr-1" />
+                            + Tekshiruv
+                          </Button>
                           {u.subscription_tier && (
                             <Button
                               size="sm"
