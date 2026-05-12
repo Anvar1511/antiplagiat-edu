@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Sparkles,
@@ -40,8 +40,10 @@ const HumanizePage = () => {
   const { user, loading: authLoading } = useAuth();
   const { isAdmin } = useIsAdmin();
   const navigate = useNavigate();
+  const location = useLocation();
+  const prefill = (location.state as { prefillText?: string; fromResults?: boolean } | null) ?? null;
 
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(prefill?.prefillText ?? "");
   const [output, setOutput] = useState("");
   const [language, setLanguage] = useState<string>("uz");
   const [style, setStyle] = useState<string>("akademik");
@@ -63,6 +65,16 @@ const HumanizePage = () => {
     !!subTier && !!subExpiresAt && new Date(subExpiresAt) > new Date();
   const dailyRemaining = Math.max(0, DAILY_LIMIT - dailyUsed);
   const canHumanize = isAdmin || (subActive ? dailyRemaining > 0 : credits > 0);
+
+  // Prefill kelganda foydalanuvchiga xabar beramiz (bir martalik)
+  useEffect(() => {
+    if (prefill?.fromResults && prefill?.prefillText) {
+      toast.info("Tekshiruvdagi belgilangan jumlalar bu yerga ko'chirildi", {
+        description: "Pastdagi 'Humanize qilish' tugmasini bosing.",
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!authLoading && !user) {
