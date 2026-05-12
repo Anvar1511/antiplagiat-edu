@@ -101,9 +101,10 @@ export const generateDetailedReport = async (data: DetailedReportData) => {
 
   const verifyUrl = `https://antiplagiat-edu.uz/verify/${data.reportId}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
-    width: 240,
-    margin: 0,
-    color: { dark: "#0a2640", light: "#ffffff" },
+    width: 512,
+    margin: 2,
+    errorCorrectionLevel: "H",
+    color: { dark: "#000000", light: "#ffffff" },
   });
   const donutDataUrl = buildDonutDataUrl(data.originalityPercent);
 
@@ -152,7 +153,7 @@ export const generateDetailedReport = async (data: DetailedReportData) => {
   y += 14;
 
   // QR + Tekshiruvchi/Tashkilot
-  doc.addImage(qrDataUrl, "PNG", MX, y, 18, 18);
+  doc.addImage(qrDataUrl, "PNG", MX, y, 24, 24);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.setTextColor(...TEXT);
