@@ -712,24 +712,30 @@ const CheckPage = () => {
                   onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
                   onDragLeave={() => setDragOver(false)}
                   onDrop={handleDrop}
-                  className={`rounded-2xl border-2 border-dashed p-16 text-center transition-colors ${
+                  onClick={() => fileInputRef.current?.click()}
+                  role="button"
+                  tabIndex={0}
+                  className={`rounded-2xl border-2 border-dashed p-10 sm:p-16 text-center transition-colors cursor-pointer ${
                     dragOver ? "border-primary bg-primary/5" : "border-border"
                   }`}
                 >
                   <Upload className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
                   <p className="mb-2 text-lg font-medium">Faylni bu yerga tashlang</p>
                   <p className="mb-6 text-sm text-muted-foreground">PDF, DOCX, DOC, PPT, PPTX, RTF, TXT — 50MB gacha</p>
-                  <label>
-                    <input
-                      type="file"
-                      accept={ACCEPT_ATTR}
-                      onChange={handleFileInput}
-                      className="hidden"
-                    />
-                    <Button variant="outline" className="cursor-pointer" asChild>
-                      <span>Faylni tanlash</span>
-                    </Button>
-                  </label>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept={ACCEPT_ATTR}
+                    onChange={handleFileInput}
+                    className="hidden"
+                  />
+                  <Button
+                    variant="outline"
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}
+                  >
+                    Faylni tanlash
+                  </Button>
                 </div>
               </motion.div>
             )}
