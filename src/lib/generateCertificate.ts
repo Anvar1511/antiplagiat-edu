@@ -90,7 +90,11 @@ export const generateCertificate = async (
   const STAMP_RED: [number, number, number] = [140, 30, 35];
   const PAPER: [number, number, number] = [253, 251, 244];        // notarial krem
 
-  const verifyUrl = `https://antiplagiat-edu.uz/verify/${data.certificateId}`;
+  const verifyOrigin =
+    typeof window !== "undefined" && window.location?.origin
+      ? window.location.origin
+      : "https://antiplagiat-edu.uz";
+  const verifyUrl = `${verifyOrigin}/verify/${data.certificateId}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
     width: 600,
     margin: 0,

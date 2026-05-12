@@ -33,11 +33,25 @@ const VerifyPage = () => {
         return;
       }
 
+      // ID UUID formatida bo'lishi shart (eski RPT-XXX cheklarni rad qilamiz —
+      // ular hech qachon bazada bo'lmagan).
+      const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!UUID_RE.test(reportId)) {
+        setError(
+          "Hisobot ID formati noto'g'ri. Ushbu chek/sertifikat eski versiyada yaratilgan bo'lishi mumkin. Yangi sertifikatni yuklab oling.",
+        );
+        setLoading(false);
+        return;
+      }
+
       try {
         const { data, error: dbError } = await supabase
           .rpc("verify_certificate", { _id: reportId });
 
-        if (dbError) throw dbError;
+        if (dbError) {
+          console.error("verify_certificate RPC error:", dbError);
+          throw dbError;
+        }
         const row = Array.isArray(data) ? data[0] : data;
         if (!row) {
           setError("Bunday hisobot topilmadi. ID noto'g'ri yoki bekor qilingan bo'lishi mumkin.");
@@ -52,8 +66,12 @@ const VerifyPage = () => {
           }
         }
       } catch (e) {
-        console.error(e);
-        setError("Tekshirishda xatolik yuz berdi.");
+        console.error("verify error:", e);
+        setError(
+          e instanceof Error
+            ? `Tekshirishda xatolik: ${e.message}`
+            : "Tekshirishda xatolik yuz berdi.",
+        );
       } finally {
         setLoading(false);
       }

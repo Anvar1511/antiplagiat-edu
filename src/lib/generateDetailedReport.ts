@@ -97,7 +97,11 @@ export const generateDetailedReport = async (data: DetailedReportData) => {
   const MY_BOT = 14;
   const CW = W - MX * 2;
 
-  const verifyUrl = `https://antiplagiat-edu.uz/verify/${data.reportId}`;
+  const verifyOrigin =
+    typeof window !== "undefined" && window.location?.origin
+      ? window.location.origin
+      : "https://antiplagiat-edu.uz";
+  const verifyUrl = `${verifyOrigin}/verify/${data.reportId}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
     width: 240,
     margin: 0,

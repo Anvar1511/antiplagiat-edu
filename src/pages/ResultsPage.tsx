@@ -220,7 +220,32 @@ const ResultsPage = () => {
     }
     setGeneratingReport(true);
     try {
-      const reportId = `RPT-${Date.now().toString(36).toUpperCase()}`;
+      // QR kod ishlashi uchun batafsil hisobot ID si check_history dagi haqiqiy
+      // UUID bo'lishi kerak (avval RPT-XXX random ID ishlatardik — verify_certificate
+      // RPC uni topa olmagan va o'qituvchilarga "qalbaki" ko'ringan).
+      let reportId = state?.historyId || "";
+      if (!reportId && user) {
+        const { data: history, error: histErr } = await supabase
+          .from("check_history")
+          .insert({
+            user_id: user.id,
+            file_name: state?.fileName || "document.docx",
+            doc_type: state?.docType || "other",
+            originality_percent: originalityPercent,
+            ai_percent: aiPercent,
+            price: 0,
+            author_name: authorName.trim() || null,
+          })
+          .select("id")
+          .single();
+        if (histErr || !history) throw histErr || new Error("Yozuv yaratilmadi");
+        reportId = history.id;
+      }
+      if (!reportId) {
+        // Login bo'lmagan / yozuv yaratilmagan holatda fallback
+        reportId = `RPT-${Date.now().toString(36).toUpperCase()}`;
+      }
+
       await generateDetailedReport({
         fileName: state?.fileName || "document.docx",
         docType: state?.docType || "other",
@@ -240,13 +265,13 @@ const ResultsPage = () => {
       });
       toast({
         title: "Hisobot tayyor!",
-        description: "Batafsil PDF hisobot namunaga yaqin formatda yuklab olindi.",
+        description: "Batafsil PDF hisobot yuklab olindi. QR kod orqali tasdiqlash mumkin.",
       });
     } catch (e) {
       console.error("Report generation error:", e);
       toast({
         title: "Xatolik",
-        description: "Hisobot yaratishda xatolik yuz berdi.",
+        description: e instanceof Error ? e.message : "Hisobot yaratishda xatolik yuz berdi.",
         variant: "destructive",
       });
     } finally {
