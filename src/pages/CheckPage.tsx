@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle, Image, Loader2, Copy } from "lucide-react";
@@ -39,7 +39,20 @@ const docTypes = [
 ];
 
 const ACCEPTED_EXTENSIONS = [".pdf", ".docx", ".doc", ".ppt", ".pptx", ".odt", ".rtf", ".txt"];
-const ACCEPT_ATTR = ACCEPTED_EXTENSIONS.join(",");
+// Mobil brauzerlar (Android, iOS) ko'pincha faqat extension ro'yxatini tushunmaydi —
+// MIME turlarini ham qo'shamiz, aks holda fayl tanlash oynasida hujjatlar ko'rinmaydi.
+const ACCEPT_ATTR = [
+  ...ACCEPTED_EXTENSIONS,
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.oasis.opendocument.text",
+  "application/rtf",
+  "text/rtf",
+  "text/plain",
+].join(",");
 const MAX_ANALYSIS_TEXT_CHARS = 12000;
 const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
 const MAX_PDF_PAGES = 80; // mobil brauzerlar uchun cheklov
@@ -77,6 +90,8 @@ const CheckPage = () => {
   const [dailyCheckCount, setDailyCheckCount] = useState<number>(0);
   const [dailyCheckDate, setDailyCheckDate] = useState<string | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const receiptInputRef = useRef<HTMLInputElement | null>(null);
 
   // Plan from URL
   const planParam = searchParams.get("plan");
