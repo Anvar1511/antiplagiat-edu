@@ -247,7 +247,7 @@ const ResultsPage = () => {
       }
 
 
-      await generateDetailedReport({
+      const result = await generateDetailedReport({
         fileName: state?.fileName || "document.docx",
         docType: state?.docType || "other",
         authorName: authorName.trim() || undefined,
@@ -263,7 +263,36 @@ const ResultsPage = () => {
         analyzedText,
         sources,
         matchedSentences,
-      });
+      }, { skipDownload: true });
+
+      // 1) Storage'ga yuklash — QR sahifasidan ham yuklab olish uchun
+      // (sertifikat bilan bir xil bucket, lekin -report suffiks bilan)
+      if (user && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reportId)) {
+        const reportPath = `${user.id}/${reportId}-report.pdf`;
+        const { error: upErr } = await supabase.storage
+          .from("certificates")
+          .upload(reportPath, result.blob, {
+            contentType: "application/pdf",
+            upsert: true,
+          });
+        if (upErr) {
+          console.warn("Detailed report upload failed:", upErr);
+        }
+      }
+
+      // 2) Brauzerga ham yuklab beramiz
+      const blobUrl = URL.createObjectURL(result.blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = `hisobot-${reportId}.pdf`;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(blobUrl);
+      }, 1000);
+
       toast({
         title: "Hisobot tayyor!",
         description: "Batafsil PDF hisobot yuklab olindi. QR kod orqali tasdiqlash mumkin.",
