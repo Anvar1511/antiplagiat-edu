@@ -1023,18 +1023,23 @@ const CheckPage = () => {
                           )}
                         </div>
                       ) : (
-                        <label className="block">
+                        <>
                           <input
+                            ref={receiptInputRef}
                             type="file"
                             accept="image/*"
                             onChange={handleReceiptUpload}
                             className="hidden"
                           />
-                          <div className="flex flex-col items-center gap-2 rounded-lg border-2 border-dashed border-border p-6 cursor-pointer hover:border-primary/30 transition-colors">
+                          <button
+                            type="button"
+                            onClick={() => receiptInputRef.current?.click()}
+                            className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed border-border p-6 cursor-pointer hover:border-primary/30 transition-colors"
+                          >
                             <Image className="h-8 w-8 text-muted-foreground" />
                             <span className="text-sm text-muted-foreground">Chek rasmini yuklash</span>
-                          </div>
-                        </label>
+                          </button>
+                        </>
                       )}
                     </div>
 
