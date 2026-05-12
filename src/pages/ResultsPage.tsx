@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send, Database, BookOpen, FileText, Quote, Loader2 } from "lucide-react";
@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { generateCertificate, getDocTypeLabel, extractTopicFromFileName } from "@/lib/generateCertificate";
 import { generateDetailedReport } from "@/lib/generateDetailedReport";
 import { generateShareImage } from "@/lib/generateShareImage";
+import { annotateDocument, detectAISentences } from "@/lib/detailedReportUtils";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -309,6 +310,41 @@ const ResultsPage = () => {
     }
   };
 
+  // Rangli ko'rinish uchun matn-sentence darajasidagi tahlil
+  const annotated = useMemo(() => {
+    if (!analyzedText || analyzedText.length < 50) return [];
+    const sourceUrlToIndex = new Map<string, number>();
+    sources.forEach((s, i) => sourceUrlToIndex.set(s.url, i));
+    const paragraphs = annotateDocument(analyzedText, matchedSentences, sourceUrlToIndex);
+    // AI tekshiruv sentence-darajasida (yashirin model emas — heuristic)
+    const aiSentences = detectAISentences(analyzedText, aiPercent);
+    const aiMap = new Map<string, boolean>();
+    aiSentences.forEach((x) => aiMap.set(x.text.trim(), x.isAI));
+    return paragraphs.map((para) => ({
+      ...para,
+      sentences: para.sentences.map((sent) => ({
+        ...sent,
+        isAI: aiMap.get(sent.text.trim()) ?? false,
+      })),
+    }));
+  }, [analyzedText, matchedSentences, sources, aiPercent]);
+
+  const annotationStats = useMemo(() => {
+    if (annotated.length === 0) return { plagSentences: 0, aiSentences: 0, totalSentences: 0 };
+    let plag = 0;
+    let ai = 0;
+    let total = 0;
+    annotated.forEach((p) => {
+      p.sentences.forEach((s) => {
+        if (p.isHeading) return;
+        total++;
+        if (s.sourceIndex >= 0) plag++;
+        if (s.isAI) ai++;
+      });
+    });
+    return { plagSentences: plag, aiSentences: ai, totalSentences: total };
+  }, [annotated]);
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
@@ -547,6 +583,56 @@ const ResultsPage = () => {
                 </div>
               )}
             </div>
+
+            {/* Rangli matn tahlili — qaysi jumlalar plagiat, qaysilari AI */}
+            {annotated.length > 0 && (
+              <div className="mb-8 rounded-xl border border-border p-6">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <FileText className="h-5 w-5 text-primary" />
+                    <h2 className="font-semibold">Matn tahlili</h2>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-destructive/10 px-2 py-1 text-destructive">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-destructive/60" />
+                      Plagiat ({annotationStats.plagSentences})
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-100 px-2 py-1 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-amber-400" />
+                      AI yozgan ({annotationStats.aiSentences})
+                    </span>
+                  </div>
+                </div>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  🔴 Qizil — manbalarda topilgan, 🟡 sariq — sun'iy intellekt belgilari, oddiy — original matn.
+                  Bir jumlada ikkalasi ham bo'lsa, plagiat ustun.
+                </p>
+                <div className="max-h-[480px] overflow-y-auto rounded-md border border-border bg-muted/20 p-4 text-sm leading-relaxed">
+                  {annotated.map((para, pi) => (
+                    <p key={pi} className={`mb-3 ${para.isHeading ? "font-semibold" : ""}`}>
+                      {para.sentences.map((s, si) => {
+                        const isPlag = s.sourceIndex >= 0;
+                        const isAI = (s as any).isAI && !isPlag;
+                        const className = isPlag
+                          ? "bg-destructive/15 text-destructive-foreground/80 px-1 rounded-sm border-b-2 border-destructive/40"
+                          : isAI
+                          ? "bg-amber-200/60 dark:bg-amber-500/15 px-1 rounded-sm border-b-2 border-amber-400/60"
+                          : "";
+                        return (
+                          <span
+                            key={si}
+                            className={className}
+                            title={isPlag ? `Manba: ${s.sourceTitle ?? "—"} (${s.match.toFixed(1)}%)` : isAI ? "Sun'iy intellekt yozgan ehtimoli yuqori" : undefined}
+                          >
+                            {s.text}{" "}
+                          </span>
+                        );
+                      })}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Mos kelgan jumlalar */}
             {matchedSentences.length > 0 && (
