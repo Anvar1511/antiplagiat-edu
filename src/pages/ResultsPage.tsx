@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { useLocation, Link } from "react-router-dom";
+import { useLocation, Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send, Database, BookOpen, FileText, Quote, Loader2 } from "lucide-react";
+import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send, Database, BookOpen, FileText, Quote, Loader2, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { generateCertificate, getDocTypeLabel, extractTopicFromFileName } from "@/lib/generateCertificate";
@@ -16,6 +16,7 @@ import Footer from "@/components/Footer";
 
 const ResultsPage = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const state = location.state as {
     fileName?: string;
     docType?: string;
@@ -339,11 +340,35 @@ const ResultsPage = () => {
         if (p.isHeading) return;
         total++;
         if (s.sourceIndex >= 0) plag++;
-        if (s.isAI) ai++;
+        if ((s as { isAI?: boolean }).isAI) ai++;
       });
     });
     return { plagSentences: plag, aiSentences: ai, totalSentences: total };
   }, [annotated]);
+
+  // Belgilangan (qizil+sariq) jumlalarni yig'ib, humanize uchun matn tayyorlaymiz
+  const flaggedText = useMemo(() => {
+    if (annotated.length === 0) return "";
+    const lines: string[] = [];
+    annotated.forEach((para) => {
+      if (para.isHeading) return;
+      para.sentences.forEach((s) => {
+        const isPlag = s.sourceIndex >= 0;
+        const isAI = (s as { isAI?: boolean }).isAI;
+        if (isPlag || isAI) lines.push(s.text);
+      });
+    });
+    return lines.join(" ");
+  }, [annotated]);
+
+  const flaggedWordCount = flaggedText.trim().split(/\s+/).filter(Boolean).length;
+  const flaggedPrice = Math.max(1, Math.ceil(flaggedWordCount / 1000)) * 5000;
+
+  const handleHumanizeFlagged = () => {
+    if (!flaggedText) return;
+    // /humanize sahifasiga prefill matn bilan o'tamiz
+    navigate("/humanize", { state: { prefillText: flaggedText, fromResults: true } });
+  };
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -607,6 +632,38 @@ const ResultsPage = () => {
                   🔴 Qizil — manbalarda topilgan, 🟡 sariq — sun'iy intellekt belgilari, oddiy — original matn.
                   Bir jumlada ikkalasi ham bo'lsa, plagiat ustun.
                 </p>
+
+                {/* Humanize taklif — belgilangan jumlalarni bir bosishda qayta yozish */}
+                {flaggedWordCount > 0 && (
+                  <div className="mb-4 rounded-lg border-2 border-primary/30 bg-gradient-to-br from-primary/5 to-primary/[0.02] p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex items-start gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15">
+                          <Wand2 className="h-4 w-4 text-primary" />
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-semibold">
+                            Belgilangan jumlalarni qayta yozing
+                          </h3>
+                          <p className="text-xs text-muted-foreground">
+                            {annotationStats.plagSentences} ta plagiat +{" "}
+                            {annotationStats.aiSentences} ta AI jumla ={" "}
+                            <strong>{flaggedWordCount.toLocaleString()} so'z</strong>{" "}
+                            humanizer orqali tabiiy matnga aylantiriladi.
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={handleHumanizeFlagged}
+                        className="shrink-0 gap-2"
+                      >
+                        <Wand2 className="h-4 w-4" />
+                        Humanize qilish ({flaggedPrice.toLocaleString("ru-RU")} so'm)
+                      </Button>
+                    </div>
+                  </div>
+                )}
                 <div className="max-h-[480px] overflow-y-auto rounded-md border border-border bg-muted/20 p-4 text-sm leading-relaxed">
                   {annotated.map((para, pi) => (
                     <p key={pi} className={`mb-3 ${para.isHeading ? "font-semibold" : ""}`}>
