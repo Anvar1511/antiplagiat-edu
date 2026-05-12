@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send, Database, BookOpen, FileText, Quote, Loader2, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { generateCertificate, getDocTypeLabel, extractTopicFromFileName } from "@/lib/generateCertificate";
 import { generateDetailedReport } from "@/lib/generateDetailedReport";
 import { generateShareImage } from "@/lib/generateShareImage";
@@ -57,6 +58,7 @@ const ResultsPage = () => {
   const { user } = useAuth();
   const [authorName, setAuthorName] = useState("");
   const [topic, setTopic] = useState(() => extractTopicFromFileName(state?.fileName ?? ""));
+  const [showAiOnCert, setShowAiOnCert] = useState(true);
   const [certGenerated, setCertGenerated] = useState(false);
   const [certId, setCertId] = useState("");
   const [verifyUrl, setVerifyUrl] = useState("");
@@ -123,6 +125,7 @@ const ResultsPage = () => {
         authorName: authorName.trim(),
         topic: topic.trim() || extractTopicFromFileName(state?.fileName || ""),
         modulesChecked: databasesUsed.length,
+        showAi: showAiOnCert,
       }, { skipDownload: true });
 
       // 3) Storage'ga yuklash: {user_id}/{cert_id}.pdf (public bucket)
@@ -385,6 +388,77 @@ const ResultsPage = () => {
               <p className="text-sm text-muted-foreground">{state?.fileName || "document.docx"}</p>
               <p className="text-xs text-muted-foreground mt-1">Hujjat turi: {docTypeLabel}</p>
             </div>
+
+            {/* Humanizer upsell — AI 20%+ bo'lsa keskin ogohlantirish,
+                aks holda hammasi uchun yumshoq taklif */}
+            {aiPercent >= 20 ? (
+              <div className="mb-6 rounded-xl border-2 border-amber-400 bg-gradient-to-br from-amber-50 to-orange-50 p-5 shadow-md dark:from-amber-500/10 dark:to-orange-500/10 dark:border-amber-500/40">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-500/20">
+                      <Bot className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <h3 className="font-bold text-amber-900 dark:text-amber-200">
+                          ⚠️ Yuqori AI darajasi aniqlandi
+                        </h3>
+                        <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+                          {aiPercent}%
+                        </span>
+                      </div>
+                      <p className="text-sm text-amber-900/80 dark:text-amber-200/90">
+                        Hujjatingizning <strong>{aiPercent}%</strong> qismi sun'iy intellekt tomonidan yozilgan bo'lishi mumkin.
+                        O'qituvchilar yoki tekshirgichlar (Turnitin, GPTZero) buni aniqlashi mumkin.
+                        Bizning <strong>Humanizer</strong> xizmatimiz orqali matnni tabiiy, inson yozgan ko'rinishga aylantiring.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    size="lg"
+                    onClick={() => {
+                      if (analyzedText) {
+                        navigate("/humanize", { state: { prefillText: analyzedText, fromResults: true } });
+                      } else {
+                        navigate("/humanize");
+                      }
+                    }}
+                    className="shrink-0 gap-2 bg-amber-500 hover:bg-amber-600 text-white"
+                  >
+                    <Wand2 className="h-4 w-4" />
+                    Hozir humanize qilish
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="mb-6 rounded-xl border border-primary/20 bg-primary/[0.03] p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                      <Wand2 className="h-4 w-4 text-primary" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">
+                        Matningiz juda yaxshi! Yana ham mukammal qiling
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Humanizer orqali matnga jonli, tabiiy uslub bering — kelajakdagi
+                        AI-detektorlardan ham himoyalanasiz.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => navigate("/humanize", analyzedText ? { state: { prefillText: analyzedText, fromResults: true } } : undefined)}
+                    className="shrink-0 gap-2"
+                  >
+                    <Wand2 className="h-3.5 w-3.5" />
+                    Humanizer'ga o'tish
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {/* Tekshiruv hajmi (transparency) */}
             <div className="mb-6 rounded-xl border border-primary/20 bg-primary/5 p-5">
@@ -747,6 +821,26 @@ const ResultsPage = () => {
                       <p className="mt-1 text-xs text-muted-foreground">
                         Fayl nomidan avtomatik to'ldirildi — istasangiz to'g'rilang
                       </p>
+                    </div>
+
+                    {/* AI tahlil natijasini sertifikatda ko'rsatish/yashirish */}
+                    <div className="rounded-lg border border-border bg-background p-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex-1">
+                          <label htmlFor="show-ai-cert" className="text-sm font-medium cursor-pointer">
+                            Sertifikatda AI natijasini ko'rsatish
+                          </label>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            "AIda yozilgan qismi: {aiPercent}%" qatori sertifikatda
+                            ko'rinadimi yoki yashirinadi
+                          </p>
+                        </div>
+                        <Switch
+                          id="show-ai-cert"
+                          checked={showAiOnCert}
+                          onCheckedChange={setShowAiOnCert}
+                        />
+                      </div>
                     </div>
                     <Button
                       className="w-full gap-2 bg-success hover:bg-success/90"

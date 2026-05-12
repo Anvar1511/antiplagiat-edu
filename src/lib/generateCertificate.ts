@@ -13,6 +13,7 @@ interface CertificateData {
   authorName: string;
   topic?: string;
   modulesChecked?: number;
+  showAi?: boolean; // default: true. false bo'lsa "AIda yozilgan qismi" qatori sertifikatga tushmaydi
 }
 
 const DOC_TYPE_LABELS: Record<string, string> = {
@@ -358,13 +359,18 @@ export const generateCertificate = async (
   const plagiat = 100 - data.originalityPercent;
   const modCount = data.modulesChecked && data.modulesChecked > 0 ? data.modulesChecked : 14;
 
+  const showAiRow = data.showAi !== false; // default true
   const rows: Array<[string, string, [number, number, number] | null]> = [
     ["Muallif", data.authorName, null],
     ["Ish turi", docTypeLabel, null],
     ["Mavzu", topicShort, null],
     ["Iqtiboslar", "0%", null],
-    ["AIda yozilgan qismi", `${data.aiPercent.toFixed(2)}%`,
-      data.aiPercent >= 50 ? [180, 30, 30] : data.aiPercent >= 25 ? [180, 110, 30] : [25, 110, 50]],
+    ...(showAiRow
+      ? ([
+          ["AIda yozilgan qismi", `${data.aiPercent.toFixed(2)}%`,
+            data.aiPercent >= 50 ? [180, 30, 30] : data.aiPercent >= 25 ? [180, 110, 30] : [25, 110, 50]],
+        ] as Array<[string, string, [number, number, number] | null]>)
+      : []),
     ["O'zlashtirish", `${plagiat.toFixed(2)}%`, null],
     ["Originallik", `${data.originalityPercent.toFixed(2)}%`,
       data.originalityPercent >= 70 ? [25, 110, 50] : data.originalityPercent >= 50 ? [180, 110, 30] : [180, 30, 30]],
