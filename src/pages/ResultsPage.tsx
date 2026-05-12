@@ -220,7 +220,7 @@ const ResultsPage = () => {
     }
     setGeneratingReport(true);
     try {
-      const reportId = `RPT-${Date.now().toString(36).toUpperCase()}`;
+      const reportId = state?.historyId || `RPT-${Date.now().toString(36).toUpperCase()}`;
       await generateDetailedReport({
         fileName: state?.fileName || "document.docx",
         docType: state?.docType || "other",
