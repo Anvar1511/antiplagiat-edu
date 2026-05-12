@@ -157,14 +157,14 @@ export const generateDetailedReport = async (data: DetailedReportData) => {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.setTextColor(...TEXT);
-  doc.text("Tekshiruvchi:", MX + 22, y + 4);
+  doc.text("Tekshiruvchi:", MX + 28, y + 4);
   doc.setFont("helvetica", "normal");
-  doc.text(`${data.authorName || "Ko'rsatilmagan"}`, MX + 45, y + 4);
+  doc.text(`${data.authorName || "Ko'rsatilmagan"}`, MX + 51, y + 4);
   doc.setFont("helvetica", "bold");
-  doc.text("Tashkilot:", MX + 22, y + 10);
+  doc.text("Tashkilot:", MX + 28, y + 10);
   doc.setFont("helvetica", "normal");
-  doc.text(`Hisobot "Antiplagiat-Edu.Uz" servisi tomonidan taqdim etilgan`, MX + 45, y + 10);
-  y += 22;
+  doc.text(`Hisobot "Antiplagiat-Edu.Uz" servisi tomonidan taqdim etilgan`, MX + 51, y + 10);
+  y += 28;
 
   // Two-column info block: HUJJAT vs HISOBOT
   const colW = (CW - 6) / 2;
