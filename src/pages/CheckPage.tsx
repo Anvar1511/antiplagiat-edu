@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Upload, FileText, CreditCard, ArrowRight, X, CheckCircle, Image, Loader2, Copy } from "lucide-react";
@@ -39,7 +39,20 @@ const docTypes = [
 ];
 
 const ACCEPTED_EXTENSIONS = [".pdf", ".docx", ".doc", ".ppt", ".pptx", ".odt", ".rtf", ".txt"];
-const ACCEPT_ATTR = ACCEPTED_EXTENSIONS.join(",");
+// Mobil brauzerlar (Android, iOS) ko'pincha faqat extension ro'yxatini tushunmaydi —
+// MIME turlarini ham qo'shamiz, aks holda fayl tanlash oynasida hujjatlar ko'rinmaydi.
+const ACCEPT_ATTR = [
+  ...ACCEPTED_EXTENSIONS,
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.oasis.opendocument.text",
+  "application/rtf",
+  "text/rtf",
+  "text/plain",
+].join(",");
 const MAX_ANALYSIS_TEXT_CHARS = 12000;
 const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
 const MAX_PDF_PAGES = 80; // mobil brauzerlar uchun cheklov
@@ -77,6 +90,8 @@ const CheckPage = () => {
   const [dailyCheckCount, setDailyCheckCount] = useState<number>(0);
   const [dailyCheckDate, setDailyCheckDate] = useState<string | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const receiptInputRef = useRef<HTMLInputElement | null>(null);
 
   // Plan from URL
   const planParam = searchParams.get("plan");
@@ -697,24 +712,30 @@ const CheckPage = () => {
                   onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
                   onDragLeave={() => setDragOver(false)}
                   onDrop={handleDrop}
-                  className={`rounded-2xl border-2 border-dashed p-16 text-center transition-colors ${
+                  onClick={() => fileInputRef.current?.click()}
+                  role="button"
+                  tabIndex={0}
+                  className={`rounded-2xl border-2 border-dashed p-10 sm:p-16 text-center transition-colors cursor-pointer ${
                     dragOver ? "border-primary bg-primary/5" : "border-border"
                   }`}
                 >
                   <Upload className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
                   <p className="mb-2 text-lg font-medium">Faylni bu yerga tashlang</p>
                   <p className="mb-6 text-sm text-muted-foreground">PDF, DOCX, DOC, PPT, PPTX, RTF, TXT — 50MB gacha</p>
-                  <label>
-                    <input
-                      type="file"
-                      accept={ACCEPT_ATTR}
-                      onChange={handleFileInput}
-                      className="hidden"
-                    />
-                    <Button variant="outline" className="cursor-pointer" asChild>
-                      <span>Faylni tanlash</span>
-                    </Button>
-                  </label>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept={ACCEPT_ATTR}
+                    onChange={handleFileInput}
+                    className="hidden"
+                  />
+                  <Button
+                    variant="outline"
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}
+                  >
+                    Faylni tanlash
+                  </Button>
                 </div>
               </motion.div>
             )}
@@ -1002,18 +1023,23 @@ const CheckPage = () => {
                           )}
                         </div>
                       ) : (
-                        <label className="block">
+                        <>
                           <input
+                            ref={receiptInputRef}
                             type="file"
                             accept="image/*"
                             onChange={handleReceiptUpload}
                             className="hidden"
                           />
-                          <div className="flex flex-col items-center gap-2 rounded-lg border-2 border-dashed border-border p-6 cursor-pointer hover:border-primary/30 transition-colors">
+                          <button
+                            type="button"
+                            onClick={() => receiptInputRef.current?.click()}
+                            className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed border-border p-6 cursor-pointer hover:border-primary/30 transition-colors"
+                          >
                             <Image className="h-8 w-8 text-muted-foreground" />
                             <span className="text-sm text-muted-foreground">Chek rasmini yuklash</span>
-                          </div>
-                        </label>
+                          </button>
+                        </>
                       )}
                     </div>
 
