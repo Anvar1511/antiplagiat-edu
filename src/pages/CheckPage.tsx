@@ -54,6 +54,7 @@ const ACCEPT_ATTR = [
   "text/plain",
 ].join(",");
 const MAX_ANALYSIS_TEXT_CHARS = 12000;
+const MAX_PASTE_WORDS = 10000;
 const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
 const MAX_PDF_PAGES = 80; // mobil brauzerlar uchun cheklov
 const MAX_RECEIPT_SIZE_BYTES = 8 * 1024 * 1024; // 8MB — chek rasmi
@@ -75,6 +76,8 @@ const CheckPage = () => {
   const { testMode } = useTestMode();
   const { user, loading: authLoading } = useAuth();
   const [step, setStep] = useState(0);
+  const [inputMode, setInputMode] = useState<"file" | "text">("file");
+  const [pastedText, setPastedText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [docType, setDocType] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -507,7 +510,9 @@ const CheckPage = () => {
   };
 
   const handleStartCheck = async () => {
-    if (!file || !docType) return;
+    if (!docType) return;
+    if (inputMode === "file" && !file) return;
+    if (inputMode === "text" && pastedText.trim().length < 50) return;
     if (checking) return; // guard against double-clicks
     setChecking(true);
 
@@ -537,10 +542,15 @@ const CheckPage = () => {
       };
 
       let text: string;
-      try {
+      let sourceFileName: string;
+      if (inputMode === "text") {
+        text = pastedText;
+        sourceFileName = "Qoyilgan matn.txt";
+      } else try {
         // UI ga "Tekshirilmoqda..." holatini ko'rsatish uchun nafas beramiz
         await yieldToUI();
-        text = await extractTextFromFile(file);
+        text = await extractTextFromFile(file!);
+        sourceFileName = file!.name;
       } catch (extractErr) {
         await refundCredit();
         console.error("File extract error:", extractErr);
@@ -558,7 +568,10 @@ const CheckPage = () => {
         await refundCredit();
         toast({
           title: "Xatolik",
-          description: "Fayldan yetarli matn ajratib olinmadi. Boshqa formatda urinib ko'ring.",
+          description:
+            inputMode === "text"
+              ? "Matn juda qisqa. Kamida 50 ta belgi kiriting."
+              : "Fayldan yetarli matn ajratib olinmadi. Boshqa formatda urinib ko'ring.",
           variant: "destructive",
         });
         setChecking(false);
@@ -577,7 +590,7 @@ const CheckPage = () => {
         body: {
           text: textForAnalysis,
           docType: selectedDoc?.label || "",
-          fileName: file.name,
+          fileName: sourceFileName,
         },
       });
 
@@ -625,7 +638,7 @@ const CheckPage = () => {
 
       navigate("/results", {
         state: {
-          fileName: file.name,
+          fileName: sourceFileName,
           docType,
           price: selectedDoc?.price,
           historyId: data.historyId,
@@ -700,7 +713,7 @@ const CheckPage = () => {
               </motion.div>
             )}
 
-            {/* Step 0: Upload */}
+            {/* Step 0: Upload yoki Matn kiritish */}
             {!profileLoading && step === 0 && (
               <motion.div
                 key="upload"
@@ -708,35 +721,109 @@ const CheckPage = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -16 }}
               >
-                <div
-                  onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-                  onDragLeave={() => setDragOver(false)}
-                  onDrop={handleDrop}
-                  onClick={() => fileInputRef.current?.click()}
-                  role="button"
-                  tabIndex={0}
-                  className={`rounded-2xl border-2 border-dashed p-10 sm:p-16 text-center transition-colors cursor-pointer ${
-                    dragOver ? "border-primary bg-primary/5" : "border-border"
-                  }`}
-                >
-                  <Upload className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-                  <p className="mb-2 text-lg font-medium">Faylni bu yerga tashlang</p>
-                  <p className="mb-6 text-sm text-muted-foreground">PDF, DOCX, DOC, PPT, PPTX, RTF, TXT — 50MB gacha</p>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept={ACCEPT_ATTR}
-                    onChange={handleFileInput}
-                    className="hidden"
-                  />
-                  <Button
-                    variant="outline"
+                {/* Rejim tanlash toggle */}
+                <div className="mb-4 inline-flex rounded-lg border border-border bg-muted/30 p-1">
+                  <button
                     type="button"
-                    onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}
+                    onClick={() => setInputMode("file")}
+                    className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${
+                      inputMode === "file"
+                        ? "bg-background text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
                   >
-                    Faylni tanlash
-                  </Button>
+                    Fayl yuklash
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInputMode("text")}
+                    className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${
+                      inputMode === "text"
+                        ? "bg-background text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Matn kiritish
+                  </button>
                 </div>
+
+                {inputMode === "file" ? (
+                  <div
+                    onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                    onDragLeave={() => setDragOver(false)}
+                    onDrop={handleDrop}
+                    onClick={() => fileInputRef.current?.click()}
+                    role="button"
+                    tabIndex={0}
+                    className={`rounded-2xl border-2 border-dashed p-10 sm:p-16 text-center transition-colors cursor-pointer ${
+                      dragOver ? "border-primary bg-primary/5" : "border-border"
+                    }`}
+                  >
+                    <Upload className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+                    <p className="mb-2 text-lg font-medium">Faylni bu yerga tashlang</p>
+                    <p className="mb-6 text-sm text-muted-foreground">PDF, DOCX, DOC, PPT, PPTX, RTF, TXT — 50MB gacha</p>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept={ACCEPT_ATTR}
+                      onChange={handleFileInput}
+                      className="hidden"
+                    />
+                    <Button
+                      variant="outline"
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}
+                    >
+                      Faylni tanlash
+                    </Button>
+                  </div>
+                ) : (
+                  (() => {
+                    const pastedWordCount = pastedText.trim().split(/\s+/).filter(Boolean).length;
+                    const tooLong = pastedWordCount > MAX_PASTE_WORDS;
+                    const tooShort = pastedText.trim().length > 0 && pastedText.trim().length < 50;
+                    return (
+                      <div className="rounded-2xl border-2 border-border p-5">
+                        <div className="mb-2 flex items-center justify-between">
+                          <label className="text-sm font-medium">Tekshiriladigan matn</label>
+                          <span
+                            className={`text-xs ${
+                              tooLong ? "text-destructive font-medium" :
+                              pastedWordCount > MAX_PASTE_WORDS * 0.85 ? "text-amber-500" :
+                              "text-muted-foreground"
+                            }`}
+                          >
+                            {pastedWordCount.toLocaleString()} / {MAX_PASTE_WORDS.toLocaleString()} so'z
+                          </span>
+                        </div>
+                        <textarea
+                          value={pastedText}
+                          onChange={(e) => setPastedText(e.target.value)}
+                          placeholder="Matnni shu yerga joylashtiring yoki yozing..."
+                          className="min-h-[320px] w-full resize-none rounded-md border border-border bg-background p-3 text-sm leading-relaxed focus:border-primary focus:outline-none"
+                        />
+                        {tooShort && (
+                          <p className="mt-2 text-xs text-amber-600">⚠ Kamida 50 ta belgi kerak</p>
+                        )}
+                        {tooLong && (
+                          <p className="mt-2 text-xs text-destructive">
+                            ⚠ Matn juda uzun: {pastedWordCount.toLocaleString()} so'z (maksimal {MAX_PASTE_WORDS.toLocaleString()})
+                          </p>
+                        )}
+                        <div className="mt-4 flex justify-end">
+                          <Button
+                            disabled={pastedText.trim().length < 50 || tooLong}
+                            onClick={() => setStep(1)}
+                            className="gap-2"
+                          >
+                            Davom etish
+                            <ArrowRight className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })()
+                )}
               </motion.div>
             )}
 

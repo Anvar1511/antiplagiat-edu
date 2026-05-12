@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send, Database, BookOpen, FileText, Quote, Loader2 } from "lucide-react";
@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { generateCertificate, getDocTypeLabel, extractTopicFromFileName } from "@/lib/generateCertificate";
 import { generateDetailedReport } from "@/lib/generateDetailedReport";
 import { generateShareImage } from "@/lib/generateShareImage";
+import { annotateDocument, detectAISentences } from "@/lib/detailedReportUtils";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -220,8 +221,34 @@ const ResultsPage = () => {
     }
     setGeneratingReport(true);
     try {
-      const reportId = state?.historyId || `RPT-${Date.now().toString(36).toUpperCase()}`;
-      await generateDetailedReport({
+      // QR kod ishlashi uchun batafsil hisobot ID si check_history dagi haqiqiy
+      // UUID bo'lishi kerak (avval RPT-XXX random ID ishlatardik — verify_certificate
+      // RPC uni topa olmagan va o'qituvchilarga "qalbaki" ko'ringan).
+      let reportId = state?.historyId || "";
+      if (!reportId && user) {
+        const { data: history, error: histErr } = await supabase
+          .from("check_history")
+          .insert({
+            user_id: user.id,
+            file_name: state?.fileName || "document.docx",
+            doc_type: state?.docType || "other",
+            originality_percent: originalityPercent,
+            ai_percent: aiPercent,
+            price: 0,
+            author_name: authorName.trim() || null,
+          })
+          .select("id")
+          .single();
+        if (histErr || !history) throw histErr || new Error("Yozuv yaratilmadi");
+        reportId = history.id;
+      }
+      if (!reportId) {
+        // Login bo'lmagan holatda fallback (QR ishlamaydi, lekin PDF yuklanadi)
+        reportId = `RPT-${Date.now().toString(36).toUpperCase()}`;
+      }
+
+
+      const result = await generateDetailedReport({
         fileName: state?.fileName || "document.docx",
         docType: state?.docType || "other",
         authorName: authorName.trim() || undefined,
@@ -237,22 +264,86 @@ const ResultsPage = () => {
         analyzedText,
         sources,
         matchedSentences,
-      });
+      }, { skipDownload: true });
+
+      // 1) Storage'ga yuklash — QR sahifasidan ham yuklab olish uchun
+      // (sertifikat bilan bir xil bucket, lekin -report suffiks bilan)
+      if (user && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reportId)) {
+        const reportPath = `${user.id}/${reportId}-report.pdf`;
+        const { error: upErr } = await supabase.storage
+          .from("certificates")
+          .upload(reportPath, result.blob, {
+            contentType: "application/pdf",
+            upsert: true,
+          });
+        if (upErr) {
+          console.warn("Detailed report upload failed:", upErr);
+        }
+      }
+
+      // 2) Brauzerga ham yuklab beramiz
+      const blobUrl = URL.createObjectURL(result.blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = `hisobot-${reportId}.pdf`;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(blobUrl);
+      }, 1000);
+
       toast({
         title: "Hisobot tayyor!",
-        description: "Batafsil PDF hisobot namunaga yaqin formatda yuklab olindi.",
+        description: "Batafsil PDF hisobot yuklab olindi. QR kod orqali tasdiqlash mumkin.",
       });
     } catch (e) {
       console.error("Report generation error:", e);
       toast({
         title: "Xatolik",
-        description: "Hisobot yaratishda xatolik yuz berdi.",
+        description: e instanceof Error ? e.message : "Hisobot yaratishda xatolik yuz berdi.",
         variant: "destructive",
       });
     } finally {
       setGeneratingReport(false);
     }
   };
+
+  // Rangli ko'rinish uchun matn-sentence darajasidagi tahlil
+  const annotated = useMemo(() => {
+    if (!analyzedText || analyzedText.length < 50) return [];
+    const sourceUrlToIndex = new Map<string, number>();
+    sources.forEach((s, i) => sourceUrlToIndex.set(s.url, i));
+    const paragraphs = annotateDocument(analyzedText, matchedSentences, sourceUrlToIndex);
+    // AI tekshiruv sentence-darajasida (yashirin model emas — heuristic)
+    const aiSentences = detectAISentences(analyzedText, aiPercent);
+    const aiMap = new Map<string, boolean>();
+    aiSentences.forEach((x) => aiMap.set(x.text.trim(), x.isAI));
+    return paragraphs.map((para) => ({
+      ...para,
+      sentences: para.sentences.map((sent) => ({
+        ...sent,
+        isAI: aiMap.get(sent.text.trim()) ?? false,
+      })),
+    }));
+  }, [analyzedText, matchedSentences, sources, aiPercent]);
+
+  const annotationStats = useMemo(() => {
+    if (annotated.length === 0) return { plagSentences: 0, aiSentences: 0, totalSentences: 0 };
+    let plag = 0;
+    let ai = 0;
+    let total = 0;
+    annotated.forEach((p) => {
+      p.sentences.forEach((s) => {
+        if (p.isHeading) return;
+        total++;
+        if (s.sourceIndex >= 0) plag++;
+        if (s.isAI) ai++;
+      });
+    });
+    return { plagSentences: plag, aiSentences: ai, totalSentences: total };
+  }, [annotated]);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -492,6 +583,56 @@ const ResultsPage = () => {
                 </div>
               )}
             </div>
+
+            {/* Rangli matn tahlili — qaysi jumlalar plagiat, qaysilari AI */}
+            {annotated.length > 0 && (
+              <div className="mb-8 rounded-xl border border-border p-6">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <FileText className="h-5 w-5 text-primary" />
+                    <h2 className="font-semibold">Matn tahlili</h2>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-destructive/10 px-2 py-1 text-destructive">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-destructive/60" />
+                      Plagiat ({annotationStats.plagSentences})
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-100 px-2 py-1 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-amber-400" />
+                      AI yozgan ({annotationStats.aiSentences})
+                    </span>
+                  </div>
+                </div>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  🔴 Qizil — manbalarda topilgan, 🟡 sariq — sun'iy intellekt belgilari, oddiy — original matn.
+                  Bir jumlada ikkalasi ham bo'lsa, plagiat ustun.
+                </p>
+                <div className="max-h-[480px] overflow-y-auto rounded-md border border-border bg-muted/20 p-4 text-sm leading-relaxed">
+                  {annotated.map((para, pi) => (
+                    <p key={pi} className={`mb-3 ${para.isHeading ? "font-semibold" : ""}`}>
+                      {para.sentences.map((s, si) => {
+                        const isPlag = s.sourceIndex >= 0;
+                        const isAI = (s as any).isAI && !isPlag;
+                        const className = isPlag
+                          ? "bg-destructive/15 text-destructive-foreground/80 px-1 rounded-sm border-b-2 border-destructive/40"
+                          : isAI
+                          ? "bg-amber-200/60 dark:bg-amber-500/15 px-1 rounded-sm border-b-2 border-amber-400/60"
+                          : "";
+                        return (
+                          <span
+                            key={si}
+                            className={className}
+                            title={isPlag ? `Manba: ${s.sourceTitle ?? "—"} (${s.match.toFixed(1)}%)` : isAI ? "Sun'iy intellekt yozgan ehtimoli yuqori" : undefined}
+                          >
+                            {s.text}{" "}
+                          </span>
+                        );
+                      })}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Mos kelgan jumlalar */}
             {matchedSentences.length > 0 && (

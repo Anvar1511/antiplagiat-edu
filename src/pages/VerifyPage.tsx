@@ -24,6 +24,7 @@ const VerifyPage = () => {
   const [result, setResult] = useState<VerifyResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [reportUrl, setReportUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const verify = async () => {
@@ -33,11 +34,25 @@ const VerifyPage = () => {
         return;
       }
 
+      // ID UUID formatida bo'lishi shart (eski RPT-XXX cheklarni rad qilamiz —
+      // ular hech qachon bazada bo'lmagan).
+      const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!UUID_RE.test(reportId)) {
+        setError(
+          "Hisobot ID formati noto'g'ri. Ushbu chek/sertifikat eski versiyada yaratilgan bo'lishi mumkin. Yangi sertifikatni yuklab oling.",
+        );
+        setLoading(false);
+        return;
+      }
+
       try {
         const { data, error: dbError } = await supabase
           .rpc("verify_certificate", { _id: reportId });
 
-        if (dbError) throw dbError;
+        if (dbError) {
+          console.error("verify_certificate RPC error:", dbError);
+          throw dbError;
+        }
         const row = Array.isArray(data) ? data[0] : data;
         if (!row) {
           setError("Bunday hisobot topilmadi. ID noto'g'ri yoki bekor qilingan bo'lishi mumkin.");
@@ -45,15 +60,36 @@ const VerifyPage = () => {
           const r = row as unknown as VerifyResult;
           setResult(r);
           // Sertifikat PDF havolasi (public bucket) — {user_id}/{cert_id}.pdf
-          const path = `${r.user_id}/${r.id}.pdf`;
-          const { data: pub } = supabase.storage.from("certificates").getPublicUrl(path);
-          if (pub?.publicUrl) {
-            setPdfUrl(pub.publicUrl);
+          const certPath = `${r.user_id}/${r.id}.pdf`;
+          const { data: certPub } = supabase.storage.from("certificates").getPublicUrl(certPath);
+          if (certPub?.publicUrl) {
+            // PDF haqiqatdan ham mavjudligini tekshirib qo'yamiz
+            try {
+              const head = await fetch(certPub.publicUrl, { method: "HEAD" });
+              if (head.ok) setPdfUrl(certPub.publicUrl);
+            } catch {
+              setPdfUrl(certPub.publicUrl); // fallback
+            }
+          }
+          // Batafsil hisobot PDF — {user_id}/{cert_id}-report.pdf
+          const reportPath = `${r.user_id}/${r.id}-report.pdf`;
+          const { data: reportPub } = supabase.storage.from("certificates").getPublicUrl(reportPath);
+          if (reportPub?.publicUrl) {
+            try {
+              const head = await fetch(reportPub.publicUrl, { method: "HEAD" });
+              if (head.ok) setReportUrl(reportPub.publicUrl);
+            } catch {
+              // ignore — report optional
+            }
           }
         }
       } catch (e) {
-        console.error(e);
-        setError("Tekshirishda xatolik yuz berdi.");
+        console.error("verify error:", e);
+        setError(
+          e instanceof Error
+            ? `Tekshirishda xatolik: ${e.message}`
+            : "Tekshirishda xatolik yuz berdi.",
+        );
       } finally {
         setLoading(false);
       }
@@ -180,6 +216,28 @@ const VerifyPage = () => {
                       <iframe
                         src={pdfUrl}
                         title="Sertifikat"
+                        className="w-full h-[600px] bg-white"
+                      />
+                    </div>
+                  )}
+
+                  {reportUrl && (
+                    <div className="border border-border rounded-lg overflow-hidden">
+                      <div className="bg-muted/40 px-4 py-3 flex items-center justify-between gap-3 border-b border-border">
+                        <div className="flex items-center gap-2 text-sm font-medium">
+                          <FileText className="w-4 h-4 text-primary" />
+                          Batafsil hisobot
+                        </div>
+                        <Button asChild size="sm" variant="outline" className="gap-1.5">
+                          <a href={reportUrl} download={`hisobot-${result.id}.pdf`} target="_blank" rel="noreferrer">
+                            <Download className="w-3.5 h-3.5" />
+                            Yuklab olish
+                          </a>
+                        </Button>
+                      </div>
+                      <iframe
+                        src={reportUrl}
+                        title="Batafsil hisobot"
                         className="w-full h-[600px] bg-white"
                       />
                     </div>

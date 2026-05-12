@@ -53,6 +53,92 @@ export const splitSentences = (paragraph: string): string[] => {
   return parts.map((s) => s.trim()).filter(Boolean);
 };
 
+// Heuristic per-sentence AI-likelihood (used only for UI highlighting,
+// not for the official AI score). Flags sentences with very common AI
+// transitions, mechanical clichés, or overly uniform academic phrasing.
+const AI_CLICHE_PATTERNS: RegExp[] = [
+  /\b(bundan tashqari|shuningdek|xulosa qilib aytganda|avvalo|ma'lumki|shuni ta'kidlash joizki|yuqorida aytilganlardan kelib chiqib|e'tiborga molik jihat)\b/i,
+  /\b(furthermore|moreover|additionally|in conclusion|it is worth noting|it is important to note|delve|tapestry|navigate|realm|landscape|underscore|pivotal)\b/i,
+  /\b(кроме того|более того|следует отметить|важно подчеркнуть|таким образом|в заключение|крайне важно)\b/i,
+  /\b(bo'lib hisoblanadi|hisoblanadi)\b/i,
+  /\b(muhim|various|turli xil|ko'plab|many)\b.*\b(muhim|various|turli xil|ko'plab|many)\b/i,
+];
+
+export interface AISentence {
+  text: string;
+  isAI: boolean;
+  score: number; // 0..1
+}
+
+export const detectAISentences = (
+  fullText: string,
+  overallAiPercent: number,
+): AISentence[] => {
+  const allSentences: string[] = [];
+  splitParagraphs(fullText).forEach((p) => {
+    splitSentences(p).forEach((s) => allSentences.push(s));
+  });
+
+  if (allSentences.length === 0) return [];
+
+  // For each sentence, compute a 0..1 AI-likelihood score
+  const scored = allSentences.map((s) => {
+    const wordCount = s.split(/\s+/).filter(Boolean).length;
+    let score = 0;
+
+    // 1. AI cliché matches
+    for (const re of AI_CLICHE_PATTERNS) {
+      if (re.test(s)) {
+        score += 0.45;
+        break;
+      }
+    }
+
+    // 2. Very long, comma-heavy academic sentences
+    if (wordCount > 28 && (s.match(/,/g) || []).length >= 3) score += 0.2;
+
+    // 3. Common AI-passive constructions
+    if (/\b(is|are|was|were)\s+\w+(ed|en)\s+(by|as|to)\b/i.test(s)) score += 0.15;
+
+    // 4. Mechanical Uzbek patterns
+    if (/(bo'lib hisoblanadi|hisoblanadi|bo'lib qoladi)\b/i.test(s)) score += 0.25;
+
+    // 5. Sentence-internal repetition of generic words
+    if (/\b(muhim|important|various)\b.*\b\1\b/i.test(s)) score += 0.1;
+
+    // Scale by overall AI percent (if backend says 80% AI, be more aggressive)
+    const scale = 0.5 + (overallAiPercent / 100) * 0.8;
+    score = Math.min(1, score * scale);
+
+    return { text: s, isAI: score >= 0.4, score };
+  });
+
+  // Ensure the proportion of flagged sentences roughly matches the
+  // backend's overall AI%. If we flagged way fewer, promote the
+  // highest-scoring borderline sentences. If we flagged way more,
+  // demote the lowest.
+  const flaggedCount = scored.filter((x) => x.isAI).length;
+  const targetCount = Math.round((overallAiPercent / 100) * scored.length);
+
+  if (flaggedCount < targetCount) {
+    const sorted = [...scored]
+      .map((x, i) => ({ i, score: x.score, isAI: x.isAI }))
+      .filter((x) => !x.isAI)
+      .sort((a, b) => b.score - a.score);
+    const need = Math.min(sorted.length, targetCount - flaggedCount);
+    for (let k = 0; k < need; k++) scored[sorted[k].i].isAI = true;
+  } else if (flaggedCount > targetCount + 2) {
+    const sorted = [...scored]
+      .map((x, i) => ({ i, score: x.score, isAI: x.isAI }))
+      .filter((x) => x.isAI)
+      .sort((a, b) => a.score - b.score);
+    const drop = flaggedCount - targetCount;
+    for (let k = 0; k < drop && k < sorted.length; k++) scored[sorted[k].i].isAI = false;
+  }
+
+  return scored;
+};
+
 const tokenSet = (text: string): Set<string> => {
   const t = normalize(text);
   if (!t) return new Set();

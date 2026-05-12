@@ -89,7 +89,10 @@ const buildDonutDataUrl = (originality: number): string => {
   return canvas.toDataURL("image/png");
 };
 
-export const generateDetailedReport = async (data: DetailedReportData) => {
+export const generateDetailedReport = async (
+  data: DetailedReportData,
+  options?: { skipDownload?: boolean }
+) => {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   await useUnicodeFonts(doc);
   const W = 210;
@@ -99,7 +102,11 @@ export const generateDetailedReport = async (data: DetailedReportData) => {
   const MY_BOT = 14;
   const CW = W - MX * 2;
 
-  const verifyUrl = `https://antiplagiat-edu.uz/verify/${data.reportId}`;
+  const verifyOrigin =
+    typeof window !== "undefined" && window.location?.origin
+      ? window.location.origin
+      : "https://antiplagiat-edu.uz";
+  const verifyUrl = `${verifyOrigin}/verify/${data.reportId}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
     width: 1024,
     margin: 4,
@@ -431,29 +438,31 @@ export const generateDetailedReport = async (data: DetailedReportData) => {
   }
 
   const filename = `hisobot-${data.reportId}.pdf`;
-  try {
-    const blob = doc.output("blob");
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.rel = "noopener";
-    a.target = "_blank";
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      document.body.removeChild(a);
-      // Fallback: open in new tab if download didn't trigger (in-app browsers)
-      try {
-        const ua = navigator.userAgent || "";
-        const inApp = /Telegram|Instagram|FBAN|FBAV|Line|MicroMessenger/i.test(ua);
-        if (inApp) window.open(url, "_blank");
-      } catch {}
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    }, 100);
-  } catch (e) {
-    // Last-resort fallback
-    doc.save(filename);
+  const blob = doc.output("blob");
+  if (!options?.skipDownload) {
+    try {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.rel = "noopener";
+      a.target = "_blank";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        // Fallback: open in new tab if download didn't trigger (in-app browsers)
+        try {
+          const ua = navigator.userAgent || "";
+          const inApp = /Telegram|Instagram|FBAN|FBAV|Line|MicroMessenger/i.test(ua);
+          if (inApp) window.open(url, "_blank");
+        } catch {}
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      }, 100);
+    } catch (e) {
+      // Last-resort fallback
+      doc.save(filename);
+    }
   }
-  return { reportId: data.reportId, verifyUrl };
+  return { reportId: data.reportId, verifyUrl, blob };
 };
