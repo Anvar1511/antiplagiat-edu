@@ -101,9 +101,10 @@ export const generateDetailedReport = async (data: DetailedReportData) => {
 
   const verifyUrl = `https://antiplagiat-edu.uz/verify/${data.reportId}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
-    width: 240,
-    margin: 0,
-    color: { dark: "#0a2640", light: "#ffffff" },
+    width: 512,
+    margin: 2,
+    errorCorrectionLevel: "H",
+    color: { dark: "#000000", light: "#ffffff" },
   });
   const donutDataUrl = buildDonutDataUrl(data.originalityPercent);
 
@@ -152,18 +153,18 @@ export const generateDetailedReport = async (data: DetailedReportData) => {
   y += 14;
 
   // QR + Tekshiruvchi/Tashkilot
-  doc.addImage(qrDataUrl, "PNG", MX, y, 18, 18);
+  doc.addImage(qrDataUrl, "PNG", MX, y, 24, 24);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.setTextColor(...TEXT);
-  doc.text("Tekshiruvchi:", MX + 22, y + 4);
+  doc.text("Tekshiruvchi:", MX + 28, y + 4);
   doc.setFont("helvetica", "normal");
-  doc.text(`${data.authorName || "Ko'rsatilmagan"}`, MX + 45, y + 4);
+  doc.text(`${data.authorName || "Ko'rsatilmagan"}`, MX + 51, y + 4);
   doc.setFont("helvetica", "bold");
-  doc.text("Tashkilot:", MX + 22, y + 10);
+  doc.text("Tashkilot:", MX + 28, y + 10);
   doc.setFont("helvetica", "normal");
-  doc.text(`Hisobot "Antiplagiat-Edu.Uz" servisi tomonidan taqdim etilgan`, MX + 45, y + 10);
-  y += 22;
+  doc.text(`Hisobot "Antiplagiat-Edu.Uz" servisi tomonidan taqdim etilgan`, MX + 51, y + 10);
+  y += 28;
 
   // Two-column info block: HUJJAT vs HISOBOT
   const colW = (CW - 6) / 2;
