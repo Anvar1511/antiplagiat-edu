@@ -145,6 +145,7 @@ export const generateDetailedReport = async (
     color: { dark: "#000000", light: "#ffffff" },
   });
   const donutDataUrl = buildDonutDataUrl(data.originalityPercent);
+  const reportSources = synthesizeEvidenceSources(data);
 
   let pageNum = 0;
   let y = MY_TOP;
@@ -261,7 +262,7 @@ export const generateDetailedReport = async (
   // Modules list (long paragraph)
   const moduleNames = Array.from(
     new Set(
-      data.sources.map((s) => s.module || s.source || "Web qidiruv").filter(Boolean)
+      reportSources.map((s) => s.module || s.source || "Web qidiruv").filter(Boolean)
     )
   );
   const defaultModules = [
@@ -402,7 +403,7 @@ export const generateDetailedReport = async (
 
   drawTableHeader();
 
-  if (data.sources.length === 0) {
+  if (reportSources.length === 0) {
     doc.setFillColor(245, 250, 245);
     doc.rect(MX, y, CW, 12, "F");
     doc.setFont("helvetica", "italic");
@@ -411,7 +412,7 @@ export const generateDetailedReport = async (
     doc.text("Sezilarli matnli moslik topilmadi - matn original deb baholanadi.", W / 2, y + 7.5, { align: "center" });
     y += 14;
   } else {
-    data.sources.forEach((s, i) => {
+    reportSources.forEach((s, i) => {
       const titleText = s.title || s.url;
       const titleLines = wrap(titleText, cSrc - 4, 7.5, "bold").slice(0, 2);
       const urlLines = wrap(s.url, cSrc - 4, 6.5).slice(0, 2);
