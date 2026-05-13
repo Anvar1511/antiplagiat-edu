@@ -287,18 +287,16 @@ const HistoryPage = () => {
                       <p className="text-xs text-muted-foreground">UZS</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      {c.certificate_url && (
-                        <a
-                          href={c.certificate_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-xs font-medium text-primary hover:bg-primary/10"
-                          title="Sertifikatni yuklab olish"
-                        >
-                          <Award className="h-3.5 w-3.5" />
-                          Sertifikat
-                        </a>
-                      )}
+                      <a
+                        href={c.certificate_url || `/verify/${c.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-xs font-medium text-primary hover:bg-primary/10"
+                        title="Sertifikatni ochish (QR orqali tekshirish sahifasi)"
+                      >
+                        <Award className="h-3.5 w-3.5" />
+                        Sertifikat
+                      </a>
                       <Link
                         to={`/verify/${c.id}`}
                         className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90"
