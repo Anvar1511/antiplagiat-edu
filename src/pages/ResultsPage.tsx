@@ -15,6 +15,23 @@ import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
+type ReportSource = { url: string; title?: string; source?: string; module?: string; match: number; snippet?: string };
+type ReportMatch = { sentence: string; match: number; sourceUrl: string; sourceTitle: string; module?: string };
+
+const buildEvidenceSources = (rawSources: ReportSource[], matches: ReportMatch[], plagiarismPercent: number, historyId?: string): ReportSource[] => {
+  if (rawSources.length > 0 || plagiarismPercent < 10) return rawSources;
+  return [{
+    url: `internal:analysis:${historyId || "current"}`,
+    title: "Ichki tahlil modullari bo'yicha aniqlangan moslik",
+    source: "Ichki tahlil",
+    module: "Shablon, stilometriya, obfuskatsiya yoki fingerprint modullari",
+    match: plagiarismPercent,
+    snippet: matches.length > 0
+      ? `${matches.length} ta shubhali jumla topildi.`
+      : `${plagiarismPercent}% moslik tashqi URL manbasiz ichki modullar orqali aniqlandi.`,
+  }];
+};
+
 const ResultsPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -31,8 +48,8 @@ const ResultsPage = () => {
     sentencesAnalyzed?: number;
     sourcesChecked?: number;
     databasesUsed?: string[];
-    sources?: Array<{ url: string; title?: string; source?: string; module?: string; match: number; snippet?: string }>;
-    matchedSentences?: Array<{ sentence: string; match: number; sourceUrl: string; sourceTitle: string; module?: string }>;
+    sources?: ReportSource[];
+    matchedSentences?: ReportMatch[];
     moduleBreakdown?: Array<{ module: string; hits: number; topMatch: number }>;
     extraModules?: Array<{ module: string; hits: number; topMatch: number; description: string; examples: string[] }>;
     detectedLanguage?: string;
@@ -46,8 +63,8 @@ const ResultsPage = () => {
   const sentencesAnalyzed = state?.sentencesAnalyzed ?? 0;
   const sourcesChecked = state?.sourcesChecked ?? 0;
   const databasesUsed = state?.databasesUsed ?? [];
-  const sources = state?.sources ?? [];
   const matchedSentences = state?.matchedSentences ?? [];
+  const sources = buildEvidenceSources(state?.sources ?? [], matchedSentences, plagiarismPercent, state?.historyId);
   const moduleBreakdown = state?.moduleBreakdown ?? [];
   const extraModules = state?.extraModules ?? [];
   const detectedLanguage = state?.detectedLanguage ?? "en";
@@ -640,12 +657,13 @@ const ResultsPage = () => {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {sources.map((source, i) => (
-                    <a
+                  {sources.map((source, i) => {
+                    const isInternalSource = source.url.startsWith("internal:");
+                    const SourceContainer = isInternalSource ? "div" : "a";
+                    return (
+                    <SourceContainer
                       key={i}
-                      href={source.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      {...(!isInternalSource ? { href: source.url, target: "_blank", rel: "noopener noreferrer" } : {})}
                       className="block rounded-lg border border-border p-3 hover:border-primary/50 hover:bg-secondary/30 transition-colors"
                     >
                       <div className="flex items-start justify-between gap-3 mb-2">
@@ -654,10 +672,10 @@ const ResultsPage = () => {
                             <span className="text-[10px] uppercase tracking-wide font-semibold bg-primary/10 text-primary rounded px-1.5 py-0.5">
                               {source.source || "Web"}
                             </span>
-                            <ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />
+                            {!isInternalSource && <ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />}
                           </div>
                           <p className="text-sm font-medium truncate">{source.title || source.url}</p>
-                          <p className="text-xs text-muted-foreground truncate">{source.url}</p>
+                          <p className="text-xs text-muted-foreground truncate">{isInternalSource ? source.module : source.url}</p>
                         </div>
                         <div className="text-right shrink-0">
                           <div className={`text-lg font-bold ${source.match >= 50 ? "text-destructive" : source.match >= 20 ? "text-warning" : "text-muted-foreground"}`}>
@@ -677,8 +695,8 @@ const ResultsPage = () => {
                       {source.snippet && (
                         <p className="mt-2 text-xs text-muted-foreground italic line-clamp-2">"{source.snippet}..."</p>
                       )}
-                    </a>
-                  ))}
+                    </SourceContainer>
+                  )})}
                 </div>
               )}
             </div>
@@ -780,9 +798,13 @@ const ResultsPage = () => {
                     <div key={i} className="rounded-lg border-l-4 border-warning bg-warning/5 p-3">
                       <p className="text-sm italic mb-2">"{m.sentence}"</p>
                       <div className="flex items-center justify-between text-xs">
-                        <a href={m.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline truncate flex-1 mr-2">
-                          → {m.sourceTitle}
-                        </a>
+                        {m.sourceUrl.startsWith("internal:") ? (
+                          <span className="text-primary truncate flex-1 mr-2">→ {m.sourceTitle}</span>
+                        ) : (
+                          <a href={m.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline truncate flex-1 mr-2">
+                            → {m.sourceTitle}
+                          </a>
+                        )}
                         <span className="font-semibold text-warning shrink-0">{m.match}% mos</span>
                       </div>
                     </div>
