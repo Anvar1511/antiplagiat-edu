@@ -657,12 +657,13 @@ const ResultsPage = () => {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {sources.map((source, i) => (
-                    <a
+                  {sources.map((source, i) => {
+                    const isInternalSource = source.url.startsWith("internal:");
+                    const SourceContainer = isInternalSource ? "div" : "a";
+                    return (
+                    <SourceContainer
                       key={i}
-                      href={source.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      {...(!isInternalSource ? { href: source.url, target: "_blank", rel: "noopener noreferrer" } : {})}
                       className="block rounded-lg border border-border p-3 hover:border-primary/50 hover:bg-secondary/30 transition-colors"
                     >
                       <div className="flex items-start justify-between gap-3 mb-2">
@@ -671,10 +672,10 @@ const ResultsPage = () => {
                             <span className="text-[10px] uppercase tracking-wide font-semibold bg-primary/10 text-primary rounded px-1.5 py-0.5">
                               {source.source || "Web"}
                             </span>
-                            <ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />
+                            {!isInternalSource && <ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />}
                           </div>
                           <p className="text-sm font-medium truncate">{source.title || source.url}</p>
-                          <p className="text-xs text-muted-foreground truncate">{source.url}</p>
+                          <p className="text-xs text-muted-foreground truncate">{isInternalSource ? source.module : source.url}</p>
                         </div>
                         <div className="text-right shrink-0">
                           <div className={`text-lg font-bold ${source.match >= 50 ? "text-destructive" : source.match >= 20 ? "text-warning" : "text-muted-foreground"}`}>
@@ -694,8 +695,8 @@ const ResultsPage = () => {
                       {source.snippet && (
                         <p className="mt-2 text-xs text-muted-foreground italic line-clamp-2">"{source.snippet}..."</p>
                       )}
-                    </a>
-                  ))}
+                    </SourceContainer>
+                  )})}
                 </div>
               )}
             </div>
@@ -797,9 +798,13 @@ const ResultsPage = () => {
                     <div key={i} className="rounded-lg border-l-4 border-warning bg-warning/5 p-3">
                       <p className="text-sm italic mb-2">"{m.sentence}"</p>
                       <div className="flex items-center justify-between text-xs">
-                        <a href={m.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline truncate flex-1 mr-2">
-                          → {m.sourceTitle}
-                        </a>
+                        {m.sourceUrl.startsWith("internal:") ? (
+                          <span className="text-primary truncate flex-1 mr-2">→ {m.sourceTitle}</span>
+                        ) : (
+                          <a href={m.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline truncate flex-1 mr-2">
+                            → {m.sourceTitle}
+                          </a>
+                        )}
                         <span className="font-semibold text-warning shrink-0">{m.match}% mos</span>
                       </div>
                     </div>
