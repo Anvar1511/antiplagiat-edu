@@ -89,6 +89,37 @@ const buildDonutDataUrl = (originality: number): string => {
   return canvas.toDataURL("image/png");
 };
 
+const normalizeForReport = (value: string): string =>
+  sanitize(value)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const synthesizeEvidenceSources = (data: DetailedReportData): DetailedReportData["sources"] => {
+  if (data.sources.length > 0 || data.plagiarismPercent < 10) return data.sources;
+
+  const normalizedMatches = new Set(
+    data.matchedSentences.map((m) => normalizeForReport(m.sentence)).filter(Boolean),
+  );
+  const overlapWords = data.analyzedText
+    .split(/\s+/)
+    .filter((word) => normalizedMatches.has(normalizeForReport(word)))
+    .length;
+  const evidenceNote = data.matchedSentences.length > 0
+    ? `${data.matchedSentences.length} ta shubhali jumla topildi.`
+    : `${data.plagiarismPercent.toFixed(2)}% moslik ichki modullar orqali aniqlandi.`;
+
+  return [{
+    url: `internal:analysis:${data.reportId}`,
+    title: "Ichki tahlil modullari bo'yicha aniqlangan moslik",
+    source: "Ichki tahlil",
+    module: "Shablon, stilometriya, obfuskatsiya yoki fingerprint modullari",
+    match: data.plagiarismPercent,
+    snippet: `${evidenceNote}${overlapWords > 0 ? ` Mos so'zlar: ${overlapWords}.` : ""}`,
+  }];
+};
+
 export const generateDetailedReport = async (
   data: DetailedReportData,
   options?: { skipDownload?: boolean }
