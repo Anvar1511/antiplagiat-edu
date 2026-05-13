@@ -15,6 +15,23 @@ import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
+type ReportSource = { url: string; title?: string; source?: string; module?: string; match: number; snippet?: string };
+type ReportMatch = { sentence: string; match: number; sourceUrl: string; sourceTitle: string; module?: string };
+
+const buildEvidenceSources = (rawSources: ReportSource[], matches: ReportMatch[], plagiarismPercent: number, historyId?: string): ReportSource[] => {
+  if (rawSources.length > 0 || plagiarismPercent < 10) return rawSources;
+  return [{
+    url: `internal:analysis:${historyId || "current"}`,
+    title: "Ichki tahlil modullari bo'yicha aniqlangan moslik",
+    source: "Ichki tahlil",
+    module: "Shablon, stilometriya, obfuskatsiya yoki fingerprint modullari",
+    match: plagiarismPercent,
+    snippet: matches.length > 0
+      ? `${matches.length} ta shubhali jumla topildi.`
+      : `${plagiarismPercent}% moslik tashqi URL manbasiz ichki modullar orqali aniqlandi.`,
+  }];
+};
+
 const ResultsPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -31,8 +48,8 @@ const ResultsPage = () => {
     sentencesAnalyzed?: number;
     sourcesChecked?: number;
     databasesUsed?: string[];
-    sources?: Array<{ url: string; title?: string; source?: string; module?: string; match: number; snippet?: string }>;
-    matchedSentences?: Array<{ sentence: string; match: number; sourceUrl: string; sourceTitle: string; module?: string }>;
+    sources?: ReportSource[];
+    matchedSentences?: ReportMatch[];
     moduleBreakdown?: Array<{ module: string; hits: number; topMatch: number }>;
     extraModules?: Array<{ module: string; hits: number; topMatch: number; description: string; examples: string[] }>;
     detectedLanguage?: string;
@@ -46,8 +63,8 @@ const ResultsPage = () => {
   const sentencesAnalyzed = state?.sentencesAnalyzed ?? 0;
   const sourcesChecked = state?.sourcesChecked ?? 0;
   const databasesUsed = state?.databasesUsed ?? [];
-  const sources = state?.sources ?? [];
   const matchedSentences = state?.matchedSentences ?? [];
+  const sources = buildEvidenceSources(state?.sources ?? [], matchedSentences, plagiarismPercent, state?.historyId);
   const moduleBreakdown = state?.moduleBreakdown ?? [];
   const extraModules = state?.extraModules ?? [];
   const detectedLanguage = state?.detectedLanguage ?? "en";
