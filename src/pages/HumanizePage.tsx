@@ -226,6 +226,24 @@ const HumanizePage = () => {
                           Har bir humanize — 1 ta kreditni sarflaydi (10,000 so'zgacha).
                         </div>
                       </>
+                    ) : wordsBalance > 0 ? (
+                      <>
+                        <div className="text-sm font-semibold">
+                          So'z balansi:{" "}
+                          <span className="text-primary">
+                            {wordsBalance.toLocaleString("ru-RU")}
+                          </span>{" "}
+                          so'z
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Har humanize'da matn so'z soni balansdan yechiladi.
+                          {wordCount > 0 && (
+                            <>
+                              {" "}Kerak: <strong>{wordCount.toLocaleString("ru-RU")}</strong> so'z.
+                            </>
+                          )}
+                        </div>
+                      </>
                     ) : (
                       <>
                         <div className="text-sm font-semibold">
