@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import SEO from "@/components/SEO";
 
 type Mode = "phone" | "password" | "register-otp";
 
@@ -155,6 +156,11 @@ const LoginPage = () => {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary/30 px-4">
+      <SEO
+        title="Kirish — antiplagiat-edu.uz"
+        description="Telefon raqam yoki Telegram orqali antiplagiat-edu.uz hisobingizga kiring."
+        path="/login"
+      />
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
