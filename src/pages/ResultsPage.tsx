@@ -813,12 +813,16 @@ const ResultsPage = () => {
               </div>
             )}
 
-            {originalityPercent >= 70 && (
-              <div className="mb-6 rounded-xl border-2 border-success/30 bg-success/5 p-6">
-                <Award className="mx-auto mb-2 h-8 w-8 text-success" />
-                <h3 className="font-semibold text-success mb-1 text-center">Tabriklaymiz! Sizning ishingiz tekshiruvdan o'tdi!</h3>
+            {(
+              <div className={`mb-6 rounded-xl border-2 p-6 ${originalityPercent >= 70 ? "border-success/30 bg-success/5" : "border-warning/30 bg-warning/5"}`}>
+                <Award className={`mx-auto mb-2 h-8 w-8 ${originalityPercent >= 70 ? "text-success" : "text-warning"}`} />
+                <h3 className={`font-semibold mb-1 text-center ${originalityPercent >= 70 ? "text-success" : "text-warning"}`}>
+                  {originalityPercent >= 70 ? "Tabriklaymiz! Sizning ishingiz tekshiruvdan o'tdi!" : "Sertifikat olish"}
+                </h3>
                 <p className="text-sm text-muted-foreground mb-4 text-center">
-                  Xalqaro standart bo'yicha 70% va undan yuqori originallik maqbul hisoblanadi. Sertifikatingizni bepul yuklab oling.
+                  {originalityPercent >= 70
+                    ? "Xalqaro standart bo'yicha 70% va undan yuqori originallik maqbul hisoblanadi. Sertifikatingizni bepul yuklab oling."
+                    : `Sizning originallik darajangiz ${originalityPercent}%. Sertifikatni baribir yuklab olishingiz mumkin — natijalar sertifikatda aks ettiriladi.`}
                 </p>
 
                 {!certGenerated ? (
