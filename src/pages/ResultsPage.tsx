@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import SEO from "@/components/SEO";
 
 type ReportSource = { url: string; title?: string; source?: string; module?: string; match: number; snippet?: string };
 type ReportMatch = { sentence: string; match: number; sourceUrl: string; sourceTitle: string; module?: string };
@@ -392,6 +393,11 @@ const ResultsPage = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEO
+        title="Tekshiruv natijasi — antiplagiat-edu.uz"
+        description="Plagiat va AI matn aniqlash natijalari: foiz, manbalar va rasmiy QR-sertifikat."
+        path="/results"
+      />
       <Navbar />
       <main className="flex-1 py-12">
         <div className="container max-w-3xl">
