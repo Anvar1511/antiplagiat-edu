@@ -988,28 +988,9 @@ const CheckPage = () => {
                         disabled={!user || !paymeMerchantId}
                         onClick={async () => {
                           if (!user || !paymeMerchantId) return;
-                          // Create a one-time invoice first, then build Payme checkout URL with invoice_id.
-                          const { data: invoice, error } = await supabase
-                            .from("payme_invoices")
-                            .insert({
-                              user_id: user.id,
-                              amount: PAYME_AMOUNT_TIYIN,
-                              status: "pending",
-                              plan,
-                            })
-                            .select("id")
-                            .single();
-                          if (error || !invoice) {
-                            toast({
-                              title: "Xatolik",
-                              description: "To'lov hisobini yaratib bo'lmadi. Qayta urinib ko'ring.",
-                              variant: "destructive",
-                            });
-                            return;
-                          }
-                          // Build Payme checkout URL: base64( "m=MID;ac.invoice_id=UUID;a=AMOUNT;c=CALLBACK" )
+                          // Build Payme checkout URL: base64( "m=MID;ac.user_id=UUID;a=AMOUNT;c=CALLBACK" )
                           const callback = `${window.location.origin}/check`;
-                          const raw = `m=${paymeMerchantId};ac.invoice_id=${invoice.id};a=${PAYME_AMOUNT_TIYIN};c=${callback}`;
+                          const raw = `m=${paymeMerchantId};ac.user_id=${user.id};a=${PAYME_AMOUNT_TIYIN};c=${callback}`;
                           const encoded = btoa(raw);
                           // Sandbox merchant ID → test.paycom.uz; aks holda production
                           const host = paymeSandbox ? "test.paycom.uz" : "checkout.paycom.uz";
