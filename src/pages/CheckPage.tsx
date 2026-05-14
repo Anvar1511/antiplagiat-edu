@@ -89,6 +89,7 @@ const CheckPage = () => {
   const [receiptVerified, setReceiptVerified] = useState(false);
   const [paidChecks, setPaidChecks] = useState<number>(0);
   const [paymeMerchantId, setPaymeMerchantId] = useState<string>("");
+  const [paymeSandbox, setPaymeSandbox] = useState<boolean>(false);
   const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
   const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
   const [dailyCheckCount, setDailyCheckCount] = useState<number>(0);
@@ -218,17 +219,22 @@ const CheckPage = () => {
     return () => window.removeEventListener("focus", onFocus);
   }, [user]);
 
-  // Load Payme MERCHANT_ID from app_settings (admin sets it once)
+  // Load Payme MERCHANT_ID + sandbox toggle from app_settings
   useEffect(() => {
     supabase
       .from("app_settings")
-      .select("value")
-      .eq("key", "payme_merchant_id")
-      .maybeSingle()
+      .select("key, value")
+      .in("key", ["payme_merchant_id", "payme_use_sandbox"])
       .then(({ data }) => {
-        const v = data?.value;
-        if (typeof v === "string") setPaymeMerchantId(v);
-        else if (v && typeof (v as any).id === "string") setPaymeMerchantId((v as any).id);
+        for (const row of data || []) {
+          if (row.key === "payme_merchant_id") {
+            const v = row.value;
+            if (typeof v === "string") setPaymeMerchantId(v);
+            else if (v && typeof (v as any).id === "string") setPaymeMerchantId((v as any).id);
+          } else if (row.key === "payme_use_sandbox") {
+            setPaymeSandbox(row.value === true);
+          }
+        }
       });
   }, []);
 
@@ -1005,7 +1011,9 @@ const CheckPage = () => {
                           const callback = `${window.location.origin}/check`;
                           const raw = `m=${paymeMerchantId};ac.invoice_id=${invoice.id};a=${PAYME_AMOUNT_TIYIN};c=${callback}`;
                           const encoded = btoa(raw);
-                          window.location.href = `https://checkout.paycom.uz/${encoded}`;
+                          // Sandbox merchant ID → test.paycom.uz; aks holda production
+                          const host = paymeSandbox ? "test.paycom.uz" : "checkout.paycom.uz";
+                          window.location.href = `https://${host}/${encoded}`;
                         }}
                       >
                         {paymeMerchantId

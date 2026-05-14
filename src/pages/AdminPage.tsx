@@ -116,6 +116,8 @@ const AdminPage = () => {
   const [receiptCardNumber, setReceiptCardNumber] = useState("5614 6822 0313 4871");
   const [receiptCardHolder, setReceiptCardHolder] = useState("Mavlonov Oybek");
   const [adminChatId, setAdminChatId] = useState("");
+  const [paymeMerchantId, setPaymeMerchantId] = useState("");
+  const [paymeSandbox, setPaymeSandbox] = useState(false);
   const [checks, setChecks] = useState<CheckRow[]>([]);
   const [users, setUsers] = useState<UserRow[]>([]);
   const [receiptAttempts, setReceiptAttempts] = useState<ReceiptAttemptRow[]>([]);
@@ -229,13 +231,18 @@ const AdminPage = () => {
     if (typeof holder === "string") setReceiptCardHolder(holder);
     const chat = settingsMap.get("admin_telegram_chat_id");
     if (typeof chat === "string") setAdminChatId(chat);
+    const mid = settingsMap.get("payme_merchant_id");
+    if (typeof mid === "string") setPaymeMerchantId(mid);
+    setPaymeSandbox(settingsMap.get("payme_use_sandbox") === true);
   };
 
   const saveReceiptSettings = async () => {
-    const updates = [
+    const updates: Array<{ key: string; value: unknown }> = [
       { key: "payme_card_number", value: receiptCardNumber.trim() },
       { key: "payme_card_holder", value: receiptCardHolder.trim() },
       { key: "admin_telegram_chat_id", value: adminChatId.trim() },
+      { key: "payme_merchant_id", value: paymeMerchantId.trim() },
+      { key: "payme_use_sandbox", value: paymeSandbox },
     ];
     for (const u of updates) {
       const { error } = await supabase
@@ -1207,6 +1214,41 @@ const AdminPage = () => {
                     <p className="mt-1 text-xs text-muted-foreground">
                       O'z chat ID'ingizni bilish uchun Telegram'da @userinfobot ga yozing.
                     </p>
+                  </div>
+
+                  <div className="pt-4 mt-4 border-t border-border">
+                    <h4 className="font-semibold mb-3 text-sm">Payme tulov sozlamalari</h4>
+                    <div className="space-y-3">
+                      <div>
+                        <Label>Payme Merchant ID</Label>
+                        <Input
+                          value={paymeMerchantId}
+                          onChange={(e) => setPaymeMerchantId(e.target.value)}
+                          placeholder="64f3b1a2c4d5e6f7a8b9c0d1"
+                          className="font-mono"
+                        />
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Payme kabineti → Sozlamalar → "Идентификатор кассы" (24 belgili hex string).
+                          Agar xato: "Поставщик не найден" — bu yerdagi ID noto'g'ri yoki bloklangan.
+                        </p>
+                      </div>
+                      <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-background p-3">
+                        <div className="flex-1">
+                          <Label htmlFor="payme-sandbox" className="cursor-pointer">
+                            Sandbox (test) rejimi
+                          </Label>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            Yoqilsa <code>test.paycom.uz</code> ga o'tadi (haqiqiy pul yechilmaydi).
+                            Test merchant ID bilan ishlatish uchun.
+                          </p>
+                        </div>
+                        <Switch
+                          id="payme-sandbox"
+                          checked={paymeSandbox}
+                          onCheckedChange={setPaymeSandbox}
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <Button className="mt-4" onClick={saveReceiptSettings}>Saqlash</Button>
