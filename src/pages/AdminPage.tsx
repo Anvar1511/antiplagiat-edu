@@ -247,7 +247,7 @@ const AdminPage = () => {
     for (const u of updates) {
       const { error } = await supabase
         .from("app_settings")
-        .upsert({ key: u.key, value: u.value, updated_at: new Date().toISOString() }, { onConflict: "key" });
+        .upsert({ key: u.key, value: u.value as any, updated_at: new Date().toISOString() } as any, { onConflict: "key" });
       if (error) {
         toast({
           title: "Xatolik",
