@@ -1,4 +1,5 @@
 import Navbar from "@/components/Navbar";
+import SEO from "@/components/SEO";
 import HeroSection from "@/components/HeroSection";
 import HowItWorksSection from "@/components/HowItWorksSection";
 import FeaturesSection from "@/components/FeaturesSection";
@@ -12,6 +13,11 @@ import Footer from "@/components/Footer";
 const Index = () => {
   return (
     <div className="min-h-screen">
+      <SEO
+        title="Antiplagiat va AI tekshirish onlayn — antiplagiat-edu.uz"
+        description="O'zbekistondagi №1 onlayn plagiat va AI (ChatGPT, Gemini) matn tekshirish. Kurs ishi, diplom uchun rasmiy sertifikat."
+        path="/"
+      />
       <Navbar />
       <HeroSection />
       <HowItWorksSection />

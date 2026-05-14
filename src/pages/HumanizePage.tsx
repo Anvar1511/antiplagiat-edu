@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import SEO from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -174,6 +175,11 @@ const HumanizePage = () => {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <SEO
+        title="AI Humanizer — sun'iy intellekt matnini insoniylashtirish"
+        description="ChatGPT, Gemini va Claude tomonidan yozilgan matnni AI tekshiruvidan o'tadigan tabiiy uslubga aylantiradi."
+        path="/humanize"
+      />
       <Navbar />
       <main className="flex-1">
         <section className="container py-10 md:py-14">

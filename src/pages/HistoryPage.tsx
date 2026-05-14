@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import SEO from "@/components/SEO";
 
 interface CheckRecord {
   id: string;
@@ -146,6 +147,11 @@ const HistoryPage = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEO
+        title="Profil va tekshiruvlar tarixi — antiplagiat-edu.uz"
+        description="Avvalgi plagiat va AI tekshiruvlaringizni, sertifikatlar va to'lovlar tarixini bir joyda ko'ring."
+        path="/history"
+      />
       <Navbar />
       <main className="flex-1 py-12">
         <div className="container max-w-2xl">
