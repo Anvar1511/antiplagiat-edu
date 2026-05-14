@@ -676,6 +676,11 @@ const CheckPage = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEO
+        title="Plagiat va AI tekshirish — fayl yuklang | antiplagiat-edu.uz"
+        description="PDF yoki DOCX faylni yuklang va 2 daqiqada plagiat foizi, AI matn aniqlash hamda rasmiy QR-sertifikatni oling."
+        path="/check"
+      />
       <Navbar />
       <main className="flex-1 py-12">
         <div className="container max-w-2xl">
