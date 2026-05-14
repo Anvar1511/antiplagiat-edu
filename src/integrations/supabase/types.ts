@@ -587,6 +587,10 @@ export type Database = {
         Args: { _admin_note?: string; _attempt_id: string }
         Returns: undefined
       }
+      approve_pending_receipt_service: {
+        Args: { _admin_note?: string; _attempt_id: string }
+        Returns: undefined
+      }
       consume_any_check: {
         Args: { _daily_limit?: number; _user_id: string }
         Returns: string
@@ -627,6 +631,10 @@ export type Database = {
         Returns: undefined
       }
       reject_pending_receipt: {
+        Args: { _admin_note?: string; _attempt_id: string }
+        Returns: undefined
+      }
+      reject_pending_receipt_service: {
         Args: { _admin_note?: string; _attempt_id: string }
         Returns: undefined
       }
