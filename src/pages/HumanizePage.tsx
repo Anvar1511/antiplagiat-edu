@@ -52,6 +52,7 @@ const HumanizePage = () => {
 
   // Quotas
   const [credits, setCredits] = useState(0);
+  const [wordsBalance, setWordsBalance] = useState(0);
   const [subTier, setSubTier] = useState<string | null>(null);
   const [subExpiresAt, setSubExpiresAt] = useState<string | null>(null);
   const [dailyUsed, setDailyUsed] = useState(0);
@@ -64,7 +65,10 @@ const HumanizePage = () => {
   const subActive =
     !!subTier && !!subExpiresAt && new Date(subExpiresAt) > new Date();
   const dailyRemaining = Math.max(0, DAILY_LIMIT - dailyUsed);
-  const canHumanize = isAdmin || (subActive ? dailyRemaining > 0 : credits > 0);
+  const hasWordsForText = wordCount > 0 && wordsBalance >= wordCount;
+  const canHumanize =
+    isAdmin ||
+    (subActive ? dailyRemaining > 0 : credits > 0 || hasWordsForText);
 
   // Prefill kelganda foydalanuvchiga xabar beramiz (bir martalik)
   useEffect(() => {
@@ -88,12 +92,13 @@ const HumanizePage = () => {
       const { data } = await supabase
         .from("profiles")
         .select(
-          "humanize_credits, humanize_subscription_tier, humanize_subscription_expires_at, daily_humanize_count, daily_humanize_date"
+          "humanize_credits, humanize_words_balance, humanize_subscription_tier, humanize_subscription_expires_at, daily_humanize_count, daily_humanize_date"
         )
         .eq("user_id", user.id)
         .maybeSingle();
       if (!data) return;
       setCredits(data.humanize_credits ?? 0);
+      setWordsBalance(data.humanize_words_balance ?? 0);
       setSubTier(data.humanize_subscription_tier ?? null);
       setSubExpiresAt(data.humanize_subscription_expires_at ?? null);
       // Reset daily count if date is not today (Tashkent date approximation)
@@ -219,6 +224,24 @@ const HumanizePage = () => {
                         </div>
                         <div className="text-xs text-muted-foreground">
                           Har bir humanize — 1 ta kreditni sarflaydi (10,000 so'zgacha).
+                        </div>
+                      </>
+                    ) : wordsBalance > 0 ? (
+                      <>
+                        <div className="text-sm font-semibold">
+                          So'z balansi:{" "}
+                          <span className="text-primary">
+                            {wordsBalance.toLocaleString("ru-RU")}
+                          </span>{" "}
+                          so'z
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Har humanize'da matn so'z soni balansdan yechiladi.
+                          {wordCount > 0 && (
+                            <>
+                              {" "}Kerak: <strong>{wordCount.toLocaleString("ru-RU")}</strong> so'z.
+                            </>
+                          )}
                         </div>
                       </>
                     ) : (
