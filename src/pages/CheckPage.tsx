@@ -333,12 +333,10 @@ const CheckPage = () => {
     if (!receipt) return;
     setVerifying(true);
     try {
-      // Convert receipt to base64 for AI analysis
-      const reader = new FileReader();
-      const base64 = await new Promise<string>((resolve) => {
-        reader.onload = () => resolve(reader.result as string);
-        reader.readAsDataURL(receipt);
-      });
+      // ⚡ TEZKOR: rasmni yuborishdan oldin maks 1280px ga siqamiz
+      // (JPEG q=0.75). Bu payloadni 5-10x kichraytiradi va AI vision
+      // chaqiruvini sezilarli darajada tezlashtiradi.
+      const base64 = await compressImageToDataUrl(receipt, 1280, 0.75);
 
       const selectedDoc = docTypes.find((d) => d.id === docType);
       const { data, error } = await supabase.functions.invoke("verify-receipt", {
