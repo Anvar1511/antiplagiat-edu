@@ -21,6 +21,47 @@ const PAYME_YEARLY_TIYIN = 99_700_000;     // 997,000 so'm — Ustoz PRO yillik
 const PAYME_HUMANIZE_MONTHLY_TIYIN = 19_700_000; // 197,000 so'm — Humanizer Ustoz oylik
 const TEACHER_DAILY_LIMIT = 10;
 
+// ⚡ Rasmni canvas orqali maks o'lchamga siqamiz va JPEG dataURL qaytaramiz.
+// Agar fayl PDF/heic kabi rasm emas bo'lsa — original base64'ni qaytaradi.
+async function compressImageToDataUrl(
+  file: File,
+  maxSize = 1280,
+  quality = 0.75,
+): Promise<string> {
+  const readAsDataUrl = (f: Blob) =>
+    new Promise<string>((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result as string);
+      r.onerror = reject;
+      r.readAsDataURL(f);
+    });
+
+  if (!file.type.startsWith("image/")) return readAsDataUrl(file);
+
+  try {
+    const dataUrl = await readAsDataUrl(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const im = new window.Image();
+      im.onload = () => resolve(im);
+      im.onerror = reject;
+      im.src = dataUrl;
+    });
+    const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+    if (scale >= 1 && file.size < 800_000) return dataUrl;
+    const w = Math.round(img.width * scale);
+    const h = Math.round(img.height * scale);
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return dataUrl;
+    ctx.drawImage(img, 0, 0, w, h);
+    return canvas.toDataURL("image/jpeg", quality);
+  } catch {
+    return readAsDataUrl(file);
+  }
+}
+
 // Humanizer pay-per-text: 5,000 so'm har 1,000 so'z uchun (yuqoriga yaxlitlanadi)
 const HUMANIZE_PRICE_PER_1K_SUM = 5000;
 function calcHumanizePrice(words: number): number {
