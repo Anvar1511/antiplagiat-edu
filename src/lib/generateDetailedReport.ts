@@ -1,7 +1,7 @@
 import jsPDF from "jspdf";
 import QRCode from "qrcode";
 import { getDocTypeLabel } from "./generateCertificate";
-import { formatDate, sanitize } from "./detailedReportUtils";
+import { formatDate, sanitize, annotateDocument, detectAISentences } from "./detailedReportUtils";
 import logoImg from "@/assets/antiplag-logo.png";
 import { useUnicodeFonts } from "./pdfFonts";
 
@@ -435,6 +435,132 @@ export const generateDetailedReport = async (
 
       y += rowH;
     });
+  }
+
+  // ─── ANNOTATSIYALANGAN HUJJAT — har bir jumla rangli ─────────
+  // Butun hujjat matni, har bir jumla:
+  //   qizil fon + [N]  → plagiat (N — manba raqami)
+  //   sariq fon        → AI yozgan
+  //   oddiy            → original
+  if (data.analyzedText && data.analyzedText.trim().length >= 50) {
+    newPage();
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(...NAVY_DARK);
+    doc.text("HUJJAT MATNI — BATAFSIL TAHLIL", MX, y + 4);
+    y += 9;
+
+    // Legenda
+    const legendItems: Array<[string, [number, number, number], [number, number, number]]> = [
+      ["Plagiat (manbadan olingan)", [253, 229, 229], RED_TEXT],
+      ["AI tomonidan yozilgan", [255, 244, 200], [180, 130, 20]],
+      ["Original matn", [255, 255, 255], TEXT],
+    ];
+    let lx = MX;
+    doc.setFontSize(7.5);
+    for (const [label, bg, fg] of legendItems) {
+      doc.setFillColor(...bg);
+      doc.setDrawColor(...BORDER);
+      doc.setLineWidth(0.2);
+      doc.rect(lx, y - 2.6, 4, 3.4, "FD");
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...fg);
+      doc.text(label, lx + 5.5, y);
+      lx += doc.getTextWidth(label) + 16;
+    }
+    y += 7;
+    doc.setDrawColor(...BORDER);
+    doc.setLineWidth(0.2);
+    doc.line(MX, y - 2, W - MX, y - 2);
+
+    // Sentence-level tahlil
+    const sourceUrlToIndex = new Map<string, number>();
+    data.sources.forEach((s, i) => sourceUrlToIndex.set(s.url, i));
+    const paragraphs = annotateDocument(data.analyzedText, data.matchedSentences, sourceUrlToIndex);
+    const aiSentences = detectAISentences(data.analyzedText, data.aiPercent);
+    const aiMap = new Map<string, boolean>();
+    aiSentences.forEach((s) => aiMap.set(s.text.trim(), s.isAI));
+
+    const FS = 8.5;       // font size
+    const LH = 4.4;       // line height
+    const RED_HL: [number, number, number] = [253, 229, 229];
+    const YEL_HL: [number, number, number] = [255, 244, 200];
+
+    let x = MX;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(FS);
+
+    const placeWord = (
+      word: string,
+      bg: [number, number, number] | null,
+      fg: [number, number, number],
+    ) => {
+      const ww = doc.getTextWidth(word + " ");
+      if (x + ww > W - MX) {
+        x = MX;
+        y += LH;
+        if (y > H - MY_BOT) {
+          newPage();
+          x = MX;
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(FS);
+        }
+      }
+      if (bg) {
+        doc.setFillColor(...bg);
+        doc.rect(x - 0.4, y - FS * 0.32, ww, LH, "F");
+      }
+      doc.setTextColor(...fg);
+      doc.text(word, x, y);
+      x += ww;
+    };
+
+    for (const para of paragraphs) {
+      // Yangi paragraf — qatorni tashlash
+      if (x > MX) {
+        x = MX;
+        y += LH;
+      }
+      y += 1.8;
+      if (y > H - MY_BOT) {
+        newPage();
+        x = MX;
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(FS);
+      }
+
+      if (para.isHeading) {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(FS + 0.5);
+        doc.setTextColor(...NAVY_DARK);
+        const hLines = doc.splitTextToSize(sanitize(para.raw), W - MX * 2) as string[];
+        for (const hl of hLines) {
+          if (y > H - MY_BOT) { newPage(); }
+          doc.text(hl, MX, y);
+          y += LH;
+        }
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(FS);
+        x = MX;
+        continue;
+      }
+
+      for (const sent of para.sentences) {
+        const isPlag = sent.sourceIndex >= 0;
+        const isAI = !isPlag && (aiMap.get(sent.text.trim()) ?? false);
+        const bg = isPlag ? RED_HL : isAI ? YEL_HL : null;
+        const fg: [number, number, number] = isPlag ? RED_TEXT : TEXT;
+        const words = sanitize(sent.text).split(/\s+/).filter(Boolean);
+        for (const w of words) placeWord(w, bg, fg);
+        // Plagiat jumla oxiriga manba raqami
+        if (isPlag) {
+          doc.setFont("helvetica", "bold");
+          placeWord(`[${sent.sourceIndex + 1}]`, null, RED_TEXT);
+          doc.setFont("helvetica", "normal");
+        }
+      }
+    }
+    y += LH;
   }
 
   const filename = `hisobot-${data.reportId}.pdf`;
