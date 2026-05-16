@@ -377,7 +377,7 @@ const CheckPage = () => {
       // ⚡ TEZKOR: rasmni yuborishdan oldin maks 1280px ga siqamiz
       // (JPEG q=0.75). Bu payloadni 5-10x kichraytiradi va AI vision
       // chaqiruvini sezilarli darajada tezlashtiradi.
-      const base64 = await compressImageToDataUrl(receipt, 1280, 0.75);
+      const base64 = await compressImageToDataUrl(receipt, 2000, 0.92);
 
       const selectedDoc = docTypes.find((d) => d.id === docType);
       const { data, error } = await supabase.functions.invoke("verify-receipt", {
