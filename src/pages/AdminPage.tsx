@@ -719,6 +719,112 @@ const AdminPage = () => {
       : rows;
   }, [adminGrants, paymePayments, receiptAttempts, users, historySearch]);
 
+  // ── Next-level dashboard metrics ──────────────────────────────
+  const dashboard = useMemo(() => {
+    const now = Date.now();
+    const dayMs = 86400000;
+    const isActive = (e: string | null) => !!e && new Date(e).getTime() > now;
+
+    // Revenue manbalari
+    const checkRevenue = checks.reduce((s, c) => s + (c.price || 0), 0);
+    const paymeRevenue = paymePayments
+      .filter((p) => p.state === 2)
+      .reduce((s, p) => s + Math.round(p.amount / 100), 0);
+    const cardRevenue = receiptAttempts
+      .filter((r) => r.status === "approved")
+      .reduce((s, r) => s + Number(r.expected_amount || 0), 0);
+    const adminGrantCount = adminGrants.filter((g) => g.action.startsWith("grant_")).length;
+
+    // 14 kunlik faollik
+    const days: Array<{ label: string; checks: number; revenue: number }> = [];
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(now - i * dayMs);
+      d.setHours(0, 0, 0, 0);
+      const start = d.getTime();
+      const end = start + dayMs;
+      const dayChecks = checks.filter((c) => {
+        const t = new Date(c.created_at).getTime();
+        return t >= start && t < end;
+      });
+      days.push({
+        label: `${d.getDate()}/${d.getMonth() + 1}`,
+        checks: dayChecks.length,
+        revenue: dayChecks.reduce((s, c) => s + (c.price || 0), 0),
+      });
+    }
+    const maxDayChecks = Math.max(1, ...days.map((d) => d.checks));
+
+    // O'rtacha originallik / AI
+    const withOrig = checks.filter((c) => c.originality_percent != null);
+    const avgOrig = withOrig.length
+      ? Math.round(withOrig.reduce((s, c) => s + (c.originality_percent || 0), 0) / withOrig.length)
+      : 0;
+    const withAi = checks.filter((c) => c.ai_percent != null);
+    const avgAi = withAi.length
+      ? Math.round(withAi.reduce((s, c) => s + (c.ai_percent || 0), 0) / withAi.length)
+      : 0;
+
+    // Faol obunalar
+    const activeYearly = users.filter((u) => u.subscription_tier === "yearly" && isActive(u.subscription_expires_at)).length;
+    const activeTeacher = users.filter((u) => u.subscription_tier === "teacher" && isActive(u.subscription_expires_at)).length;
+    const activeHumanizer = users.filter((u) => isActive(u.humanize_subscription_expires_at)).length;
+    const totalActiveSubs = activeYearly + activeTeacher + activeHumanizer;
+
+    // Bugun vs kecha
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayChecksCount = checks.filter((c) => new Date(c.created_at) >= todayStart).length;
+    const ydayChecksCount = checks.filter((c) => {
+      const t = new Date(c.created_at).getTime();
+      return t >= todayStart.getTime() - dayMs && t < todayStart.getTime();
+    }).length;
+    const todayRevenue = checks
+      .filter((c) => new Date(c.created_at) >= todayStart)
+      .reduce((s, c) => s + (c.price || 0), 0);
+
+    // Kreditlar balansi
+    const totalPaidChecks = users.reduce((s, u) => s + (u.paid_checks || 0), 0);
+    const totalHumanizeCredits = users.reduce((s, u) => s + (u.humanize_credits || 0), 0);
+
+    // So'nggi 7 kun yangi foydalanuvchilar
+    const newUsers7d = users.filter((u) => new Date(u.created_at).getTime() > now - 7 * dayMs).length;
+
+    return {
+      checkRevenue, paymeRevenue, cardRevenue, adminGrantCount,
+      days, maxDayChecks, avgOrig, avgAi,
+      activeYearly, activeTeacher, activeHumanizer, totalActiveSubs,
+      todayChecksCount, ydayChecksCount, todayRevenue,
+      totalPaidChecks, totalHumanizeCredits, newUsers7d,
+    };
+  }, [checks, users, receiptAttempts, paymePayments, adminGrants]);
+
+  // So'nggi faollik tasmasi (oxirgi 12 ta hodisa)
+  const recentActivity = useMemo(() => {
+    const phoneOf = new Map(users.map((u) => [u.user_id, u.phone || u.user_id]));
+    type Ev = { key: string; icon: string; text: string; sub: string; at: string };
+    const evs: Ev[] = [];
+    for (const c of checks.slice(0, 30)) {
+      evs.push({
+        key: `c-${c.id}`,
+        icon: "🔍",
+        text: `Tekshiruv — ${c.originality_percent ?? "—"}% originallik`,
+        sub: phoneOf.get(c.user_id) || "—",
+        at: c.created_at,
+      });
+    }
+    for (const h of historyRows.slice(0, 30)) {
+      evs.push({
+        key: h.key,
+        icon: h.kind === "grant" ? "🎁" : "💳",
+        text: `${h.label} — ${h.detail}`,
+        sub: h.phone,
+        at: h.createdAt,
+      });
+    }
+    evs.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+    return evs.slice(0, 12);
+  }, [checks, historyRows, users]);
+
   const filteredUsers = useMemo(() => {
     const now = Date.now();
     const isActive = (expires: string | null) => !!expires && new Date(expires).getTime() > now;
@@ -801,7 +907,24 @@ const AdminPage = () => {
           </div>
 
           {tab === "stats" && (
-            <div className="space-y-4">
+            <div className="space-y-5">
+              {/* Diqqat talab qiladigan ishlar */}
+              {pendingReceiptsCount > 0 && (
+                <button
+                  onClick={() => setTab("receipts")}
+                  className="flex w-full items-center gap-3 rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-left dark:bg-amber-500/10"
+                >
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/20 text-lg">⚠️</span>
+                  <div className="flex-1">
+                    <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                      {pendingReceiptsCount} ta chek qo'lda tekshirishni kutmoqda
+                    </p>
+                    <p className="text-xs text-amber-800/70 dark:text-amber-300/70">Bosing → Cheklar bo'limi</p>
+                  </div>
+                </button>
+              )}
+
+              {/* Davr tanlash */}
               <div className="flex flex-wrap gap-2">
                 {([
                   { id: "day", label: "Kunlik" },
@@ -822,42 +945,146 @@ const AdminPage = () => {
                   </button>
                 ))}
               </div>
-              {(() => null)()}
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <StatCard label="Foydalanuvchilar" value={stats.totalUsers} icon={Users} />
-                <StatCard label={`Tekshiruvlar (${periodLabel})`} value={periodStats.checksCount} icon={FileCheck} />
-                <StatCard label={`Yangi foydalanuvchilar (${periodLabel})`} value={periodStats.newUsers} icon={Users} />
-                <StatCard label={`Daromad (${periodLabel})`} value={`${periodStats.revenue.toLocaleString()} so'm`} icon={DollarSign} />
-              </div>
+
+              {/* Asosiy KPI */}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <StatCard
-                  label="Faol Ustoz PRO"
-                  value={users.filter((u) => u.subscription_tier === "yearly" && u.subscription_expires_at && new Date(u.subscription_expires_at) > new Date()).length}
-                  icon={Crown}
+                  label={`Daromad (${periodLabel})`}
+                  value={`${periodStats.revenue.toLocaleString()} so'm`}
+                  icon={DollarSign}
+                  accent="green"
+                  hint={`Jami: ${stats.totalRevenue.toLocaleString()} so'm`}
                 />
                 <StatCard
-                  label="Faol Ustoz oylik"
-                  value={users.filter((u) => u.subscription_tier === "teacher" && u.subscription_expires_at && new Date(u.subscription_expires_at) > new Date()).length}
-                  icon={Sparkles}
-                />
-                <StatCard
-                  label="Faol Humanizer"
-                  value={users.filter((u) => u.humanize_subscription_tier && u.humanize_subscription_expires_at && new Date(u.humanize_subscription_expires_at) > new Date()).length}
-                  icon={Wand2}
-                />
-                <StatCard
-                  label="To'langan kreditlar"
-                  value={users.reduce((s, u) => s + (u.paid_checks || 0), 0)}
+                  label={`Tekshiruvlar (${periodLabel})`}
+                  value={periodStats.checksCount}
                   icon={FileCheck}
+                  accent="blue"
+                  trend={{
+                    dir: dashboard.todayChecksCount > dashboard.ydayChecksCount ? "up"
+                      : dashboard.todayChecksCount < dashboard.ydayChecksCount ? "down" : "flat",
+                    text: `Bugun ${dashboard.todayChecksCount}, kecha ${dashboard.ydayChecksCount}`,
+                  }}
+                />
+                <StatCard
+                  label="Foydalanuvchilar"
+                  value={stats.totalUsers}
+                  icon={Users}
+                  accent="purple"
+                  hint={`So'nggi 7 kun: +${dashboard.newUsers7d}`}
+                />
+                <StatCard
+                  label="Faol obunalar"
+                  value={dashboard.totalActiveSubs}
+                  icon={Crown}
+                  accent="amber"
+                  hint={`PRO ${dashboard.activeYearly} · Ustoz ${dashboard.activeTeacher} · Humanizer ${dashboard.activeHumanizer}`}
                 />
               </div>
-              <div className="rounded-lg border border-border bg-card p-4">
-                <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Umumiy ko'rsatkichlar (jami)</h3>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="text-sm"><span className="text-muted-foreground">Jami tekshiruvlar:</span> <span className="font-semibold">{stats.totalChecks}</span></div>
-                  <div className="text-sm"><span className="text-muted-foreground">Jami daromad:</span> <span className="font-semibold">{stats.totalRevenue.toLocaleString()} so'm</span></div>
-                  <div className="text-sm"><span className="text-muted-foreground">Bugungi tekshiruvlar:</span> <span className="font-semibold">{stats.todayChecks}</span></div>
+
+              {/* 14 kunlik faollik grafigi */}
+              <div className="rounded-xl border border-border bg-card p-5">
+                <h3 className="mb-4 text-sm font-semibold">So'nggi 14 kun — tekshiruvlar</h3>
+                <div className="flex items-end gap-1.5" style={{ height: 130 }}>
+                  {dashboard.days.map((d) => (
+                    <div key={d.label} className="flex flex-1 flex-col items-center gap-1">
+                      <span className="text-[10px] font-medium text-muted-foreground">{d.checks || ""}</span>
+                      <div
+                        className="w-full rounded-t bg-primary/80 transition-all hover:bg-primary"
+                        style={{ height: `${Math.max(2, (d.checks / dashboard.maxDayChecks) * 95)}px` }}
+                        title={`${d.label}: ${d.checks} ta tekshiruv, ${d.revenue.toLocaleString()} so'm`}
+                      />
+                      <span className="text-[9px] text-muted-foreground">{d.label}</span>
+                    </div>
+                  ))}
                 </div>
+              </div>
+
+              {/* Daromad taqsimoti + sifat ko'rsatkichlari */}
+              <div className="grid gap-4 lg:grid-cols-2">
+                <div className="rounded-xl border border-border bg-card p-5">
+                  <h3 className="mb-3 text-sm font-semibold">Daromad manbalari (jami)</h3>
+                  <div className="space-y-3">
+                    {[
+                      { label: "Tekshiruvlardan", value: dashboard.checkRevenue, color: "bg-emerald-500" },
+                      { label: "Payme to'lovlari", value: dashboard.paymeRevenue, color: "bg-sky-500" },
+                      { label: "Karta cheklari", value: dashboard.cardRevenue, color: "bg-purple-500" },
+                    ].map((r) => {
+                      const max = Math.max(1, dashboard.checkRevenue, dashboard.paymeRevenue, dashboard.cardRevenue);
+                      return (
+                        <div key={r.label}>
+                          <div className="mb-1 flex justify-between text-xs">
+                            <span className="text-muted-foreground">{r.label}</span>
+                            <span className="font-semibold">{r.value.toLocaleString()} so'm</span>
+                          </div>
+                          <div className="h-2 overflow-hidden rounded-full bg-muted">
+                            <div className={`h-full ${r.color}`} style={{ width: `${(r.value / max) * 100}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    🎁 Admin bepul bergan: {dashboard.adminGrantCount} ta (daromadga kirmaydi)
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-border bg-card p-5">
+                  <h3 className="mb-3 text-sm font-semibold">O'rtacha sifat ko'rsatkichlari</h3>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="text-center">
+                      <div className="relative mx-auto mb-2 flex h-20 w-20 items-center justify-center rounded-full"
+                        style={{ background: `conic-gradient(rgb(16 185 129) ${dashboard.avgOrig * 3.6}deg, rgb(229 231 235) 0deg)` }}>
+                        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-card text-lg font-bold">
+                          {dashboard.avgOrig}%
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground">O'rtacha originallik</p>
+                    </div>
+                    <div className="text-center">
+                      <div className="relative mx-auto mb-2 flex h-20 w-20 items-center justify-center rounded-full"
+                        style={{ background: `conic-gradient(rgb(244 63 94) ${dashboard.avgAi * 3.6}deg, rgb(229 231 235) 0deg)` }}>
+                        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-card text-lg font-bold">
+                          {dashboard.avgAi}%
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground">O'rtacha AI</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
+                    <div className="rounded-lg bg-muted/50 p-2">
+                      <p className="text-muted-foreground">Tekshiruv krediti</p>
+                      <p className="font-bold">{dashboard.totalPaidChecks} ta</p>
+                    </div>
+                    <div className="rounded-lg bg-muted/50 p-2">
+                      <p className="text-muted-foreground">Humanize krediti</p>
+                      <p className="font-bold">{dashboard.totalHumanizeCredits} ta</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* So'nggi faollik tasmasi */}
+              <div className="rounded-xl border border-border bg-card p-5">
+                <h3 className="mb-3 text-sm font-semibold">So'nggi faollik</h3>
+                {recentActivity.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Hozircha hodisa yo'q</p>
+                ) : (
+                  <div className="space-y-2">
+                    {recentActivity.map((e) => (
+                      <div key={e.key} className="flex items-center gap-3 border-b border-border/50 pb-2 last:border-0">
+                        <span className="text-base">{e.icon}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm">{e.text}</p>
+                          <p className="text-xs text-muted-foreground">{e.sub}</p>
+                        </div>
+                        <span className="whitespace-nowrap text-xs text-muted-foreground">
+                          {new Date(e.at).toLocaleString("uz-UZ", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1542,15 +1769,54 @@ const ReceiptCard = ({
   );
 };
 
-const StatCard = ({ label, value, icon: Icon }: { label: string; value: string | number; icon: React.ElementType }) => (
-  <div className="rounded-xl border border-border p-6">
-    <div className="flex items-center justify-between mb-2">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <Icon className="h-4 w-4 text-muted-foreground" />
+const ACCENTS: Record<string, { bar: string; icon: string; soft: string }> = {
+  primary: { bar: "bg-primary", icon: "text-primary", soft: "bg-primary/10" },
+  green: { bar: "bg-emerald-500", icon: "text-emerald-600", soft: "bg-emerald-500/10" },
+  amber: { bar: "bg-amber-500", icon: "text-amber-600", soft: "bg-amber-500/10" },
+  blue: { bar: "bg-sky-500", icon: "text-sky-600", soft: "bg-sky-500/10" },
+  purple: { bar: "bg-purple-500", icon: "text-purple-600", soft: "bg-purple-500/10" },
+  rose: { bar: "bg-rose-500", icon: "text-rose-600", soft: "bg-rose-500/10" },
+};
+
+const StatCard = ({
+  label,
+  value,
+  icon: Icon,
+  accent = "primary",
+  hint,
+  trend,
+}: {
+  label: string;
+  value: string | number;
+  icon: React.ElementType;
+  accent?: keyof typeof ACCENTS;
+  hint?: string;
+  trend?: { dir: "up" | "down" | "flat"; text: string };
+}) => {
+  const a = ACCENTS[accent] || ACCENTS.primary;
+  return (
+    <div className="relative overflow-hidden rounded-xl border border-border bg-card p-5">
+      <div className={`absolute left-0 top-0 h-full w-1 ${a.bar}`} />
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-sm text-muted-foreground">{label}</span>
+        <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${a.soft}`}>
+          <Icon className={`h-4 w-4 ${a.icon}`} />
+        </span>
+      </div>
+      <p className="text-2xl font-bold">{value}</p>
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+      {trend && (
+        <p
+          className={`mt-1 text-xs font-medium ${
+            trend.dir === "up" ? "text-emerald-600" : trend.dir === "down" ? "text-rose-600" : "text-muted-foreground"
+          }`}
+        >
+          {trend.dir === "up" ? "▲" : trend.dir === "down" ? "▼" : "—"} {trend.text}
+        </p>
+      )}
     </div>
-    <p className="text-2xl font-bold">{value}</p>
-  </div>
-);
+  );
+};
 
 const daysLeft = (expiresAt: string | null): number | null => {
   if (!expiresAt) return null;
