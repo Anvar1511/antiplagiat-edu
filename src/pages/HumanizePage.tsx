@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -10,6 +10,10 @@ import {
   AlertTriangle,
   ShieldCheck,
   ArrowRight,
+  Upload,
+  FileText,
+  FileDown,
+  X,
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -24,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -44,12 +49,27 @@ const HumanizePage = () => {
   const location = useLocation();
   const prefill = (location.state as { prefillText?: string; fromResults?: boolean } | null) ?? null;
 
-  const [input, setInput] = useState(prefill?.prefillText ?? "");
-  const [output, setOutput] = useState("");
+  // Shared controls
   const [language, setLanguage] = useState<string>("uz");
   const [style, setStyle] = useState<string>("akademik");
+
+  // Text mode
+  const [input, setInput] = useState(prefill?.prefillText ?? "");
+  const [output, setOutput] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  // File mode
+  const [activeTab, setActiveTab] = useState<string>("text");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [fileBusy, setFileBusy] = useState(false);
+  const [fileResult, setFileResult] = useState<{
+    fileBase64: string;
+    fileName: string;
+    wordCount: number;
+  } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [dragOver, setDragOver] = useState(false);
 
   // Quotas
   const [credits, setCredits] = useState(0);
@@ -67,11 +87,15 @@ const HumanizePage = () => {
     !!subTier && !!subExpiresAt && new Date(subExpiresAt) > new Date();
   const dailyRemaining = Math.max(0, DAILY_LIMIT - dailyUsed);
   const hasWordsForText = wordCount > 0 && wordsBalance >= wordCount;
-  const canHumanize =
+  const canHumanizeText =
     isAdmin ||
     (subActive ? dailyRemaining > 0 : credits > 0 || hasWordsForText);
 
-  // Prefill kelganda foydalanuvchiga xabar beramiz (bir martalik)
+  const canHumanizeFile =
+    isAdmin ||
+    (subActive ? dailyRemaining > 0 : credits > 0 || wordsBalance > 0);
+
+  // Prefill kelganda xabar
   useEffect(() => {
     if (prefill?.fromResults && prefill?.prefillText) {
       toast.info("Tekshiruvdagi belgilangan jumlalar bu yerga ko'chirildi", {
@@ -102,7 +126,6 @@ const HumanizePage = () => {
       setWordsBalance(data.humanize_words_balance ?? 0);
       setSubTier(data.humanize_subscription_tier ?? null);
       setSubExpiresAt(data.humanize_subscription_expires_at ?? null);
-      // Reset daily count if date is not today (Tashkent date approximation)
       const today = new Date().toISOString().slice(0, 10);
       if (data.daily_humanize_date === today) {
         setDailyUsed(data.daily_humanize_count ?? 0);
@@ -112,6 +135,7 @@ const HumanizePage = () => {
     })();
   }, [user]);
 
+  // ─── Text mode handlers ───
   const onHumanize = async () => {
     if (input.trim().length < 50) {
       toast.error("Matn juda qisqa (kamida 50 ta belgi)");
@@ -121,7 +145,7 @@ const HumanizePage = () => {
       toast.error(`Matn juda uzun: ${wordCount.toLocaleString()}/${MAX_WORDS.toLocaleString()} so'z`);
       return;
     }
-    if (!canHumanize) {
+    if (!canHumanizeText) {
       toast.error("Humanize huquqingiz tugagan. Tarif sotib oling.");
       return;
     }
@@ -147,7 +171,6 @@ const HumanizePage = () => {
         return;
       }
       setOutput(result);
-      // Decrement local quotas
       if (subActive) {
         setDailyUsed((c) => c + 1);
       } else {
@@ -171,6 +194,131 @@ const HumanizePage = () => {
     } catch {
       toast.error("Nusxa olishda xato");
     }
+  };
+
+  // ─── File mode handlers ───
+  const handleFileSelect = (file: File | null) => {
+    if (!file) return;
+    const validTypes = [
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "text/plain",
+    ];
+    const validExt = file.name.toLowerCase().endsWith(".docx") ||
+      file.name.toLowerCase().endsWith(".txt");
+    if (!validTypes.includes(file.type) && !validExt) {
+      toast.error("Faqat .docx va .txt fayllar qo'llab-quvvatlanadi");
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error("Fayl hajmi 20MB dan oshmasligi kerak");
+      return;
+    }
+    setSelectedFile(file);
+    setFileResult(null);
+  };
+
+  const onDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+    const file = e.dataTransfer.files?.[0] ?? null;
+    handleFileSelect(file);
+  };
+
+  const onDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(true);
+  };
+
+  const onDragLeave = () => setDragOver(false);
+
+  const onHumanizeFile = async () => {
+    if (!selectedFile) return;
+    if (!canHumanizeFile) {
+      toast.error("Humanize huquqingiz tugagan. Tarif sotib oling.");
+      return;
+    }
+
+    setFileBusy(true);
+    setFileResult(null);
+
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const result = (e.target?.result as string) ?? "";
+          const base64Content = result.split(",")[1] ?? "";
+          resolve(base64Content);
+        };
+        reader.onerror = () => reject(new Error("Fayl o'qishda xato"));
+        reader.readAsDataURL(selectedFile);
+      });
+
+      const { data, error } = await supabase.functions.invoke("humanize-document", {
+        body: {
+          fileBase64: base64,
+          fileName: selectedFile.name,
+          fileType: selectedFile.type,
+          language,
+          style,
+        },
+      });
+
+      if (error) {
+        const msg = (error as { message?: string }).message || "Xato yuz berdi";
+        toast.error(msg);
+        return;
+      }
+      if ((data as { error?: string })?.error) {
+        toast.error((data as { error: string }).error);
+        return;
+      }
+
+      const result = data as {
+        fileBase64: string;
+        fileName: string;
+        wordCount: number;
+      };
+      if (!result?.fileBase64) {
+        toast.error("Fayl humanize qilishda xato yuz berdi");
+        return;
+      }
+
+      setFileResult(result);
+      if (subActive) {
+        setDailyUsed((c) => c + 1);
+      } else {
+        setCredits((c) => Math.max(0, c - 1));
+      }
+      toast.success(
+        `Fayl humanize qilindi: ${result.wordCount.toLocaleString()} so'z`
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Xato yuz berdi");
+    } finally {
+      setFileBusy(false);
+    }
+  };
+
+  const onDownloadResult = () => {
+    if (!fileResult) return;
+    const mime = fileResult.fileName.toLowerCase().endsWith(".docx")
+      ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      : "text/plain";
+    const byteChars = atob(fileResult.fileBase64);
+    const byteNumbers = new Array(byteChars.length);
+    for (let i = 0; i < byteChars.length; i++) {
+      byteNumbers[i] = byteChars.charCodeAt(i);
+    }
+    const byteArray = new Uint8Array(byteNumbers);
+    const blob = new Blob([byteArray], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileResult.fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -242,12 +390,7 @@ const HumanizePage = () => {
                           so'z
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          Har humanize'da matn so'z soni balansdan yechiladi.
-                          {wordCount > 0 && (
-                            <>
-                              {" "}Kerak: <strong>{wordCount.toLocaleString("ru-RU")}</strong> so'z.
-                            </>
-                          )}
+                          Matn so'z soni balansdan yechiladi.
                         </div>
                       </>
                     ) : (
@@ -256,13 +399,13 @@ const HumanizePage = () => {
                           Tarif: <span className="text-primary">5,000 so'm / 1,000 so'z</span>
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          Matnni yuklang — narx avtomatik hisoblanadi (yuqoriga 1,000 so'zgacha yaxlitlanadi).
+                          Matnni yuklang — narx avtomatik hisoblanadi.
                         </div>
                       </>
                     )}
                   </div>
                 </div>
-                {!canHumanize && (
+                {!canHumanizeText && activeTab === "text" && (
                   <Link
                     to={
                       wordCount > 0 && wordCount <= MAX_WORDS
@@ -274,6 +417,14 @@ const HumanizePage = () => {
                       {wordCount > 0 && wordCount <= MAX_WORDS
                         ? `${calcHumanizePrice(wordCount).toLocaleString("ru-RU")} so'mga to'lash`
                         : "Tarif sotib olish"}
+                      <ArrowRight className="ml-1 h-4 w-4" />
+                    </Button>
+                  </Link>
+                )}
+                {!canHumanizeFile && activeTab === "file" && (
+                  <Link to="/check?plan=humanize-single&words=1000">
+                    <Button size="sm">
+                      Tarif sotib olish
                       <ArrowRight className="ml-1 h-4 w-4" />
                     </Button>
                   </Link>
@@ -317,107 +468,231 @@ const HumanizePage = () => {
               </div>
             </div>
 
-            {/* Side-by-side */}
-            <div className="mt-6 grid gap-4 lg:grid-cols-2">
-              {/* Input */}
-              <Card className="flex flex-col p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <h3 className="text-sm font-semibold">Asl matn</h3>
-                  <div className="flex items-center gap-2">
-                    {wordCount > 0 && wordCount <= MAX_WORDS && !isAdmin && !subActive && credits === 0 && (
-                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
-                        {calcHumanizePrice(wordCount).toLocaleString("ru-RU")} so'm
-                      </span>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
+              <TabsList className="grid w-full max-w-md grid-cols-2">
+                <TabsTrigger value="text">Matn kiritish</TabsTrigger>
+                <TabsTrigger value="file">Fayl yuklash</TabsTrigger>
+              </TabsList>
+
+              {/* ─── Text Tab ─── */}
+              <TabsContent value="text" className="mt-4">
+                <div className="grid gap-4 lg:grid-cols-2">
+                  {/* Input */}
+                  <Card className="flex flex-col p-4">
+                    <div className="mb-2 flex items-center justify-between">
+                      <h3 className="text-sm font-semibold">Asl matn</h3>
+                      <div className="flex items-center gap-2">
+                        {wordCount > 0 && wordCount <= MAX_WORDS && !isAdmin && !subActive && credits === 0 && (
+                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
+                            {calcHumanizePrice(wordCount).toLocaleString("ru-RU")} so'm
+                          </span>
+                        )}
+                        <span
+                          className={`text-xs ${
+                            wordCount > MAX_WORDS
+                              ? "text-destructive font-medium"
+                              : wordCount > MAX_WORDS * 0.85
+                              ? "text-amber-500"
+                              : "text-muted-foreground"
+                          }`}
+                        >
+                          {wordCount.toLocaleString()} / {MAX_WORDS.toLocaleString()} so'z
+                        </span>
+                      </div>
+                    </div>
+                    <Textarea
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      placeholder="ChatGPT, Gemini yoki Claude yozgan matnni shu yerga joylashtiring..."
+                      className="min-h-[360px] resize-none text-sm leading-relaxed"
+                    />
+                    {input.length > 0 && input.length < 50 && (
+                      <div className="mt-2 flex items-center gap-1.5 text-xs text-amber-600">
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        Kamida 50 ta belgi kerak
+                      </div>
                     )}
-                    <span
-                      className={`text-xs ${
-                        wordCount > MAX_WORDS
-                          ? "text-destructive font-medium"
-                          : wordCount > MAX_WORDS * 0.85
-                          ? "text-amber-500"
-                          : "text-muted-foreground"
-                      }`}
-                    >
-                      {wordCount.toLocaleString()} / {MAX_WORDS.toLocaleString()} so'z
-                    </span>
-                  </div>
-                </div>
-                <Textarea
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder="ChatGPT, Gemini yoki Claude yozgan matnni shu yerga joylashtiring..."
-                  className="min-h-[360px] resize-none text-sm leading-relaxed"
-                />
-                {input.length > 0 && input.length < 50 && (
-                  <div className="mt-2 flex items-center gap-1.5 text-xs text-amber-600">
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    Kamida 50 ta belgi kerak
-                  </div>
-                )}
-              </Card>
+                  </Card>
 
-              {/* Output */}
-              <Card className="flex flex-col p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <h3 className="text-sm font-semibold">
-                    Humanize qilingan matn
-                  </h3>
-                  {output && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 gap-1 px-2 text-xs"
-                      onClick={onCopy}
-                    >
-                      {copied ? (
-                        <Check className="h-3.5 w-3.5 text-success" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
+                  {/* Output */}
+                  <Card className="flex flex-col p-4">
+                    <div className="mb-2 flex items-center justify-between">
+                      <h3 className="text-sm font-semibold">
+                        Humanize qilingan matn
+                      </h3>
+                      {output && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 gap-1 px-2 text-xs"
+                          onClick={onCopy}
+                        >
+                          {copied ? (
+                            <Check className="h-3.5 w-3.5 text-success" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                          {copied ? "Olindi" : "Nusxa olish"}
+                        </Button>
                       )}
-                      {copied ? "Olindi" : "Nusxa olish"}
-                    </Button>
-                  )}
-                </div>
-                <div className="relative min-h-[360px] rounded-md border border-border bg-muted/30 p-3 text-sm leading-relaxed">
-                  {busy ? (
-                    <div className="flex h-full min-h-[340px] flex-col items-center justify-center gap-3 text-muted-foreground">
-                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                      <p className="text-sm">AI matnni qayta yozmoqda...</p>
-                      <p className="text-xs">
-                        {wordCount > 2000
-                          ? `Matn katta (${wordCount.toLocaleString()} so'z) — qismlarga bo'lib ishlayapti. 1–3 daqiqa kutish mumkin.`
-                          : "Bu 20–60 soniya olishi mumkin"}
-                      </p>
                     </div>
-                  ) : output ? (
-                    <div className="whitespace-pre-wrap">{output}</div>
-                  ) : (
-                    <div className="flex h-full min-h-[340px] items-center justify-center text-center text-sm text-muted-foreground">
-                      Bu yerda natija ko'rinadi
+                    <div className="relative min-h-[360px] rounded-md border border-border bg-muted/30 p-3 text-sm leading-relaxed">
+                      {busy ? (
+                        <div className="flex h-full min-h-[340px] flex-col items-center justify-center gap-3 text-muted-foreground">
+                          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                          <p className="text-sm">AI matnni qayta yozmoqda...</p>
+                          <p className="text-xs">
+                            {wordCount > 2000
+                              ? `Matn katta (${wordCount.toLocaleString()} so'z) — qismlarga bo'lib ishlayapti. 1–3 daqiqa kutish mumkin.`
+                              : "Bu 20–60 soniya olishi mumkin"}
+                          </p>
+                        </div>
+                      ) : output ? (
+                        <div className="whitespace-pre-wrap">{output}</div>
+                      ) : (
+                        <div className="flex h-full min-h-[340px] items-center justify-center text-center text-sm text-muted-foreground">
+                          Bu yerda natija ko'rinadi
+                        </div>
+                      )}
                     </div>
-                  )}
+                  </Card>
                 </div>
-              </Card>
-            </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
-              <Link to="/check">
-                <Button variant="outline">AI ni tekshirish</Button>
-              </Link>
-              <Button
-                size="lg"
-                onClick={onHumanize}
-                disabled={busy || !canHumanize || wordCount > MAX_WORDS || input.trim().length < 50}
-                className="gap-2"
-              >
-                {busy ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Wand2 className="h-4 w-4" />
-                )}
-                Humanize qilish
-              </Button>
-            </div>
+                <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+                  <Link to="/check">
+                    <Button variant="outline">AI ni tekshirish</Button>
+                  </Link>
+                  <Button
+                    size="lg"
+                    onClick={onHumanize}
+                    disabled={busy || !canHumanizeText || wordCount > MAX_WORDS || input.trim().length < 50}
+                    className="gap-2"
+                  >
+                    {busy ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Wand2 className="h-4 w-4" />
+                    )}
+                    Humanize qilish
+                  </Button>
+                </div>
+              </TabsContent>
+
+              {/* ─── File Tab ─── */}
+              <TabsContent value="file" className="mt-4">
+                <Card className="p-4 md:p-6">
+                  {!fileResult ? (
+                    <>
+                      {/* Drop zone */}
+                      <div
+                        onClick={() => fileInputRef.current?.click()}
+                        onDrop={onDrop}
+                        onDragOver={onDragOver}
+                        onDragLeave={onDragLeave}
+                        className={`cursor-pointer rounded-xl border-2 border-dashed p-8 text-center transition-colors ${
+                          dragOver
+                            ? "border-primary bg-primary/5"
+                            : "border-border bg-muted/30 hover:bg-muted/50"
+                        }`}
+                      >
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept=".docx,.txt"
+                          className="hidden"
+                          onChange={(e) => handleFileSelect(e.target.files?.[0] ?? null)}
+                        />
+                        <Upload className="mx-auto h-10 w-10 text-muted-foreground" />
+                        <p className="mt-3 text-sm font-medium">
+                          Faylni bu yerga tashlang yoki tanlang
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Qo'llab-quvvatlanadi: .docx, .txt (maks. 20MB, maks. {MAX_WORDS.toLocaleString()} so'z)
+                        </p>
+                      </div>
+
+                      {/* Selected file info */}
+                      {selectedFile && (
+                        <div className="mt-4 flex items-center justify-between rounded-lg border border-border bg-muted/20 p-3">
+                          <div className="flex items-center gap-3">
+                            <FileText className="h-5 w-5 text-primary" />
+                            <div>
+                              <p className="text-sm font-medium">{selectedFile.name}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {(selectedFile.size / 1024).toFixed(1)} KB
+                              </p>
+                            </div>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 w-8 p-0"
+                            onClick={() => {
+                              setSelectedFile(null);
+                              setFileResult(null);
+                            }}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      )}
+
+                      {/* Action */}
+                      <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+                        <Button
+                          size="lg"
+                          onClick={onHumanizeFile}
+                          disabled={fileBusy || !selectedFile || !canHumanizeFile}
+                          className="gap-2"
+                        >
+                          {fileBusy ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Wand2 className="h-4 w-4" />
+                          )}
+                          Faylni humanize qilish
+                        </Button>
+                      </div>
+
+                      {fileBusy && (
+                        <div className="mt-4 flex items-center gap-3 rounded-lg bg-primary/5 p-3 text-sm text-muted-foreground">
+                          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                          <span>AI fayldagi matnni qayta yozmoqda... Bu bir necha daqiqa olishi mumkin.</span>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    /* Result */
+                    <div className="text-center">
+                      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+                        <FileDown className="h-8 w-8 text-primary" />
+                      </div>
+                      <h3 className="mt-4 text-lg font-semibold">
+                        Fayl humanize qilindi!
+                      </h3>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {fileResult.wordCount.toLocaleString()} so'z qayta yozildi
+                      </p>
+                      <div className="mt-6 flex justify-center gap-3">
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            setSelectedFile(null);
+                            setFileResult(null);
+                          }}
+                        >
+                          Boshqa fayl
+                        </Button>
+                        <Button onClick={onDownloadResult} className="gap-2">
+                          <FileDown className="h-4 w-4" />
+                          {fileResult.fileName}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </Card>
+              </TabsContent>
+            </Tabs>
 
             <p className="mt-4 text-xs text-muted-foreground">
               ⚠️ Humanizer faqat o'z matningizni tabiiy qilish uchun. Boshqalarning
