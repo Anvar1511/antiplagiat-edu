@@ -123,7 +123,23 @@ const AdminPage = () => {
   const [receiptAttempts, setReceiptAttempts] = useState<ReceiptAttemptRow[]>([]);
   const [receiptImageUrls, setReceiptImageUrls] = useState<Record<string, string>>({});
   const [receiptStatusFilter, setReceiptStatusFilter] = useState<"pending_admin" | "rejected" | "approved" | "all">("pending_admin");
-  const [tab, setTab] = useState<"stats" | "checks" | "users" | "receipts" | "sms" | "settings">("stats");
+  const [tab, setTab] = useState<"stats" | "checks" | "users" | "receipts" | "sms" | "history" | "settings">("stats");
+  const [adminGrants, setAdminGrants] = useState<Array<{
+    id: string;
+    admin_id: string;
+    target_user_id: string;
+    action: string;
+    detail: string | null;
+    created_at: string;
+  }>>([]);
+  const [paymePayments, setPaymePayments] = useState<Array<{
+    id: string;
+    user_id: string;
+    amount: number;
+    state: number;
+    created_at: string;
+  }>>([]);
+  const [historySearch, setHistorySearch] = useState("");
   const [smsLogs, setSmsLogs] = useState<Array<{
     id: string;
     phone: string;
@@ -180,7 +196,7 @@ const AdminPage = () => {
   }, [isAdmin, tab]);
 
   const loadData = async () => {
-    const [profilesRes, checksRes, settingsRes, bannedRes, receiptsRes] = await Promise.all([
+    const [profilesRes, checksRes, settingsRes, bannedRes, receiptsRes, grantsRes, paymeRes] = await Promise.all([
       supabase
         .from("profiles")
         .select(
@@ -190,8 +206,12 @@ const AdminPage = () => {
       supabase.from("app_settings").select("*"),
       supabase.from("banned_users").select("user_id"),
       supabase.from("receipt_attempts").select("*").order("created_at", { ascending: false }).limit(200),
+      supabase.from("admin_grants_log" as any).select("*").order("created_at", { ascending: false }).limit(500),
+      supabase.from("payme_transactions").select("id,user_id,amount,state,created_at").order("created_at", { ascending: false }).limit(500),
     ]);
     setReceiptAttempts((receiptsRes.data as ReceiptAttemptRow[]) ?? []);
+    setAdminGrants((grantsRes.data as any[]) ?? []);
+    setPaymePayments((paymeRes.data as any[]) ?? []);
 
     const profiles = profilesRes.data || [];
     const allChecks = checksRes.data || [];
@@ -304,6 +324,20 @@ const AdminPage = () => {
     loadData();
   };
 
+  // Audit log helper — har bir admin grant/revoke amalini yozib boradi.
+  // Best-effort: log yozilmasa ham asosiy amal bajariladi.
+  const logAdminGrant = async (targetUserId: string, action: string, detail: string) => {
+    try {
+      await supabase.rpc("log_admin_grant", {
+        _target_user_id: targetUserId,
+        _action: action,
+        _detail: detail,
+      });
+    } catch (e) {
+      console.warn("admin grant log failed (non-fatal):", e);
+    }
+  };
+
   const grantSubscription = async (userId: string, tier: "teacher" | "yearly") => {
     const days = tier === "yearly" ? 365 : 30;
     const label = tier === "yearly" ? "Ustoz PRO yillik" : "Ustoz oylik";
@@ -320,6 +354,7 @@ const AdminPage = () => {
       });
       return;
     }
+    await logAdminGrant(userId, tier === "yearly" ? "grant_yearly" : "grant_teacher", `${label} — ${days} kun`);
     toast({ title: `✅ ${label} obunasi ${days} kunga berildi` });
     await loadData();
   };
@@ -338,6 +373,7 @@ const AdminPage = () => {
       });
       return;
     }
+    await logAdminGrant(userId, "grant_humanize_sub", "Humanizer obunasi — 30 kun");
     toast({ title: "✅ Humanizer obunasi 30 kunga berildi" });
     await loadData();
   };
@@ -382,6 +418,11 @@ const AdminPage = () => {
       });
       return;
     }
+    await logAdminGrant(
+      userId,
+      "grant_humanize_credits",
+      `${creditsToAdd} ta humanize krediti (${amount.toLocaleString("ru-RU")} so'm)`,
+    );
     toast({
       title: "✅ Kredit qo'shildi",
       description: `${creditsToAdd} ta humanize krediti berildi (${amount.toLocaleString("ru-RU")} so'm)`,
@@ -428,6 +469,11 @@ const AdminPage = () => {
       });
       return;
     }
+    await logAdminGrant(
+      userId,
+      "grant_paid_checks",
+      `${checksToAdd} ta tekshiruv krediti (${amount.toLocaleString("ru-RU")} so'm)`,
+    );
     toast({
       title: "✅ Kredit qo'shildi",
       description: `${checksToAdd} ta tekshiruv krediti berildi (${amount.toLocaleString("ru-RU")} so'm)`,
@@ -585,6 +631,11 @@ const AdminPage = () => {
       });
       return;
     }
+    await logAdminGrant(
+      userId,
+      kind === "humanize" ? "revoke_humanize" : "revoke_plagiat",
+      `Obuna bekor qilindi (${kind === "humanize" ? "Humanizer" : "Plagiat"})`,
+    );
     toast({ title: `Obuna bekor qilindi (${kind === "humanize" ? "Humanizer" : "Plagiat"})` });
     await loadData();
   };
@@ -598,6 +649,75 @@ const AdminPage = () => {
     () => receiptAttempts.filter((r) => r.status === "pending_admin").length,
     [receiptAttempts],
   );
+
+  // To'lov tarixi — admin kreditlari + Payme to'lovlari + karta cheklari
+  // birlashtirilgan, telefon raqami bo'yicha qidiriladigan ro'yxat.
+  const ACTION_LABELS: Record<string, string> = {
+    grant_teacher: "Admin berdi: Ustoz oylik",
+    grant_yearly: "Admin berdi: Ustoz PRO yillik",
+    grant_humanize_sub: "Admin berdi: Humanizer obuna",
+    grant_humanize_credits: "Admin berdi: Humanize kredit",
+    grant_paid_checks: "Admin berdi: Tekshiruv krediti",
+    revoke_plagiat: "Admin bekor qildi: Plagiat obuna",
+    revoke_humanize: "Admin bekor qildi: Humanizer obuna",
+  };
+  const historyRows = useMemo(() => {
+    const phoneOf = new Map(users.map((u) => [u.user_id, u.phone || u.user_id]));
+    type Row = {
+      key: string;
+      kind: "grant" | "payme" | "receipt";
+      userId: string;
+      phone: string;
+      label: string;
+      detail: string;
+      createdAt: string;
+    };
+    const rows: Row[] = [];
+
+    for (const g of adminGrants) {
+      rows.push({
+        key: `g-${g.id}`,
+        kind: "grant",
+        userId: g.target_user_id,
+        phone: phoneOf.get(g.target_user_id) || g.target_user_id,
+        label: ACTION_LABELS[g.action] || g.action,
+        detail: g.detail || "—",
+        createdAt: g.created_at,
+      });
+    }
+    // Payme: state 2 = muvaffaqiyatli bajarilgan to'lov
+    for (const p of paymePayments) {
+      if (p.state !== 2) continue;
+      rows.push({
+        key: `p-${p.id}`,
+        kind: "payme",
+        userId: p.user_id,
+        phone: phoneOf.get(p.user_id) || p.user_id,
+        label: "Payme to'lov",
+        detail: `${Math.round(p.amount / 100).toLocaleString("ru-RU")} so'm`,
+        createdAt: p.created_at,
+      });
+    }
+    // Karta cheklari: tasdiqlangan
+    for (const r of receiptAttempts) {
+      if (r.status !== "approved") continue;
+      rows.push({
+        key: `r-${r.id}`,
+        kind: "receipt",
+        userId: r.user_id,
+        phone: r.user_phone || phoneOf.get(r.user_id) || r.user_id,
+        label: "Karta orqali to'lov",
+        detail: `${Number(r.expected_amount).toLocaleString("ru-RU")} so'm (${PLAN_LABELS[r.plan] || r.plan})`,
+        createdAt: r.created_at,
+      });
+    }
+
+    rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const q = historySearch.trim().toLowerCase();
+    return q
+      ? rows.filter((r) => r.phone.toLowerCase().includes(q) || r.userId.toLowerCase().includes(q))
+      : rows;
+  }, [adminGrants, paymePayments, receiptAttempts, users, historySearch]);
 
   const filteredUsers = useMemo(() => {
     const now = Date.now();
@@ -656,6 +776,7 @@ const AdminPage = () => {
               { id: "checks", label: "Tekshiruvlar", icon: FileCheck, badge: 0 },
               { id: "users", label: "Foydalanuvchilar", icon: Users, badge: 0 },
               { id: "receipts", label: "Cheklar", icon: ReceiptText, badge: pendingReceiptsCount },
+              { id: "history", label: "To'lov tarixi", icon: DollarSign, badge: 0 },
               { id: "sms", label: "SMS loglar", icon: MessageSquare, badge: 0 },
               { id: "settings", label: "Sozlamalar", icon: Settings, badge: 0 },
             ].map((t) => (
@@ -1068,6 +1189,67 @@ const AdminPage = () => {
                     onReject={() => rejectReceipt(r.id)}
                   />
                 ))}
+              </div>
+            </div>
+          )}
+
+          {tab === "history" && (
+            <div>
+              <div className="mb-4 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">
+                💳 <strong>To'lov</strong> — foydalanuvchi haqiqiy pul to'lagan ·
+                🎁 <strong>Admin berdi</strong> — admin bepul kredit/obuna bergan (pul emas).
+                Mijoz "pulimni qaytar" desa, bu yer admin berganini isbotlaydi.
+              </div>
+              <Input
+                placeholder="Telefon raqami yoki ID bo'yicha qidirish..."
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+                className="mb-4 max-w-md"
+              />
+              <p className="mb-2 text-xs text-muted-foreground">
+                Jami: {historyRows.length} ta yozuv
+              </p>
+              <div className="overflow-x-auto rounded-lg border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Sana</TableHead>
+                      <TableHead>Foydalanuvchi</TableHead>
+                      <TableHead>Turi</TableHead>
+                      <TableHead>Tafsilot</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {historyRows.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
+                          Yozuv topilmadi
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      historyRows.map((r) => (
+                        <TableRow key={r.key}>
+                          <TableCell className="whitespace-nowrap text-xs">
+                            {new Date(r.createdAt).toLocaleString("uz-UZ")}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">{r.phone}</TableCell>
+                          <TableCell>
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                                r.kind === "grant"
+                                  ? "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                                  : "bg-success/15 text-success"
+                              }`}
+                            >
+                              {r.kind === "grant" ? "🎁" : "💳"} {r.label}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-sm">{r.detail}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
               </div>
             </div>
           )}
