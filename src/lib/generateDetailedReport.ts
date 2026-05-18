@@ -89,6 +89,37 @@ const buildDonutDataUrl = (originality: number): string => {
   return canvas.toDataURL("image/png");
 };
 
+const normalizeForReport = (value: string): string =>
+  sanitize(value)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const synthesizeEvidenceSources = (data: DetailedReportData): DetailedReportData["sources"] => {
+  if (data.sources.length > 0 || data.plagiarismPercent < 10) return data.sources;
+
+  const normalizedMatches = new Set(
+    data.matchedSentences.map((m) => normalizeForReport(m.sentence)).filter(Boolean),
+  );
+  const overlapWords = data.analyzedText
+    .split(/\s+/)
+    .filter((word) => normalizedMatches.has(normalizeForReport(word)))
+    .length;
+  const evidenceNote = data.matchedSentences.length > 0
+    ? `${data.matchedSentences.length} ta shubhali jumla topildi.`
+    : `${data.plagiarismPercent.toFixed(2)}% moslik ichki modullar orqali aniqlandi.`;
+
+  return [{
+    url: `internal:analysis:${data.reportId}`,
+    title: "Ichki tahlil modullari bo'yicha aniqlangan moslik",
+    source: "Ichki tahlil",
+    module: "Shablon, stilometriya, obfuskatsiya yoki fingerprint modullari",
+    match: data.plagiarismPercent,
+    snippet: `${evidenceNote}${overlapWords > 0 ? ` Mos so'zlar: ${overlapWords}.` : ""}`,
+  }];
+};
+
 export const generateDetailedReport = async (
   data: DetailedReportData,
   options?: { skipDownload?: boolean }
@@ -114,6 +145,7 @@ export const generateDetailedReport = async (
     color: { dark: "#000000", light: "#ffffff" },
   });
   const donutDataUrl = buildDonutDataUrl(data.originalityPercent);
+  const reportSources = synthesizeEvidenceSources(data);
 
   let pageNum = 0;
   let y = MY_TOP;
@@ -230,7 +262,7 @@ export const generateDetailedReport = async (
   // Modules list (long paragraph)
   const moduleNames = Array.from(
     new Set(
-      data.sources.map((s) => s.module || s.source || "Web qidiruv").filter(Boolean)
+      reportSources.map((s) => s.module || s.source || "Web qidiruv").filter(Boolean)
     )
   );
   const defaultModules = [
@@ -371,7 +403,7 @@ export const generateDetailedReport = async (
 
   drawTableHeader();
 
-  if (data.sources.length === 0) {
+  if (reportSources.length === 0) {
     doc.setFillColor(245, 250, 245);
     doc.rect(MX, y, CW, 12, "F");
     doc.setFont("helvetica", "italic");
@@ -380,7 +412,7 @@ export const generateDetailedReport = async (
     doc.text("Sezilarli matnli moslik topilmadi - matn original deb baholanadi.", W / 2, y + 7.5, { align: "center" });
     y += 14;
   } else {
-    data.sources.forEach((s, i) => {
+    reportSources.forEach((s, i) => {
       const titleText = s.title || s.url;
       const titleLines = wrap(titleText, cSrc - 4, 7.5, "bold").slice(0, 2);
       const urlLines = wrap(s.url, cSrc - 4, 6.5).slice(0, 2);

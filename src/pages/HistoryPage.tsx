@@ -3,8 +3,9 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   FileText, Clock, Eye, CreditCard, Wallet, Wand2, ShieldCheck,
-  User, Phone, Calendar, TrendingUp, Bot, Sparkles, Crown,
+  User, Phone, Calendar, TrendingUp, Bot, Sparkles, Crown, Copy, Check,
 } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
@@ -35,6 +36,7 @@ interface HumanizeRecord {
   style: string;
   word_count: number;
   created_at: string;
+  humanized_text?: string | null;
 }
 
 const docTypeLabels: Record<string, string> = {
@@ -64,6 +66,8 @@ const HistoryPage = () => {
   const [profile, setProfile] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
   const [section, setSection] = useState<"checks" | "humanize">("checks");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -73,7 +77,7 @@ const HistoryPage = () => {
         supabase.from("payme_transactions").select("id, amount, created_at, state").eq("user_id", user.id).order("created_at", { ascending: false }),
         supabase.from("verified_receipts").select("id, amount, created_at, card_last4").eq("user_id", user.id).order("created_at", { ascending: false }),
         supabase.from("profiles").select("*").eq("user_id", user.id).maybeSingle(),
-        supabase.from("humanize_history").select("id, language, style, word_count, created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
+        supabase.from("humanize_history").select("id, language, style, word_count, created_at, humanized_text").eq("user_id", user.id).order("created_at", { ascending: false }),
       ]);
 
       setChecks(checksRes.data ?? []);
@@ -415,21 +419,54 @@ const HistoryPage = () => {
                         key={h.id}
                         initial={{ opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="flex items-center justify-between rounded-xl border border-border p-4"
+                        className="rounded-xl border border-border p-4"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-purple-500/10">
-                            <Sparkles className="h-4 w-4 text-purple-600" />
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-purple-500/10">
+                              <Sparkles className="h-4 w-4 text-purple-600" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium">
+                                {h.word_count.toLocaleString()} so'z humanize qilindi
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {langLabels[h.language] || h.language} · {h.style} · {new Date(h.created_at).toLocaleDateString("uz")}
+                              </p>
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium">
-                              {h.word_count.toLocaleString()} so'z humanize qilindi
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {langLabels[h.language] || h.language} · {h.style} · {new Date(h.created_at).toLocaleDateString("uz")}
-                            </p>
-                          </div>
+                          {h.humanized_text && (
+                            <div className="flex shrink-0 gap-1">
+                              <button
+                                onClick={() => setExpandedId(expandedId === h.id ? null : h.id)}
+                                className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
+                              >
+                                {expandedId === h.id ? "Yopish" : "Ko'rish"}
+                              </button>
+                              <button
+                                onClick={async () => {
+                                  try {
+                                    await navigator.clipboard.writeText(h.humanized_text || "");
+                                    setCopiedId(h.id);
+                                    setTimeout(() => setCopiedId(null), 1500);
+                                    toast.success("Nusxa olindi");
+                                  } catch {
+                                    toast.error("Nusxa olishda xato");
+                                  }
+                                }}
+                                className="flex items-center gap-1 rounded-lg bg-purple-600 px-2.5 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                              >
+                                {copiedId === h.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                                {copiedId === h.id ? "Olindi" : "Nusxa"}
+                              </button>
+                            </div>
+                          )}
                         </div>
+                        {expandedId === h.id && h.humanized_text && (
+                          <div className="mt-3 max-h-72 overflow-y-auto rounded-lg border border-border bg-muted/30 p-3 text-sm leading-relaxed whitespace-pre-wrap">
+                            {h.humanized_text}
+                          </div>
+                        )}
                       </motion.div>
                     ))}
                   </div>

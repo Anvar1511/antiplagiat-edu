@@ -355,6 +355,7 @@ export type Database = {
           humanize_credits: number
           humanize_subscription_expires_at: string | null
           humanize_subscription_tier: string | null
+          humanize_words_balance: number
           id: string
           paid_checks: number
           phone: string | null
@@ -373,6 +374,7 @@ export type Database = {
           humanize_credits?: number
           humanize_subscription_expires_at?: string | null
           humanize_subscription_tier?: string | null
+          humanize_words_balance?: number
           id?: string
           paid_checks?: number
           phone?: string | null
@@ -391,6 +393,7 @@ export type Database = {
           humanize_credits?: number
           humanize_subscription_expires_at?: string | null
           humanize_subscription_tier?: string | null
+          humanize_words_balance?: number
           id?: string
           paid_checks?: number
           phone?: string | null
@@ -576,7 +579,15 @@ export type Database = {
         Args: { _days?: number; _tier: string; _user_id: string }
         Returns: undefined
       }
+      add_humanize_words_from_payment: {
+        Args: { _amount_tiyin: number; _user_id: string }
+        Returns: number
+      }
       approve_pending_receipt: {
+        Args: { _admin_note?: string; _attempt_id: string }
+        Returns: undefined
+      }
+      approve_pending_receipt_service: {
         Args: { _admin_note?: string; _attempt_id: string }
         Returns: undefined
       }
@@ -588,9 +599,21 @@ export type Database = {
         Args: { _daily_limit: number; _user_id: string }
         Returns: boolean
       }
+      consume_humanize_v2: {
+        Args: { _daily_limit?: number; _user_id: string; _word_count: number }
+        Returns: string
+      }
       consume_subscription_check: {
         Args: { _daily_limit: number; _user_id: string }
         Returns: boolean
+      }
+      grant_humanize_credits: {
+        Args: { _credits: number; _user_id: string }
+        Returns: number
+      }
+      grant_humanize_words: {
+        Args: { _user_id: string; _words: number }
+        Returns: number
       }
       grant_paid_checks: {
         Args: { _checks: number; _user_id: string }
@@ -608,6 +631,10 @@ export type Database = {
         Returns: undefined
       }
       reject_pending_receipt: {
+        Args: { _admin_note?: string; _attempt_id: string }
+        Returns: undefined
+      }
+      reject_pending_receipt_service: {
         Args: { _admin_note?: string; _attempt_id: string }
         Returns: undefined
       }
