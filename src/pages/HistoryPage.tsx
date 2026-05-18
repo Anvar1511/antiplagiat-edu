@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileText, Clock, Eye, CreditCard, Wallet } from "lucide-react";
+import {
+  FileText, Clock, Eye, CreditCard, Wallet, Wand2, ShieldCheck,
+  User, Phone, Calendar, TrendingUp, Bot, Sparkles, Crown,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
@@ -19,76 +22,73 @@ interface CheckRecord {
 
 interface PaymentRecord {
   id: string;
-  amount: number; // in tiyin or UZS depending on source
+  amount: number;
   created_at: string;
   source: "payme" | "card";
   status: string;
   card_last4?: string | null;
 }
 
+interface HumanizeRecord {
+  id: string;
+  language: string;
+  style: string;
+  word_count: number;
+  created_at: string;
+}
+
 const docTypeLabels: Record<string, string> = {
   course: "Kurs ishi",
+  diploma_graduate: "Bitiruv malakaviy ish",
+  diploma_master: "Magistrlik dissertatsiyasi",
+  essay: "Esse",
+  article: "Ilmiy maqola",
+  slides: "Taqdimot",
+  thesis: "Tezis",
   diploma: "Diplom / Dissertatsiya",
   other: "Boshqa",
+};
+
+const langLabels: Record<string, string> = {
+  uz: "O'zbek (lotin)",
+  "uz-cyrl": "Ўзбек (кирилл)",
+  ru: "Rus",
+  en: "Ingliz",
 };
 
 const HistoryPage = () => {
   const { user } = useAuth();
   const [checks, setChecks] = useState<CheckRecord[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
-  const [paidChecks, setPaidChecks] = useState<number>(0);
-  const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
-  const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
-  const [dailyUsed, setDailyUsed] = useState<number>(0);
+  const [humanizes, setHumanizes] = useState<HumanizeRecord[]>([]);
+  const [profile, setProfile] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
+  const [section, setSection] = useState<"checks" | "humanize">("checks");
 
   useEffect(() => {
     if (!user) return;
     (async () => {
-      const [checksRes, paymeRes, receiptsRes, profileRes] = await Promise.all([
-        supabase
-          .from("check_history")
-          .select("*")
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("payme_transactions")
-          .select("id, amount, created_at, state")
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("verified_receipts")
-          .select("id, amount, created_at, card_last4")
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("profiles")
-          .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date")
-          .eq("user_id", user.id)
-          .maybeSingle(),
+      const [checksRes, paymeRes, receiptsRes, profileRes, humanizeRes] = await Promise.all([
+        supabase.from("check_history").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
+        supabase.from("payme_transactions").select("id, amount, created_at, state").eq("user_id", user.id).order("created_at", { ascending: false }),
+        supabase.from("verified_receipts").select("id, amount, created_at, card_last4").eq("user_id", user.id).order("created_at", { ascending: false }),
+        supabase.from("profiles").select("*").eq("user_id", user.id).maybeSingle(),
+        supabase.from("humanize_history").select("id, language, style, word_count, created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
       ]);
 
       setChecks(checksRes.data ?? []);
-      const prof: any = profileRes.data ?? {};
-      setPaidChecks(Number(prof.paid_checks ?? 0));
-      setSubscriptionTier(prof.subscription_tier ?? null);
-      setSubscriptionExpiresAt(prof.subscription_expires_at ?? null);
-      const todayTashkent = new Date(
-        new Date().toLocaleString("en-US", { timeZone: "Asia/Tashkent" }),
-      ).toISOString().slice(0, 10);
-      const used = prof.daily_check_date === todayTashkent ? Number(prof.daily_check_count ?? 0) : 0;
-      setDailyUsed(used);
+      setHumanizes((humanizeRes.data as HumanizeRecord[]) ?? []);
+      setProfile((profileRes.data as Record<string, unknown>) ?? {});
 
       const paymePayments: PaymentRecord[] = (paymeRes.data ?? [])
-        .filter((t: any) => t.state === 2) // 2 = performed/paid
+        .filter((t: any) => t.state === 2)
         .map((t: any) => ({
           id: t.id,
-          amount: Math.round(Number(t.amount) / 100), // tiyin → so'm
+          amount: Math.round(Number(t.amount) / 100),
           created_at: t.created_at,
           source: "payme" as const,
           status: "To'langan",
         }));
-
       const cardPayments: PaymentRecord[] = (receiptsRes.data ?? []).map((r: any) => ({
         id: r.id,
         amount: Number(r.amount ?? 0),
@@ -97,185 +97,345 @@ const HistoryPage = () => {
         status: "Tasdiqlangan",
         card_last4: r.card_last4,
       }));
-
-      const all = [...paymePayments, ...cardPayments].sort(
-        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      setPayments(
+        [...paymePayments, ...cardPayments].sort(
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+        ),
       );
-      setPayments(all);
       setLoading(false);
     })();
   }, [user]);
 
-  const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
-  const subscriptionActive =
-    !!subscriptionExpiresAt && new Date(subscriptionExpiresAt).getTime() > Date.now();
-  // Per-tier daily limits (single source of truth on the frontend)
-  const TIER_DAILY_LIMITS: Record<string, number> = {
-    teacher: 10, // Ustoz — oylik
-    yearly: 10,  // Ustoz PRO — yillik
-  };
-  const TIER_LABELS: Record<string, string> = {
-    teacher: "Ustoz — oylik obuna",
-    yearly: "Ustoz PRO — yillik obuna",
-  };
-  const activeTier = subscriptionActive ? (subscriptionTier ?? "teacher") : null;
-  const dailyLimit = activeTier ? (TIER_DAILY_LIMITS[activeTier] ?? 10) : 0;
-  const dailyRemaining = Math.max(0, dailyLimit - dailyUsed);
-  const tierLabel = activeTier ? (TIER_LABELS[activeTier] ?? "Ustoz obunasi") : "";
+  const todayTashkent = new Date(
+    new Date().toLocaleString("en-US", { timeZone: "Asia/Tashkent" }),
+  ).toISOString().slice(0, 10);
+
+  // ── Plagiat obuna ──
+  const subTier = (profile.subscription_tier as string | null) ?? null;
+  const subExpires = (profile.subscription_expires_at as string | null) ?? null;
+  const subActive = !!subExpires && new Date(subExpires).getTime() > Date.now();
+  const dailyCheckUsed = profile.daily_check_date === todayTashkent ? Number(profile.daily_check_count ?? 0) : 0;
+  const checkDailyLimit = subActive ? 10 : 0;
+  const paidChecks = Number(profile.paid_checks ?? 0);
+
+  // ── Humanizer obuna ──
+  const humTier = (profile.humanize_subscription_tier as string | null) ?? null;
+  const humExpires = (profile.humanize_subscription_expires_at as string | null) ?? null;
+  const humActive = !!humExpires && new Date(humExpires).getTime() > Date.now();
+  const dailyHumUsed = profile.daily_humanize_date === todayTashkent ? Number(profile.daily_humanize_count ?? 0) : 0;
+  const humDailyLimit = humActive ? 10 : 0;
+  const humCredits = Number(profile.humanize_credits ?? 0);
+
+  // ── Statistika ──
+  const stats = useMemo(() => {
+    const withOrig = checks.filter((c) => c.originality_percent != null);
+    const avgOrig = withOrig.length
+      ? Math.round(withOrig.reduce((s, c) => s + (c.originality_percent || 0), 0) / withOrig.length)
+      : 0;
+    const withAi = checks.filter((c) => c.ai_percent != null);
+    const avgAi = withAi.length
+      ? Math.round(withAi.reduce((s, c) => s + (c.ai_percent || 0), 0) / withAi.length)
+      : 0;
+    const bestOrig = withOrig.length ? Math.max(...withOrig.map((c) => c.originality_percent || 0)) : 0;
+    const totalHumWords = humanizes.reduce((s, h) => s + (h.word_count || 0), 0);
+    const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
+    return {
+      totalChecks: checks.length,
+      avgOrig,
+      avgAi,
+      bestOrig,
+      totalHumanizes: humanizes.length,
+      totalHumWords,
+      totalPaid,
+      paymentsCount: payments.length,
+    };
+  }, [checks, humanizes, payments]);
+
+  const phone = (profile.phone as string | null) || user?.phone || "—";
+  const memberSince = profile.created_at
+    ? new Date(profile.created_at as string).toLocaleDateString("uz-UZ", { year: "numeric", month: "long", day: "numeric" })
+    : "—";
 
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
-      <main className="flex-1 py-12">
-        <div className="container max-w-2xl">
-          <h1 className="mb-8 text-2xl font-bold text-center">Profil va tarix</h1>
+      <main className="flex-1 py-10">
+        <div className="container max-w-3xl">
+          <h1 className="mb-6 text-2xl font-bold text-center">Mening profilim</h1>
 
-          {/* Profile tariff banner */}
-          {!loading && (
-            <div className={`mb-6 rounded-2xl border-2 p-5 ${subscriptionActive ? "border-primary/40 bg-primary/5" : "border-border bg-secondary/30"}`}>
-              <div className="flex items-start justify-between gap-3 flex-wrap">
-                <div>
-                  <p className={`text-sm font-semibold ${subscriptionActive ? "text-primary" : "text-muted-foreground"}`}>
-                    {subscriptionActive ? `⭐ ${tierLabel} faol` : "Profil · faol Ustoz tarifi yo'q"}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Amal qilish muddati: {subscriptionActive ? new Date(subscriptionExpiresAt!).toLocaleString("uz") : "—"}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Kunlik limit: <span className="font-semibold text-foreground">{dailyLimit} ta</span> tekshiruv
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-xs text-muted-foreground">Bugun qoldi</p>
-                  <p className="text-2xl font-bold text-primary">
-                    {dailyRemaining}<span className="text-sm text-muted-foreground"> / {dailyLimit}</span>
-                  </p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">
-                    Ishlatilgan: {dailyUsed}
-                  </p>
-                </div>
-              </div>
-              {/* Progress bar */}
-              <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-primary/10">
-                <div
-                  className="h-full bg-primary transition-all"
-                  style={{ width: `${dailyLimit ? Math.min(100, (dailyUsed / dailyLimit) * 100) : 0}%` }}
-                />
-              </div>
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                Limit har kuni Toshkent vaqti bo'yicha 00:00 da yangilanadi.
-              </p>
-            </div>
-          )}
-
-          {/* Account summary */}
-          {!loading && (
-            <div className="mb-8 grid grid-cols-3 gap-3">
-              <div className="rounded-xl border border-border bg-secondary/30 p-4 text-center">
-                <p className="text-xs text-muted-foreground mb-1">Qoldiq tekshiruvlar</p>
-                <p className="text-2xl font-bold text-primary">{paidChecks}</p>
-              </div>
-              <div className="rounded-xl border border-border bg-secondary/30 p-4 text-center">
-                <p className="text-xs text-muted-foreground mb-1">Jami to'lovlar</p>
-                <p className="text-2xl font-bold">{payments.length}</p>
-              </div>
-              <div className="rounded-xl border border-border bg-secondary/30 p-4 text-center">
-                <p className="text-xs text-muted-foreground mb-1">Jami summa</p>
-                <p className="text-2xl font-bold">{totalPaid.toLocaleString()}</p>
-                <p className="text-[10px] text-muted-foreground">UZS</p>
-              </div>
-            </div>
-          )}
-
-          {/* Payments history */}
-          {!loading && payments.length > 0 && (
-            <div className="mb-10">
-              <h2 className="mb-4 text-lg font-semibold">To'lovlar tarixi</h2>
-              <div className="space-y-2">
-                {payments.map((p) => (
-                  <div
-                    key={`${p.source}-${p.id}`}
-                    className="flex items-center justify-between rounded-xl border border-border p-3"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {p.source === "payme" ? (
-                        <Wallet className="h-5 w-5 shrink-0 text-success" />
-                      ) : (
-                        <CreditCard className="h-5 w-5 shrink-0 text-primary" />
-                      )}
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">
-                          {p.source === "payme" ? "Payme orqali" : "Karta orqali"}
-                          {p.card_last4 ? ` ····${p.card_last4}` : ""}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {new Date(p.created_at).toLocaleString("uz")} · {p.status}
-                        </p>
-                      </div>
+          {loading ? (
+            <div className="py-16 text-center text-muted-foreground">Yuklanmoqda...</div>
+          ) : (
+            <>
+              {/* Profil sarlavhasi */}
+              <div className="mb-6 rounded-2xl border border-border bg-card p-5">
+                <div className="flex items-center gap-4">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+                    <User className="h-8 w-8 text-primary" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 text-sm">
+                      <Phone className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span className="font-semibold">{phone}</span>
                     </div>
-                    <div className="text-right shrink-0">
-                      <p className="text-sm font-semibold">{p.amount.toLocaleString()}</p>
-                      <p className="text-xs text-muted-foreground">UZS</p>
+                    <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                      <Calendar className="h-3.5 w-3.5" />
+                      A'zo bo'lgan: {memberSince}
                     </div>
+                  </div>
+                  {(subActive || humActive) && (
+                    <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                      ⭐ Faol obunachi
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Statistika grid */}
+              <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  { label: "Tekshiruvlar", value: stats.totalChecks, icon: FileText, color: "text-sky-600" },
+                  { label: "O'rtacha originallik", value: `${stats.avgOrig}%`, icon: TrendingUp, color: "text-emerald-600" },
+                  { label: "O'rtacha AI", value: `${stats.avgAi}%`, icon: Bot, color: "text-rose-600" },
+                  { label: "Humanize", value: stats.totalHumanizes, icon: Wand2, color: "text-purple-600" },
+                ].map((s) => (
+                  <div key={s.label} className="rounded-xl border border-border bg-card p-3 text-center">
+                    <s.icon className={`mx-auto mb-1 h-4 w-4 ${s.color}`} />
+                    <p className="text-xl font-bold">{s.value}</p>
+                    <p className="text-[11px] text-muted-foreground">{s.label}</p>
                   </div>
                 ))}
               </div>
-            </div>
-          )}
 
-          <h2 className="mb-4 text-lg font-semibold">Tekshiruvlar tarixi</h2>
-
-          {loading ? (
-            <div className="text-center text-muted-foreground py-12">Yuklanmoqda...</div>
-          ) : checks.length === 0 ? (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="rounded-xl border border-border p-12 text-center"
-            >
-              <Clock className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-              <p className="text-muted-foreground">Hali tekshiruvlar yo'q</p>
-            </motion.div>
-          ) : (
-            <div className="space-y-3">
-              {checks.map((c) => (
-                <motion.div
-                  key={c.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="flex items-center justify-between rounded-xl border border-border p-4 hover:border-primary/50 transition-colors"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <FileText className="h-5 w-5 shrink-0 text-primary" />
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">{c.file_name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {docTypeLabels[c.doc_type] || c.doc_type} · {new Date(c.created_at).toLocaleDateString("uz")}
+              {/* Plagiat obuna banneri */}
+              <div className={`mb-4 rounded-2xl border-2 p-5 ${subActive ? "border-primary/40 bg-primary/5" : "border-border bg-secondary/30"}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+                      {subTier === "yearly" ? <Crown className="h-5 w-5 text-primary" /> : <ShieldCheck className="h-5 w-5 text-primary" />}
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold">
+                        Plagiat tekshiruvi —{" "}
+                        {subActive
+                          ? <span className="text-primary">{subTier === "yearly" ? "Ustoz PRO" : "Ustoz"} faol</span>
+                          : <span className="text-muted-foreground">obuna yo'q</span>}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {subActive
+                          ? `Amal qiladi: ${new Date(subExpires!).toLocaleDateString("uz-UZ")}`
+                          : `Qoldiq kreditlar: ${paidChecks} ta`}
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4 shrink-0">
-                    {c.originality_percent !== null && (
-                      <div className="text-right">
-                        <p className="text-sm font-semibold text-primary">{c.originality_percent}%</p>
-                        <p className="text-xs text-muted-foreground">original</p>
-                      </div>
-                    )}
+                  {subActive && (
                     <div className="text-right">
-                      <p className="text-sm font-medium">{c.price.toLocaleString()}</p>
-                      <p className="text-xs text-muted-foreground">UZS</p>
+                      <p className="text-2xl font-bold text-primary">
+                        {Math.max(0, checkDailyLimit - dailyCheckUsed)}
+                        <span className="text-sm text-muted-foreground">/{checkDailyLimit}</span>
+                      </p>
+                      <p className="text-[10px] text-muted-foreground">Bugun qoldi</p>
                     </div>
-                    <Link
-                      to={`/verify/${c.id}`}
-                      className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      Ko'rish
+                  )}
+                </div>
+                {subActive && (
+                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-primary/10">
+                    <div className="h-full bg-primary" style={{ width: `${checkDailyLimit ? (dailyCheckUsed / checkDailyLimit) * 100 : 0}%` }} />
+                  </div>
+                )}
+                {!subActive && (
+                  <Link to="/check?plan=teacher" className="mt-3 inline-block text-xs font-medium text-primary hover:underline">
+                    Ustoz tarifini olish →
+                  </Link>
+                )}
+              </div>
+
+              {/* Humanizer obuna banneri */}
+              <div className={`mb-6 rounded-2xl border-2 p-5 ${humActive ? "border-purple-400/50 bg-purple-500/5" : "border-border bg-secondary/30"}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500/10">
+                      <Wand2 className="h-5 w-5 text-purple-600" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold">
+                        AI Humanizer —{" "}
+                        {humActive
+                          ? <span className="text-purple-600">oylik obuna faol</span>
+                          : humCredits > 0
+                            ? <span className="text-purple-600">{humCredits} ta kredit</span>
+                            : <span className="text-muted-foreground">obuna yo'q</span>}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {humActive
+                          ? `Amal qiladi: ${new Date(humExpires!).toLocaleDateString("uz-UZ")}`
+                          : `Jami humanize: ${stats.totalHumanizes} ta · ${stats.totalHumWords.toLocaleString()} so'z`}
+                      </p>
+                    </div>
+                  </div>
+                  {humActive && (
+                    <div className="text-right">
+                      <p className="text-2xl font-bold text-purple-600">
+                        {Math.max(0, humDailyLimit - dailyHumUsed)}
+                        <span className="text-sm text-muted-foreground">/{humDailyLimit}</span>
+                      </p>
+                      <p className="text-[10px] text-muted-foreground">Bugun qoldi</p>
+                    </div>
+                  )}
+                </div>
+                {humActive && (
+                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-purple-500/10">
+                    <div className="h-full bg-purple-500" style={{ width: `${humDailyLimit ? (dailyHumUsed / humDailyLimit) * 100 : 0}%` }} />
+                  </div>
+                )}
+                {!humActive && (
+                  <Link to="/humanize" className="mt-3 inline-block text-xs font-medium text-purple-600 hover:underline">
+                    Humanizer'ga o'tish →
+                  </Link>
+                )}
+              </div>
+
+              {/* To'lovlar tarixi */}
+              {payments.length > 0 && (
+                <div className="mb-8">
+                  <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+                    To'lovlar tarixi
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
+                      {stats.totalPaid.toLocaleString()} so'm
+                    </span>
+                  </h2>
+                  <div className="space-y-2">
+                    {payments.map((p) => (
+                      <div key={`${p.source}-${p.id}`} className="flex items-center justify-between rounded-xl border border-border p-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          {p.source === "payme"
+                            ? <Wallet className="h-5 w-5 shrink-0 text-success" />
+                            : <CreditCard className="h-5 w-5 shrink-0 text-primary" />}
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium">
+                              {p.source === "payme" ? "Payme orqali" : "Karta orqali"}
+                              {p.card_last4 ? ` ····${p.card_last4}` : ""}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {new Date(p.created_at).toLocaleString("uz")} · {p.status}
+                            </p>
+                          </div>
+                        </div>
+                        <p className="shrink-0 text-sm font-semibold">{p.amount.toLocaleString()} so'm</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Tarix bo'lim tanlash */}
+              <div className="mb-4 inline-flex rounded-lg border border-border bg-muted/30 p-1">
+                <button
+                  onClick={() => setSection("checks")}
+                  className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
+                    section === "checks" ? "bg-background shadow-sm" : "text-muted-foreground"
+                  }`}
+                >
+                  Tekshiruvlar ({checks.length})
+                </button>
+                <button
+                  onClick={() => setSection("humanize")}
+                  className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
+                    section === "humanize" ? "bg-background shadow-sm" : "text-muted-foreground"
+                  }`}
+                >
+                  Humanize ({humanizes.length})
+                </button>
+              </div>
+
+              {section === "checks" && (
+                checks.length === 0 ? (
+                  <div className="rounded-xl border border-border p-12 text-center">
+                    <Clock className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
+                    <p className="text-muted-foreground">Hali tekshiruvlar yo'q</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {checks.map((c) => (
+                      <motion.div
+                        key={c.id}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="flex items-center justify-between rounded-xl border border-border p-4 transition-colors hover:border-primary/50"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <FileText className="h-5 w-5 shrink-0 text-primary" />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium">{c.file_name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {docTypeLabels[c.doc_type] || c.doc_type} · {new Date(c.created_at).toLocaleDateString("uz")}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-4">
+                          {c.originality_percent !== null && (
+                            <div className="text-right">
+                              <p className="text-sm font-semibold text-primary">{c.originality_percent}%</p>
+                              <p className="text-xs text-muted-foreground">original</p>
+                            </div>
+                          )}
+                          {c.ai_percent !== null && (
+                            <div className="text-right">
+                              <p className="text-sm font-semibold text-rose-500">{c.ai_percent}%</p>
+                              <p className="text-xs text-muted-foreground">AI</p>
+                            </div>
+                          )}
+                          <Link
+                            to={`/verify/${c.id}`}
+                            className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            Ko'rish
+                          </Link>
+                        </div>
+                      </motion.div>
+                    ))}
+                  </div>
+                )
+              )}
+
+              {section === "humanize" && (
+                humanizes.length === 0 ? (
+                  <div className="rounded-xl border border-border p-12 text-center">
+                    <Wand2 className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
+                    <p className="text-muted-foreground">Hali humanize qilinmagan</p>
+                    <Link to="/humanize" className="mt-2 inline-block text-sm font-medium text-purple-600 hover:underline">
+                      Birinchi marta humanize qilish →
                     </Link>
                   </div>
-                </motion.div>
-              ))}
-            </div>
+                ) : (
+                  <div className="space-y-3">
+                    {humanizes.map((h) => (
+                      <motion.div
+                        key={h.id}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="flex items-center justify-between rounded-xl border border-border p-4"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-purple-500/10">
+                            <Sparkles className="h-4 w-4 text-purple-600" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium">
+                              {h.word_count.toLocaleString()} so'z humanize qilindi
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {langLabels[h.language] || h.language} · {h.style} · {new Date(h.created_at).toLocaleDateString("uz")}
+                            </p>
+                          </div>
+                        </div>
+                      </motion.div>
+                    ))}
+                  </div>
+                )
+              )}
+            </>
           )}
         </div>
       </main>
