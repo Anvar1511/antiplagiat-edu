@@ -199,14 +199,11 @@ const HumanizePage = () => {
   // ─── File mode handlers ───
   const handleFileSelect = (file: File | null) => {
     if (!file) return;
-    const validTypes = [
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "text/plain",
-    ];
-    const validExt = file.name.toLowerCase().endsWith(".docx") ||
-      file.name.toLowerCase().endsWith(".txt");
-    if (!validTypes.includes(file.type) && !validExt) {
-      toast.error("Faqat .docx va .txt fayllar qo'llab-quvvatlanadi");
+    const lower = file.name.toLowerCase();
+    const validExt =
+      lower.endsWith(".docx") || lower.endsWith(".txt") || lower.endsWith(".pdf");
+    if (!validExt) {
+      toast.error("Faqat .pdf, .docx va .txt fayllar qo'llab-quvvatlanadi");
       return;
     }
     if (file.size > 20 * 1024 * 1024) {
@@ -215,6 +212,28 @@ const HumanizePage = () => {
     }
     setSelectedFile(file);
     setFileResult(null);
+  };
+
+  // PDF dan matn ajratib olish (pdfjs orqali, brauzerda)
+  const extractPdfText = async (file: File): Promise<string> => {
+    const pdfjs = await import("pdfjs-dist");
+    // @ts-ignore - worker URL import
+    const workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+    pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
+    let fullText = "";
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      const pageText = (content.items as Array<{ str?: string }>)
+        .map((it) => it.str || "")
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (pageText) fullText += pageText + "\n\n";
+    }
+    return fullText.trim();
   };
 
   const onDrop = (e: React.DragEvent) => {
@@ -242,25 +261,44 @@ const HumanizePage = () => {
     setFileResult(null);
 
     try {
-      const base64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const result = (e.target?.result as string) ?? "";
-          const base64Content = result.split(",")[1] ?? "";
-          resolve(base64Content);
-        };
-        reader.onerror = () => reject(new Error("Fayl o'qishda xato"));
-        reader.readAsDataURL(selectedFile);
-      });
+      const isPdf = selectedFile.name.toLowerCase().endsWith(".pdf");
+      let invokeBody: Record<string, unknown>;
 
-      const { data, error } = await supabase.functions.invoke("humanize-document", {
-        body: {
+      if (isPdf) {
+        // PDF: matnni brauzerda ajratamiz, serverga matn yuboramiz
+        const extractedText = await extractPdfText(selectedFile);
+        if (extractedText.trim().length < 50) {
+          toast.error("PDF fayldan matn ajratib bo'lmadi (skanerlangan rasm bo'lishi mumkin)");
+          return;
+        }
+        invokeBody = {
+          extractedText,
+          fileName: selectedFile.name,
+          fileType: "application/pdf",
+          language,
+          style,
+        };
+      } else {
+        const base64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const result = (e.target?.result as string) ?? "";
+            resolve(result.split(",")[1] ?? "");
+          };
+          reader.onerror = () => reject(new Error("Fayl o'qishda xato"));
+          reader.readAsDataURL(selectedFile);
+        });
+        invokeBody = {
           fileBase64: base64,
           fileName: selectedFile.name,
           fileType: selectedFile.type,
           language,
           style,
-        },
+        };
+      }
+
+      const { data, error } = await supabase.functions.invoke("humanize-document", {
+        body: invokeBody,
       });
 
       if (error) {
@@ -598,7 +636,7 @@ const HumanizePage = () => {
                         <input
                           ref={fileInputRef}
                           type="file"
-                          accept=".docx,.txt"
+                          accept=".pdf,.docx,.txt"
                           className="hidden"
                           onChange={(e) => handleFileSelect(e.target.files?.[0] ?? null)}
                         />
@@ -607,7 +645,7 @@ const HumanizePage = () => {
                           Faylni bu yerga tashlang yoki tanlang
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          Qo'llab-quvvatlanadi: .docx, .txt (maks. 20MB, maks. {MAX_WORDS.toLocaleString()} so'z)
+                          Qo'llab-quvvatlanadi: .pdf, .docx, .txt — natija Word (.docx) faylida (maks. 20MB, {MAX_WORDS.toLocaleString()} so'z)
                         </p>
                       </div>
 
