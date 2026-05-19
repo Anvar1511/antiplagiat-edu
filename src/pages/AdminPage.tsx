@@ -328,7 +328,7 @@ const AdminPage = () => {
   // Best-effort: log yozilmasa ham asosiy amal bajariladi.
   const logAdminGrant = async (targetUserId: string, action: string, detail: string) => {
     try {
-      await supabase.rpc("log_admin_grant", {
+      await (supabase.rpc as any)("log_admin_grant", {
         _target_user_id: targetUserId,
         _action: action,
         _detail: detail,
