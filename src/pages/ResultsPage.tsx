@@ -412,6 +412,37 @@ const ResultsPage = () => {
               <p className="text-xs text-muted-foreground mt-1">Hujjat turi: {docTypeLabel}</p>
             </div>
 
+            {/* TOP CTA — Bepul sertifikat (kozga tashlanadigan joy) */}
+            {!certGenerated && (
+              <div className="mb-6 rounded-2xl border-2 border-success/40 bg-gradient-to-br from-success/10 via-success/5 to-background p-5 shadow-md">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-success/15">
+                      <Award className="h-6 w-6 text-success" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-success">
+                        🏆 Bepul rasmiy sertifikatingizni oling
+                      </h3>
+                      <p className="text-sm text-muted-foreground mt-0.5">
+                        Tekshiruv natijasi bo'yicha QR kodli sertifikat — bepul yuklab oling.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    size="lg"
+                    onClick={() => {
+                      document.getElementById("cert-section")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }}
+                    className="shrink-0 gap-2 bg-success hover:bg-success/90"
+                  >
+                    <Award className="h-5 w-5" />
+                    Sertifikatni olish
+                  </Button>
+                </div>
+              </div>
+            )}
+
             {/* Humanizer upsell — AI 20%+ bo'lsa keskin ogohlantirish,
                 aks holda hammasi uchun yumshoq taklif */}
             {aiPercent >= 20 ? (
@@ -820,7 +851,7 @@ const ResultsPage = () => {
             )}
 
             {(
-              <div className={`mb-6 rounded-xl border-2 p-6 ${originalityPercent >= 70 ? "border-success/30 bg-success/5" : "border-warning/30 bg-warning/5"}`}>
+              <div id="cert-section" className={`mb-6 scroll-mt-20 rounded-xl border-2 p-6 ${originalityPercent >= 70 ? "border-success/30 bg-success/5" : "border-warning/30 bg-warning/5"}`}>
                 <Award className={`mx-auto mb-2 h-8 w-8 ${originalityPercent >= 70 ? "text-success" : "text-warning"}`} />
                 <h3 className={`font-semibold mb-1 text-center ${originalityPercent >= 70 ? "text-success" : "text-warning"}`}>
                   {originalityPercent >= 70 ? "Tabriklaymiz! Sizning ishingiz tekshiruvdan o'tdi!" : "Sertifikat olish"}
