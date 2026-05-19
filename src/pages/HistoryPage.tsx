@@ -3,13 +3,17 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   FileText, Clock, Eye, CreditCard, Wallet, Wand2, ShieldCheck,
-  User, Phone, Calendar, TrendingUp, Bot, Sparkles, Crown, Copy, Check,
+  User, Phone, Calendar, TrendingUp, Bot, Sparkles, Crown, Copy, Check, Award, Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { generateCertificate, getDocTypeLabel, extractTopicFromFileName } from "@/lib/generateCertificate";
 
 interface CheckRecord {
   id: string;
@@ -68,6 +72,60 @@ const HistoryPage = () => {
   const [section, setSection] = useState<"checks" | "humanize">("checks");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [certFor, setCertFor] = useState<CheckRecord | null>(null);
+  const [certAuthor, setCertAuthor] = useState("");
+  const [certTopic, setCertTopic] = useState("");
+  const [certBusy, setCertBusy] = useState(false);
+
+  const openCertDialog = (c: CheckRecord) => {
+    setCertFor(c);
+    setCertAuthor("");
+    setCertTopic(extractTopicFromFileName(c.file_name));
+  };
+
+  const handleGenerateCertFromHistory = async () => {
+    if (!certFor || !user || !certAuthor.trim()) return;
+    setCertBusy(true);
+    try {
+      await supabase
+        .from("check_history")
+        .update({ author_name: certAuthor.trim() })
+        .eq("id", certFor.id);
+
+      const result = await generateCertificate({
+        fileName: certFor.file_name,
+        docType: getDocTypeLabel(certFor.doc_type),
+        originalityPercent: certFor.originality_percent ?? 0,
+        aiPercent: certFor.ai_percent ?? 0,
+        date: new Date(certFor.created_at).toLocaleDateString("uz-UZ", { year: "numeric", month: "long", day: "numeric" }),
+        certificateId: certFor.id,
+        authorName: certAuthor.trim(),
+        topic: certTopic.trim() || extractTopicFromFileName(certFor.file_name),
+        showAi: true,
+      }, { skipDownload: true });
+
+      const path = `${user.id}/${certFor.id}.pdf`;
+      await supabase.storage.from("certificates").upload(path, result.blob, {
+        contentType: "application/pdf",
+        upsert: true,
+      });
+
+      const blobUrl = URL.createObjectURL(result.blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = result.downloadFileName || `sertifikat-${certFor.id}.pdf`;
+      a.click();
+      URL.revokeObjectURL(blobUrl);
+
+      toast.success("Sertifikat yuklab olindi!");
+      setCertFor(null);
+    } catch (e) {
+      console.error(e);
+      toast.error(e instanceof Error ? e.message : "Sertifikat yaratishda xatolik");
+    } finally {
+      setCertBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -389,6 +447,14 @@ const HistoryPage = () => {
                               <p className="text-xs text-muted-foreground">AI</p>
                             </div>
                           )}
+                          <button
+                            onClick={() => openCertDialog(c)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-xs font-medium text-success hover:bg-success/20"
+                            title="Bu tekshiruv bo'yicha sertifikat olish"
+                          >
+                            <Award className="h-3.5 w-3.5" />
+                            Sertifikat
+                          </button>
                           <Link
                             to={`/verify/${c.id}`}
                             className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90"
@@ -477,6 +543,51 @@ const HistoryPage = () => {
         </div>
       </main>
       <Footer />
+
+      <Dialog open={!!certFor} onOpenChange={(o) => !o && setCertFor(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Award className="h-5 w-5 text-success" />
+              Sertifikat olish
+            </DialogTitle>
+            <DialogDescription>
+              {certFor?.file_name} — originallik {certFor?.originality_percent ?? 0}%
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Muallif ismi va familiyasi</label>
+              <Input
+                placeholder="Masalan: Anvarjon Karimov"
+                value={certAuthor}
+                onChange={(e) => setCertAuthor(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Ish mavzusi</label>
+              <Input
+                placeholder="Masalan: Iqtisodiyot nazariyasi asoslari"
+                value={certTopic}
+                onChange={(e) => setCertTopic(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCertFor(null)} disabled={certBusy}>
+              Bekor qilish
+            </Button>
+            <Button
+              onClick={handleGenerateCertFromHistory}
+              disabled={!certAuthor.trim() || !certTopic.trim() || certBusy}
+              className="gap-2 bg-success hover:bg-success/90"
+            >
+              {certBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Award className="h-4 w-4" />}
+              {certBusy ? "Yaratilmoqda..." : "Yuklab olish"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
