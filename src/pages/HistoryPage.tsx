@@ -73,6 +73,9 @@ const HistoryPage = () => {
   const [refCode, setRefCode] = useState<string>("");
   const [refLinkCopied, setRefLinkCopied] = useState(false);
   const [spending, setSpending] = useState(false);
+  const [leaderboard, setLeaderboard] = useState<Array<{
+    user_id: string; phone_masked: string; paid_referrals: number; bonus_earned: number;
+  }>>([]);
 
   useEffect(() => {
     if (!user) return;
@@ -113,19 +116,21 @@ const HistoryPage = () => {
       );
       setLoading(false);
 
-      // Referal kodi va statistikasi (best-effort)
+      // Referal kodi, statistikasi va leaderboard (best-effort)
       try {
-        const [{ data: code }, { data: stats }] = await Promise.all([
+        const [codeRes, statsRes, lbRes] = await Promise.all([
           supabase.rpc("ensure_referral_code", { _user_id: user.id }),
           supabase.rpc("my_referral_stats"),
+          supabase.rpc("referral_leaderboard", { _limit: 10 }),
         ]);
-        if (typeof code === "string") setRefCode(code);
-        if (stats && typeof stats === "object" && (stats as { ok?: boolean }).ok) {
-          const s = stats as unknown as { invited: number; paid: number; bonus_earned: number };
+        if (typeof codeRes.data === "string") setRefCode(codeRes.data);
+        if (statsRes.data && typeof statsRes.data === "object" && (statsRes.data as { ok?: boolean }).ok) {
+          const s = statsRes.data as unknown as { invited: number; paid: number; bonus_earned: number };
           setRefStats({ invited: s.invited, paid: s.paid, bonus_earned: s.bonus_earned });
         }
+        if (Array.isArray(lbRes.data)) setLeaderboard(lbRes.data as typeof leaderboard);
       } catch (e) {
-        console.warn("referral stats load failed:", e);
+        console.warn("referral data load failed:", e);
       }
     })();
   }, [user]);
@@ -445,6 +450,53 @@ const HistoryPage = () => {
                   </div>
                 )}
               </div>
+
+              {/* Referal leaderboard — eng ko'p taklif qilgan TOP 10 */}
+              {leaderboard.length > 0 && (
+                <div className="mb-6 rounded-2xl border border-border bg-card p-5">
+                  <div className="mb-3 flex items-center gap-2">
+                    <span className="text-base">🏆</span>
+                    <h2 className="text-base font-semibold">Eng ko'p taklif qilganlar (TOP 10)</h2>
+                  </div>
+                  <div className="space-y-1.5">
+                    {leaderboard.map((r, i) => {
+                      const isMe = r.user_id === user?.id;
+                      return (
+                        <div
+                          key={r.user_id}
+                          className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm ${
+                            isMe
+                              ? "bg-amber-100 font-semibold dark:bg-amber-500/15"
+                              : i < 3
+                              ? "bg-muted/40"
+                              : ""
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-background text-xs font-bold">
+                              {i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1}
+                            </span>
+                            <span className="font-mono text-xs truncate">
+                              {r.phone_masked}
+                              {isMe && <span className="ml-1 text-amber-700 dark:text-amber-400">(siz)</span>}
+                            </span>
+                          </div>
+                          <div className="shrink-0 text-right text-xs">
+                            <div className="font-semibold">{r.paid_referrals} ta to'lov</div>
+                            <div className="text-muted-foreground">
+                              {r.bonus_earned.toLocaleString("ru-RU")} so'm
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-3 text-[11px] text-muted-foreground">
+                    Faqat <b>to'lov qilgan</b> referallar hisobga olinadi. Sizning o'rningizni
+                    ko'tarish uchun do'stlaringizni taklif qiling.
+                  </p>
+                </div>
+              )}
 
               {/* To'lovlar tarixi */}
               {payments.length > 0 && (

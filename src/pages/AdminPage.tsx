@@ -123,7 +123,12 @@ const AdminPage = () => {
   const [receiptAttempts, setReceiptAttempts] = useState<ReceiptAttemptRow[]>([]);
   const [receiptImageUrls, setReceiptImageUrls] = useState<Record<string, string>>({});
   const [receiptStatusFilter, setReceiptStatusFilter] = useState<"pending_admin" | "rejected" | "approved" | "all">("pending_admin");
-  const [tab, setTab] = useState<"stats" | "checks" | "users" | "receipts" | "sms" | "history" | "settings">("stats");
+  const [tab, setTab] = useState<"stats" | "checks" | "users" | "receipts" | "sms" | "history" | "bonuses" | "settings">("stats");
+  const [bonusTransactions, setBonusTransactions] = useState<Array<{
+    id: string; user_id: string; amount: number; kind: string;
+    ref_user_id: string | null; description: string | null; created_at: string;
+  }>>([]);
+  const [bonusSearch, setBonusSearch] = useState("");
   const [adminGrants, setAdminGrants] = useState<Array<{
     id: string;
     admin_id: string;
@@ -196,7 +201,7 @@ const AdminPage = () => {
   }, [isAdmin, tab]);
 
   const loadData = async () => {
-    const [profilesRes, checksRes, settingsRes, bannedRes, receiptsRes, grantsRes, paymeRes] = await Promise.all([
+    const [profilesRes, checksRes, settingsRes, bannedRes, receiptsRes, grantsRes, paymeRes, bonusesRes] = await Promise.all([
       supabase
         .from("profiles")
         .select(
@@ -208,10 +213,12 @@ const AdminPage = () => {
       supabase.from("receipt_attempts").select("*").order("created_at", { ascending: false }).limit(200),
       supabase.from("admin_grants_log" as any).select("*").order("created_at", { ascending: false }).limit(500),
       supabase.from("payme_transactions").select("id,user_id,amount,state,created_at").order("created_at", { ascending: false }).limit(500),
+      supabase.from("bonus_transactions" as any).select("*").order("created_at", { ascending: false }).limit(500),
     ]);
     setReceiptAttempts((receiptsRes.data as ReceiptAttemptRow[]) ?? []);
     setAdminGrants((grantsRes.data as any[]) ?? []);
     setPaymePayments((paymeRes.data as any[]) ?? []);
+    setBonusTransactions((bonusesRes.data as any[]) ?? []);
 
     const profiles = profilesRes.data || [];
     const allChecks = checksRes.data || [];
@@ -883,6 +890,7 @@ const AdminPage = () => {
               { id: "users", label: "Foydalanuvchilar", icon: Users, badge: 0 },
               { id: "receipts", label: "Cheklar", icon: ReceiptText, badge: pendingReceiptsCount },
               { id: "history", label: "To'lov tarixi", icon: DollarSign, badge: 0 },
+              { id: "bonuses", label: "Bonuslar", icon: DollarSign, badge: 0 },
               { id: "sms", label: "SMS loglar", icon: MessageSquare, badge: 0 },
               { id: "settings", label: "Sozlamalar", icon: Settings, badge: 0 },
             ].map((t) => (
@@ -1480,6 +1488,104 @@ const AdminPage = () => {
               </div>
             </div>
           )}
+
+          {tab === "bonuses" && (() => {
+            const phoneOf = new Map(users.map((u) => [u.user_id, u.phone || u.user_id]));
+            const KIND_LABELS: Record<string, string> = {
+              check_cashback: "🔍 Tekshiruv cashback",
+              referral_bonus: "🎁 Referal bonusi",
+              spend_check: "💸 Tekshiruvga sarflandi",
+              spend_humanize: "🪄 Humanize'ga sarflandi",
+              admin_adjust: "👮 Admin tuzatdi",
+            };
+            const q = bonusSearch.trim().toLowerCase();
+            const rows = bonusTransactions.filter((b) => {
+              if (!q) return true;
+              const phone = (phoneOf.get(b.user_id) || "").toLowerCase();
+              return phone.includes(q) || b.user_id.toLowerCase().includes(q);
+            });
+            const totalCredited = bonusTransactions
+              .filter((b) => b.amount > 0)
+              .reduce((s, b) => s + b.amount, 0);
+            const totalSpent = bonusTransactions
+              .filter((b) => b.amount < 0)
+              .reduce((s, b) => s + Math.abs(b.amount), 0);
+            const totalReferralPaid = bonusTransactions
+              .filter((b) => b.kind === "referral_bonus")
+              .reduce((s, b) => s + b.amount, 0);
+
+            return (
+              <div>
+                <div className="mb-4 grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-lg border border-border bg-card p-3">
+                    <p className="text-xs text-muted-foreground">Jami berilgan</p>
+                    <p className="text-xl font-bold text-emerald-600">{totalCredited.toLocaleString("ru-RU")} so'm</p>
+                  </div>
+                  <div className="rounded-lg border border-border bg-card p-3">
+                    <p className="text-xs text-muted-foreground">Jami sarflangan</p>
+                    <p className="text-xl font-bold text-rose-600">{totalSpent.toLocaleString("ru-RU")} so'm</p>
+                  </div>
+                  <div className="rounded-lg border border-border bg-card p-3">
+                    <p className="text-xs text-muted-foreground">Referal bonuslari</p>
+                    <p className="text-xl font-bold text-amber-600">{totalReferralPaid.toLocaleString("ru-RU")} so'm</p>
+                  </div>
+                </div>
+
+                <Input
+                  placeholder="Telefon yoki ID bo'yicha qidirish..."
+                  value={bonusSearch}
+                  onChange={(e) => setBonusSearch(e.target.value)}
+                  className="mb-4 max-w-md"
+                />
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Jami: {rows.length} ta yozuv
+                </p>
+
+                <div className="overflow-x-auto rounded-lg border border-border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Sana</TableHead>
+                        <TableHead>Foydalanuvchi</TableHead>
+                        <TableHead>Turi</TableHead>
+                        <TableHead className="text-right">Summa</TableHead>
+                        <TableHead>Tafsilot</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {rows.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                            Yozuv topilmadi
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        rows.map((b) => (
+                          <TableRow key={b.id}>
+                            <TableCell className="whitespace-nowrap text-xs">
+                              {new Date(b.created_at).toLocaleString("uz-UZ")}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">
+                              {phoneOf.get(b.user_id) || b.user_id.slice(0, 8)}
+                            </TableCell>
+                            <TableCell className="text-xs">
+                              {KIND_LABELS[b.kind] || b.kind}
+                            </TableCell>
+                            <TableCell className={`text-right font-semibold ${b.amount > 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                              {b.amount > 0 ? "+" : ""}{b.amount.toLocaleString("ru-RU")}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {b.description || "—"}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            );
+          })()}
 
           {tab === "sms" && (
             <div>
