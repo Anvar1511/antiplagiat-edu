@@ -412,6 +412,43 @@ const ResultsPage = () => {
               <p className="text-xs text-muted-foreground mt-1">Hujjat turi: {docTypeLabel}</p>
             </div>
 
+            {/* Professional xizmat — agar originallik past yoki AI yuqori bo'lsa */}
+            {(originalityPercent < 70 || aiPercent >= 30) && (
+              <div className="mb-6 rounded-xl border-2 border-rose-400 bg-gradient-to-br from-rose-50 to-purple-50 p-5 shadow-md dark:from-rose-500/10 dark:to-purple-500/10 dark:border-rose-500/40">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-500/20">
+                      <ShieldCheck className="h-5 w-5 text-rose-600 dark:text-rose-400" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-rose-900 dark:text-rose-200">
+                        🎯 Professional xizmat — mutaxassis qo'lda tahrir qiladi
+                      </h3>
+                      <p className="mt-1 text-sm text-rose-900/80 dark:text-rose-200/90">
+                        Originallik: <strong>{originalityPercent}%</strong>, AI: <strong>{aiPercent}%</strong>.
+                        Mutaxassislarimiz hujjatingizni qo'lda tahrir qilib, originallikni{" "}
+                        <strong>80%+ ga ko'taradi</strong>. <strong>24 soat ichida</strong> tayyor.
+                        Boshlang'ich narx <strong>200,000 so'm</strong>.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    size="lg"
+                    onClick={() => {
+                      const url = state?.historyId
+                        ? `/professional?check=${state.historyId}`
+                        : "/professional";
+                      navigate(url);
+                    }}
+                    className="shrink-0 gap-2 bg-rose-600 hover:bg-rose-700 text-white"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    Buyurtma berish
+                  </Button>
+                </div>
+              </div>
+            )}
+
             {/* Humanizer upsell — AI 20%+ bo'lsa keskin ogohlantirish,
                 aks holda hammasi uchun yumshoq taklif */}
             {aiPercent >= 20 ? (
