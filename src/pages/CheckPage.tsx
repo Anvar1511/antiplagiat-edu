@@ -129,6 +129,8 @@ const CheckPage = () => {
   const [checking, setChecking] = useState(false);
   const [receiptVerified, setReceiptVerified] = useState(false);
   const [paidChecks, setPaidChecks] = useState<number>(0);
+  const [bonusBalance, setBonusBalance] = useState<number>(0);
+  const [bonusSpending, setBonusSpending] = useState<boolean>(false);
   const [paymeMerchantId, setPaymeMerchantId] = useState<string>("");
   const [paymeSandbox, setPaymeSandbox] = useState<boolean>(false);
   const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
@@ -234,7 +236,7 @@ const CheckPage = () => {
       setProfileLoading(true);
       const { data } = await supabase
         .from("profiles")
-        .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date")
+        .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date, bonus_balance")
         .eq("user_id", user.id)
         .maybeSingle();
       let profile: any = data;
@@ -242,7 +244,7 @@ const CheckPage = () => {
         const { data: created } = await supabase
           .from("profiles")
           .insert({ user_id: user.id, phone: user.phone || user.user_metadata?.phone || null })
-          .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date")
+          .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date, bonus_balance")
           .single();
         profile = created;
       }
@@ -251,6 +253,7 @@ const CheckPage = () => {
       setSubscriptionExpiresAt(profile?.subscription_expires_at ?? null);
       setDailyCheckCount(Number(profile?.daily_check_count ?? 0));
       setDailyCheckDate(profile?.daily_check_date ?? null);
+      setBonusBalance(Number((profile as Record<string, unknown>)?.bonus_balance ?? 0));
       setProfileLoading(false);
     };
     fetchFreeStatus();
@@ -414,7 +417,7 @@ const CheckPage = () => {
         if (user) {
           const { data: prof } = await supabase
             .from("profiles")
-            .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date")
+            .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date, bonus_balance")
             .eq("user_id", user.id)
             .maybeSingle();
           if (prof) {
@@ -1008,6 +1011,66 @@ const CheckPage = () => {
 
                   {!(subscriptionAvailable && isPlagiarismSubscriptionPlan) && (
                   <div className="space-y-3">
+                    {/* Bonusdan to'lov — agar etarli balans bo'lsa */}
+                    {plan === "single" && bonusBalance >= 27000 && (
+                      <div className="rounded-xl border-2 border-amber-400 bg-gradient-to-br from-amber-50 to-orange-50 p-5 dark:from-amber-500/10 dark:to-orange-500/10 dark:border-amber-500/40">
+                        <div className="mb-3 flex items-start gap-2">
+                          <span className="text-lg">🎁</span>
+                          <div>
+                            <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                              Sizda <strong>{bonusBalance.toLocaleString("ru-RU")} so'm</strong> bonus bor!
+                            </p>
+                            <p className="text-xs text-amber-800/80 dark:text-amber-300/80">
+                              Bonusdan to'lab haqiqiy pul to'lamasdan tekshiruvni boshlashingiz mumkin.
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          className="w-full bg-amber-500 hover:bg-amber-600 text-white"
+                          size="lg"
+                          disabled={bonusSpending}
+                          onClick={async () => {
+                            if (!user) return;
+                            setBonusSpending(true);
+                            try {
+                              const { data, error } = await supabase.rpc("spend_bonus_check");
+                              if (error) {
+                                toast({ title: "Xatolik", description: error.message, variant: "destructive" });
+                                return;
+                              }
+                              const res = data as { ok: boolean; reason?: string; balance?: number };
+                              if (!res?.ok) {
+                                toast({
+                                  title: "Sarflab bo'lmadi",
+                                  description: res?.reason === "insufficient" ? "Balans yetarli emas" : "Xato",
+                                  variant: "destructive",
+                                });
+                                return;
+                              }
+                              toast({
+                                title: "✅ Bonusdan to'lov",
+                                description: "1 ta tekshiruv qo'shildi — endi tekshiruvni boshlashingiz mumkin.",
+                              });
+                              setBonusBalance(res.balance ?? 0);
+                              setPaidChecks((c) => c + 1);
+                              // Foydalanuvchi avval fayl yuklab kelgan bo'lsa, darrov boshlaymiz
+                              setStep(file ? 1 : 0);
+                            } catch (e) {
+                              toast({
+                                title: "Xatolik",
+                                description: e instanceof Error ? e.message : "Xato",
+                                variant: "destructive",
+                              });
+                            } finally {
+                              setBonusSpending(false);
+                            }
+                          }}
+                        >
+                          {bonusSpending ? "Sarflanmoqda..." : `🎁 Bonusdan to'lash (−27,000 so'm)`}
+                        </Button>
+                      </div>
+                    )}
+
                     {/* Payme online checkout — recommended */}
                     <div className="rounded-xl border-2 border-success/40 bg-success/5 p-5">
                       <div className="flex items-center gap-2 mb-3 justify-center">
