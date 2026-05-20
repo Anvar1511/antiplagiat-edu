@@ -17,6 +17,28 @@ const LoginPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get("redirect") || "/";
+
+  // Referal kodini URL'dan ushlab localStorage'ga saqlaymiz. Ro'yxatdan o'tgach
+  // (auth muvaffaqiyatli bo'lgach), apply_referral_code RPC chaqiriladi.
+  useEffect(() => {
+    const ref = searchParams.get("ref");
+    if (ref && /^[A-Z0-9]{4,12}$/i.test(ref)) {
+      try { localStorage.setItem("pending_referral_code", ref.toUpperCase()); } catch { /* ignore */ }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Login muvaffaqiyatli bo'lgach saqlangan referal kodini qo'llaymiz
+  const applyPendingReferral = async () => {
+    try {
+      const code = localStorage.getItem("pending_referral_code");
+      if (!code) return;
+      await supabase.rpc("apply_referral_code", { _referral_code: code });
+      localStorage.removeItem("pending_referral_code");
+    } catch (e) {
+      console.warn("apply_referral_code failed (non-fatal):", e);
+    }
+  };
   const { toast } = useToast();
   const [phone, setPhone] = useState("+998");
   const [password, setPassword] = useState("");
@@ -116,6 +138,7 @@ const LoginPage = () => {
       setLoading(false);
       return;
     }
+    await applyPendingReferral();
     toast({ title: "Muvaffaqiyat!", description: "Tizimga kirdingiz" });
     navigate(redirectTo);
   };
@@ -150,6 +173,7 @@ const LoginPage = () => {
       setLoading(false);
       return;
     }
+    await applyPendingReferral();
     toast({ title: "Muvaffaqiyat!", description: "Ro'yxatdan o'tdingiz" });
     navigate(redirectTo);
   };

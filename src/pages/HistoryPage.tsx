@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import {
   FileText, Clock, Eye, CreditCard, Wallet, Wand2, ShieldCheck,
   User, Phone, Calendar, TrendingUp, Bot, Sparkles, Crown, Copy, Check,
+  Gift, Users as UsersIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -68,6 +69,10 @@ const HistoryPage = () => {
   const [section, setSection] = useState<"checks" | "humanize">("checks");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [refStats, setRefStats] = useState<{ invited: number; paid: number; bonus_earned: number } | null>(null);
+  const [refCode, setRefCode] = useState<string>("");
+  const [refLinkCopied, setRefLinkCopied] = useState(false);
+  const [spending, setSpending] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -107,8 +112,71 @@ const HistoryPage = () => {
         ),
       );
       setLoading(false);
+
+      // Referal kodi va statistikasi (best-effort)
+      try {
+        const [{ data: code }, { data: stats }] = await Promise.all([
+          supabase.rpc("ensure_referral_code", { _user_id: user.id }),
+          supabase.rpc("my_referral_stats"),
+        ]);
+        if (typeof code === "string") setRefCode(code);
+        if (stats && typeof stats === "object" && (stats as { ok?: boolean }).ok) {
+          const s = stats as unknown as { invited: number; paid: number; bonus_earned: number };
+          setRefStats({ invited: s.invited, paid: s.paid, bonus_earned: s.bonus_earned });
+        }
+      } catch (e) {
+        console.warn("referral stats load failed:", e);
+      }
     })();
   }, [user]);
+
+  const refUrl = refCode ? `${window.location.origin}/login?ref=${refCode}` : "";
+  const bonusBalance = Number(profile.bonus_balance ?? 0);
+
+  const copyRefLink = async () => {
+    if (!refUrl) return;
+    try {
+      await navigator.clipboard.writeText(refUrl);
+      setRefLinkCopied(true);
+      setTimeout(() => setRefLinkCopied(false), 1500);
+      toast.success("Referal havola nusxalandi");
+    } catch {
+      toast.error("Nusxa olishda xato");
+    }
+  };
+
+  const spendBonus = async (kind: "check" | "humanize") => {
+    setSpending(true);
+    try {
+      const rpc = kind === "check" ? "spend_bonus_check" : "spend_bonus_humanize";
+      const { data, error } = await supabase.rpc(rpc);
+      if (error) {
+        toast.error(error.message || "Xato");
+        return;
+      }
+      const res = data as { ok: boolean; reason?: string; balance?: number; needed?: number };
+      if (!res?.ok) {
+        if (res.reason === "insufficient") {
+          toast.error(
+            `Balans yetarli emas. Kerak: ${res.needed?.toLocaleString()} so'm, sizda: ${res.balance?.toLocaleString()} so'm`,
+          );
+        } else {
+          toast.error("Sarflab bo'lmadi");
+        }
+        return;
+      }
+      toast.success(
+        kind === "check" ? "✅ Bonusdan 1 ta tekshiruv qo'shildi" : "✅ Bonusdan 1 ta humanize qo'shildi",
+      );
+      // Profilingni qayta yuklash
+      const { data: prof } = await supabase.from("profiles").select("*").eq("user_id", user!.id).maybeSingle();
+      if (prof) setProfile(prof as Record<string, unknown>);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Xato");
+    } finally {
+      setSpending(false);
+    }
+  };
 
   const todayTashkent = new Date(
     new Date().toLocaleString("en-US", { timeZone: "Asia/Tashkent" }),
@@ -296,6 +364,85 @@ const HistoryPage = () => {
                   <Link to="/humanize" className="mt-3 inline-block text-xs font-medium text-purple-600 hover:underline">
                     Humanizer'ga o'tish →
                   </Link>
+                )}
+              </div>
+
+              {/* ── Bonus va Referal ── */}
+              <div className="mb-6 rounded-2xl border-2 border-amber-400/50 bg-gradient-to-br from-amber-50 to-orange-50 p-5 dark:from-amber-500/10 dark:to-orange-500/10">
+                <div className="mb-4 flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500/20">
+                      <Gift className="h-5 w-5 text-amber-600" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold">Bonus balans</p>
+                      <p className="text-3xl font-bold text-amber-700 dark:text-amber-400">
+                        {bonusBalance.toLocaleString("ru-RU")} <span className="text-base">so'm</span>
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Har tekshiruv: <strong>+3,000</strong> · Har referal: <strong>+5,000</strong>
+                      </p>
+                    </div>
+                  </div>
+                  {refStats && (
+                    <div className="text-right text-xs">
+                      <div className="flex items-center gap-1 text-muted-foreground">
+                        <UsersIcon className="h-3 w-3" />
+                        Taklif qilingan: <strong className="text-foreground">{refStats.invited}</strong>
+                      </div>
+                      <div className="text-muted-foreground">
+                        To'lov qilgan: <strong className="text-foreground">{refStats.paid}</strong>
+                      </div>
+                      <div className="text-muted-foreground">
+                        Topgan: <strong className="text-foreground">{refStats.bonus_earned.toLocaleString("ru-RU")} so'm</strong>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Sarflash tugmalari */}
+                <div className="mb-4 grid grid-cols-2 gap-2">
+                  <button
+                    disabled={bonusBalance < 27000 || spending}
+                    onClick={() => spendBonus("check")}
+                    className="rounded-lg border border-amber-500/30 bg-background px-3 py-2 text-sm font-medium transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    🔍 1 ta tekshiruv
+                    <div className="text-xs text-muted-foreground">−27,000 so'm</div>
+                  </button>
+                  <button
+                    disabled={bonusBalance < 5000 || spending}
+                    onClick={() => spendBonus("humanize")}
+                    className="rounded-lg border border-amber-500/30 bg-background px-3 py-2 text-sm font-medium transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    🪄 1 ta humanize
+                    <div className="text-xs text-muted-foreground">−5,000 so'm</div>
+                  </button>
+                </div>
+
+                {/* Referal havola */}
+                {refUrl && (
+                  <div className="rounded-lg bg-background/70 p-3">
+                    <p className="mb-1 text-xs font-medium text-muted-foreground">
+                      Sizning referal havolangiz:
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <code className="flex-1 truncate rounded bg-muted px-2 py-1.5 text-xs">
+                        {refUrl}
+                      </code>
+                      <button
+                        onClick={copyRefLink}
+                        className="flex shrink-0 items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                      >
+                        {refLinkCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                        {refLinkCopied ? "Olindi" : "Nusxa"}
+                      </button>
+                    </div>
+                    <p className="mt-2 text-[11px] text-muted-foreground">
+                      💡 Do'stingizga havolani yuboring. U ro'yxatdan o'tib <b>birinchi to'lovini</b> qilganda
+                      sizga <b>+5,000 so'm</b> bonus tushadi.
+                    </p>
+                  </div>
                 )}
               </div>
 
