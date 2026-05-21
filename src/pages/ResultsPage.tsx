@@ -55,6 +55,7 @@ const ResultsPage = () => {
     extraModules?: Array<{ module: string; hits: number; topMatch: number; description: string; examples: string[] }>;
     detectedLanguage?: string;
     analyzedText?: string;
+    aiSentenceScores?: Array<{ text: string; score: number }>;
   } | null;
 
   const originalityPercent = state?.originalityPercent ?? 72;
@@ -333,15 +334,24 @@ const ResultsPage = () => {
   };
 
   // Rangli ko'rinish uchun matn-sentence darajasidagi tahlil
+  const aiSentenceScores = state?.aiSentenceScores;
   const annotated = useMemo(() => {
     if (!analyzedText || analyzedText.length < 50) return [];
     const sourceUrlToIndex = new Map<string, number>();
     sources.forEach((s, i) => sourceUrlToIndex.set(s.url, i));
     const paragraphs = annotateDocument(analyzedText, matchedSentences, sourceUrlToIndex);
-    // AI tekshiruv sentence-darajasida (yashirin model emas — heuristic)
-    const aiSentences = detectAISentences(analyzedText, aiPercent);
+
+    // AI per-sentence: server gpt-4o-mini bilan klassifikatsiya qilgan
+    // bo'lsa, undan foydalanamiz (yuqori aniqlik). Aks holda evristik fallback.
     const aiMap = new Map<string, boolean>();
-    aiSentences.forEach((x) => aiMap.set(x.text.trim(), x.isAI));
+    if (Array.isArray(aiSentenceScores) && aiSentenceScores.length > 0) {
+      for (const s of aiSentenceScores) {
+        aiMap.set(s.text.trim(), s.score >= 50);
+      }
+    } else {
+      const aiSentences = detectAISentences(analyzedText, aiPercent);
+      aiSentences.forEach((x) => aiMap.set(x.text.trim(), x.isAI));
+    }
     return paragraphs.map((para) => ({
       ...para,
       sentences: para.sentences.map((sent) => ({
@@ -349,7 +359,7 @@ const ResultsPage = () => {
         isAI: aiMap.get(sent.text.trim()) ?? false,
       })),
     }));
-  }, [analyzedText, matchedSentences, sources, aiPercent]);
+  }, [analyzedText, matchedSentences, sources, aiPercent, aiSentenceScores]);
 
   const annotationStats = useMemo(() => {
     if (annotated.length === 0) return { plagSentences: 0, aiSentences: 0, totalSentences: 0 };

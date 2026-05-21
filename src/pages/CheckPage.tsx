@@ -95,7 +95,7 @@ const ACCEPT_ATTR = [
   "text/rtf",
   "text/plain",
 ].join(",");
-const MAX_ANALYSIS_TEXT_CHARS = 80000;
+const MAX_ANALYSIS_TEXT_CHARS = 200000;
 const MAX_PASTE_WORDS = 10000;
 const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
 const MAX_PDF_PAGES = 80; // mobil brauzerlar uchun cheklov
@@ -705,6 +705,7 @@ const CheckPage = () => {
           extraModules: data.extraModules,
           detectedLanguage: data.detectedLanguage,
           analyzedText: data.analyzedText,
+          aiSentenceScores: data.aiSentenceScores,
         },
       });
     } catch (e) {
