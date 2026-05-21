@@ -73,6 +73,8 @@ const HumanizePage = () => {
 
   // Quotas
   const [credits, setCredits] = useState(0);
+  const [bonusBalance, setBonusBalance] = useState(0);
+  const [bonusBusy, setBonusBusy] = useState(false);
   const [wordsBalance, setWordsBalance] = useState(0);
   const [subTier, setSubTier] = useState<string | null>(null);
   const [subExpiresAt, setSubExpiresAt] = useState<string | null>(null);
@@ -117,13 +119,14 @@ const HumanizePage = () => {
       const { data } = await supabase
         .from("profiles")
         .select(
-          "humanize_credits, humanize_words_balance, humanize_subscription_tier, humanize_subscription_expires_at, daily_humanize_count, daily_humanize_date"
+          "humanize_credits, humanize_words_balance, humanize_subscription_tier, humanize_subscription_expires_at, daily_humanize_count, daily_humanize_date, bonus_balance"
         )
         .eq("user_id", user.id)
         .maybeSingle();
       if (!data) return;
       setCredits(data.humanize_credits ?? 0);
       setWordsBalance(data.humanize_words_balance ?? 0);
+      setBonusBalance(Number((data as Record<string, unknown>).bonus_balance ?? 0));
       setSubTier(data.humanize_subscription_tier ?? null);
       setSubExpiresAt(data.humanize_subscription_expires_at ?? null);
       const today = new Date().toISOString().slice(0, 10);
@@ -444,20 +447,49 @@ const HumanizePage = () => {
                   </div>
                 </div>
                 {!canHumanizeText && activeTab === "text" && (
-                  <Link
-                    to={
-                      wordCount > 0 && wordCount <= MAX_WORDS
-                        ? `/check?plan=humanize-single&words=${wordCount}`
-                        : "/check?plan=humanize-single&words=1000"
-                    }
-                  >
-                    <Button size="sm">
-                      {wordCount > 0 && wordCount <= MAX_WORDS
-                        ? `${calcHumanizePrice(wordCount).toLocaleString("ru-RU")} so'mga to'lash`
-                        : "Tarif sotib olish"}
-                      <ArrowRight className="ml-1 h-4 w-4" />
-                    </Button>
-                  </Link>
+                  <div className="flex flex-col items-end gap-2">
+                    {bonusBalance >= 5000 && (
+                      <button
+                        disabled={bonusBusy}
+                        onClick={async () => {
+                          setBonusBusy(true);
+                          try {
+                            const { data, error } = await supabase.rpc("spend_bonus_humanize");
+                            if (error) { toast.error(error.message || "Xato"); return; }
+                            const res = data as { ok: boolean; reason?: string; balance?: number };
+                            if (!res?.ok) {
+                              toast.error(res?.reason === "insufficient" ? "Balans yetarli emas" : "Xato");
+                              return;
+                            }
+                            toast.success("🎁 Bonusdan 1 humanize qo'shildi");
+                            setCredits((c) => c + 1);
+                            setBonusBalance(res.balance ?? 0);
+                          } catch (e) {
+                            toast.error(e instanceof Error ? e.message : "Xato");
+                          } finally {
+                            setBonusBusy(false);
+                          }
+                        }}
+                        className="rounded-full bg-amber-500 px-4 py-1.5 text-xs font-semibold text-white shadow hover:bg-amber-600 disabled:opacity-50"
+                      >
+                        🎁 Bonusdan to'lash (−5,000 / sizda {bonusBalance.toLocaleString("ru-RU")})
+                      </button>
+                    )}
+                    <Link
+                      to={
+                        wordCount > 0 && wordCount <= MAX_WORDS
+                          ? `/check?plan=humanize-single&words=${wordCount}`
+                          : "/check?plan=humanize-single&words=1000"
+                      }
+                    >
+                      <Button size="sm">
+                        {wordCount > 0 && wordCount <= MAX_WORDS
+                          ? `${calcHumanizePrice(wordCount).toLocaleString("ru-RU")} so'mga to'lash`
+                          : "Tarif sotib olish"}
+                        <ArrowRight className="ml-1 h-4 w-4" />
+                      </Button>
+                    </Link>
+                  </div>
                 )}
                 {!canHumanizeFile && activeTab === "file" && (
                   <Link to="/check?plan=humanize-single&words=1000">

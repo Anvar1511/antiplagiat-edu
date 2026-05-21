@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import SEO from "@/components/SEO";
 
-type Mode = "phone" | "password" | "register-otp";
+type Mode = "phone" | "password" | "register-otp" | "reset-otp";
 
 const phoneToEmail = (phone: string) =>
   `${phone.replace("+", "")}@antiplagiat-edu.uz`;
@@ -17,6 +17,28 @@ const LoginPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get("redirect") || "/";
+
+  // Referal kodini URL'dan ushlab localStorage'ga saqlaymiz. Ro'yxatdan o'tgach
+  // (auth muvaffaqiyatli bo'lgach), apply_referral_code RPC chaqiriladi.
+  useEffect(() => {
+    const ref = searchParams.get("ref");
+    if (ref && /^[A-Z0-9]{4,12}$/i.test(ref)) {
+      try { localStorage.setItem("pending_referral_code", ref.toUpperCase()); } catch { /* ignore */ }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Login muvaffaqiyatli bo'lgach saqlangan referal kodini qo'llaymiz
+  const applyPendingReferral = async () => {
+    try {
+      const code = localStorage.getItem("pending_referral_code");
+      if (!code) return;
+      await supabase.rpc("apply_referral_code", { _referral_code: code });
+      localStorage.removeItem("pending_referral_code");
+    } catch (e) {
+      console.warn("apply_referral_code failed (non-fatal):", e);
+    }
+  };
   const { toast } = useToast();
   const [phone, setPhone] = useState("+998");
   const [password, setPassword] = useState("");
@@ -28,7 +50,7 @@ const LoginPage = () => {
   const [tgCountdown, setTgCountdown] = useState(30);
 
   useEffect(() => {
-    if (mode !== "register-otp") return;
+    if (mode !== "register-otp" && mode !== "reset-otp") return;
     setTgCountdown(30);
     const t = setInterval(() => {
       setTgCountdown((s) => (s > 0 ? s - 1 : 0));
@@ -116,7 +138,67 @@ const LoginPage = () => {
       setLoading(false);
       return;
     }
+    await applyPendingReferral();
     toast({ title: "Muvaffaqiyat!", description: "Tizimga kirdingiz" });
+    navigate(redirectTo);
+  };
+
+  // Parolni unutgan: telefonga OTP yuborish (mavjud send-otp ni ishlatamiz)
+  const handleForgotPassword = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("send-otp", { body: { phone } });
+      if (error || data?.error) {
+        toast({
+          title: "Xato",
+          description: data?.error || "SMS yuborishda xatolik",
+          variant: "destructive",
+        });
+        setLoading(false);
+        return;
+      }
+      setOtp("");
+      setPassword("");
+      setMode("reset-otp");
+      toast({ title: "Kod yuborildi", description: "Telefoningizga 5 raqamli kod keldi" });
+    } catch {
+      toast({ title: "Xato", description: "Tarmoq xatosi", variant: "destructive" });
+    }
+    setLoading(false);
+  };
+
+  // Parolni tiklash: OTP + yangi parol → verify-otp avtomatik almashtiradi
+  const handleResetPassword = async () => {
+    if (otp.length !== 5) {
+      toast({ title: "Xato", description: "5 raqamli kodni kiriting", variant: "destructive" });
+      return;
+    }
+    if (password.length < 6) {
+      toast({ title: "Xato", description: "Yangi parol kamida 6 ta belgi bo'lsin", variant: "destructive" });
+      return;
+    }
+    setLoading(true);
+    const { data, error } = await supabase.functions.invoke("verify-otp", {
+      body: { phone, code: otp, password },
+    });
+    if (error || data?.error) {
+      toast({ title: "Xato", description: data?.error || "Tasdiqlashda xatolik", variant: "destructive" });
+      setLoading(false);
+      return;
+    }
+    // Yangi parol bilan avtomatik kirish
+    const { error: signErr } = await supabase.auth.signInWithPassword({
+      email: phoneToEmail(phone),
+      password,
+    });
+    if (signErr) {
+      toast({ title: "Parol almashtirildi", description: "Endi yangi parol bilan kiring", variant: "default" });
+      setMode("password");
+      setLoading(false);
+      return;
+    }
+    await applyPendingReferral();
+    toast({ title: "✅ Parol yangilandi", description: "Tizimga kirdingiz" });
     navigate(redirectTo);
   };
 
@@ -150,6 +232,7 @@ const LoginPage = () => {
       setLoading(false);
       return;
     }
+    await applyPendingReferral();
     toast({ title: "Muvaffaqiyat!", description: "Ro'yxatdan o'tdingiz" });
     navigate(redirectTo);
   };
@@ -228,10 +311,84 @@ const LoginPage = () => {
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Kirish"}
               </Button>
               <button
+                onClick={handleForgotPassword}
+                disabled={loading}
+                className="w-full text-center text-sm font-medium text-primary hover:underline disabled:opacity-50"
+              >
+                🔑 Parolni unutdingizmi?
+              </button>
+              <button
                 onClick={() => { setMode("phone"); setPassword(""); }}
                 className="w-full text-center text-sm text-muted-foreground hover:text-foreground"
               >
                 ← Raqamni o'zgartirish
+              </button>
+            </div>
+          )}
+
+          {mode === "reset-otp" && (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
+                <p className="font-medium">Yangi parol o'rnatish</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  <strong>{phone}</strong> raqamiga 5 raqamli kod yuborildi.
+                  Kodni kiriting va yangi parolni belgilang.
+                </p>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium">SMS kod</label>
+                <div className="relative">
+                  <KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                    placeholder="00000"
+                    className="pl-10 tracking-widest"
+                    maxLength={5}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium">Yangi parol</label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Kamida 6 ta belgi"
+                    className="pl-10"
+                    onKeyDown={(e) => e.key === "Enter" && handleResetPassword()}
+                  />
+                </div>
+              </div>
+              <Button className="w-full" onClick={handleResetPassword} disabled={loading}>
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Parolni almashtirish"}
+              </Button>
+
+              {/* Telegram fallback */}
+              <div className="rounded-lg border border-border bg-muted/30 p-3">
+                <p className="mb-2 text-xs text-muted-foreground">
+                  SMS kelmadi yoki kechikyaptimi? Telegram orqali oling:
+                </p>
+                <Button
+                  variant="outline"
+                  className="w-full gap-2"
+                  onClick={handleTelegramFallback}
+                  disabled={tgLoading || tgCountdown > 0}
+                >
+                  {tgLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  {tgCountdown > 0 ? `Kutish: ${tgCountdown}s` : "Telegram orqali olish"}
+                </Button>
+              </div>
+
+              <button
+                onClick={() => { setMode("password"); setOtp(""); setPassword(""); }}
+                className="w-full text-center text-sm text-muted-foreground hover:text-foreground"
+              >
+                ← Bekor qilish
               </button>
             </div>
           )}

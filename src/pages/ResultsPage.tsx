@@ -55,6 +55,7 @@ const ResultsPage = () => {
     extraModules?: Array<{ module: string; hits: number; topMatch: number; description: string; examples: string[] }>;
     detectedLanguage?: string;
     analyzedText?: string;
+    aiSentenceScores?: Array<{ text: string; score: number }>;
   } | null;
 
   const originalityPercent = state?.originalityPercent ?? 72;
@@ -333,15 +334,24 @@ const ResultsPage = () => {
   };
 
   // Rangli ko'rinish uchun matn-sentence darajasidagi tahlil
+  const aiSentenceScores = state?.aiSentenceScores;
   const annotated = useMemo(() => {
     if (!analyzedText || analyzedText.length < 50) return [];
     const sourceUrlToIndex = new Map<string, number>();
     sources.forEach((s, i) => sourceUrlToIndex.set(s.url, i));
     const paragraphs = annotateDocument(analyzedText, matchedSentences, sourceUrlToIndex);
-    // AI tekshiruv sentence-darajasida (yashirin model emas — heuristic)
-    const aiSentences = detectAISentences(analyzedText, aiPercent);
+
+    // AI per-sentence: server gpt-4o-mini bilan klassifikatsiya qilgan
+    // bo'lsa, undan foydalanamiz (yuqori aniqlik). Aks holda evristik fallback.
     const aiMap = new Map<string, boolean>();
-    aiSentences.forEach((x) => aiMap.set(x.text.trim(), x.isAI));
+    if (Array.isArray(aiSentenceScores) && aiSentenceScores.length > 0) {
+      for (const s of aiSentenceScores) {
+        aiMap.set(s.text.trim(), s.score >= 50);
+      }
+    } else {
+      const aiSentences = detectAISentences(analyzedText, aiPercent);
+      aiSentences.forEach((x) => aiMap.set(x.text.trim(), x.isAI));
+    }
     return paragraphs.map((para) => ({
       ...para,
       sentences: para.sentences.map((sent) => ({
@@ -349,7 +359,7 @@ const ResultsPage = () => {
         isAI: aiMap.get(sent.text.trim()) ?? false,
       })),
     }));
-  }, [analyzedText, matchedSentences, sources, aiPercent]);
+  }, [analyzedText, matchedSentences, sources, aiPercent, aiSentenceScores]);
 
   const annotationStats = useMemo(() => {
     if (annotated.length === 0) return { plagSentences: 0, aiSentences: 0, totalSentences: 0 };
@@ -412,7 +422,7 @@ const ResultsPage = () => {
               <p className="text-xs text-muted-foreground mt-1">Hujjat turi: {docTypeLabel}</p>
             </div>
 
-            {/* TOP CTA — Bepul sertifikat (kozga tashlanadigan joy) */}
+            {/* TOP CTA — Bepul sertifikat (hammaga ko'rinadi) */}
             {!certGenerated && (
               <div className="mb-6 rounded-2xl border-2 border-success/40 bg-gradient-to-br from-success/10 via-success/5 to-background p-5 shadow-md">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -438,6 +448,43 @@ const ResultsPage = () => {
                   >
                     <Award className="h-5 w-5" />
                     Sertifikatni olish
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Professional xizmat — agar originallik past yoki AI yuqori bo'lsa */}
+            {(originalityPercent < 70 || aiPercent >= 30) && (
+              <div className="mb-6 rounded-xl border-2 border-rose-400 bg-gradient-to-br from-rose-50 to-purple-50 p-5 shadow-md dark:from-rose-500/10 dark:to-purple-500/10 dark:border-rose-500/40">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-500/20">
+                      <ShieldCheck className="h-5 w-5 text-rose-600 dark:text-rose-400" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-rose-900 dark:text-rose-200">
+                        🎯 Professional xizmat — mutaxassis qo'lda tahrir qiladi
+                      </h3>
+                      <p className="mt-1 text-sm text-rose-900/80 dark:text-rose-200/90">
+                        Originallik: <strong>{originalityPercent}%</strong>, AI: <strong>{aiPercent}%</strong>.
+                        Mutaxassislarimiz hujjatingizni qo'lda tahrir qilib, originallikni{" "}
+                        <strong>80%+ ga ko'taradi</strong>. <strong>24 soat ichida</strong> tayyor.
+                        Boshlang'ich narx <strong>200,000 so'm</strong>.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    size="lg"
+                    onClick={() => {
+                      const url = state?.historyId
+                        ? `/professional?check=${state.historyId}`
+                        : "/professional";
+                      navigate(url);
+                    }}
+                    className="shrink-0 gap-2 bg-rose-600 hover:bg-rose-700 text-white"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    Buyurtma berish
                   </Button>
                 </div>
               </div>
