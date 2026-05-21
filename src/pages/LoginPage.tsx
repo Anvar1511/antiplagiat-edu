@@ -39,6 +39,27 @@ const LoginPage = () => {
       console.warn("apply_referral_code failed (non-fatal):", e);
     }
   };
+
+  // supabase.functions.invoke non-2xx javobida body'ni avtomatik o'qimaydi —
+  // FunctionsHttpError.context da Response qoladi. Bu yordamchi haqiqiy
+  // server xato xabarini chiqarib oladi.
+  const extractServerError = async (
+    error: unknown,
+    data: { error?: string } | null | undefined,
+  ): Promise<string> => {
+    if (data?.error) return String(data.error);
+    try {
+      const ctx = (error as { context?: Response })?.context;
+      if (ctx && typeof ctx.json === "function") {
+        const body = await ctx.json().catch(() => null);
+        if (body?.error) return String(body.error);
+      }
+    } catch { /* ignore */ }
+    if (error && typeof error === "object" && "message" in error) {
+      return String((error as { message: string }).message) || "Noma'lum xato";
+    }
+    return "Tasdiqlashda xatolik";
+  };
   const { toast } = useToast();
   const [phone, setPhone] = useState("+998");
   const [password, setPassword] = useState("");
@@ -182,7 +203,8 @@ const LoginPage = () => {
       body: { phone, code: otp, password },
     });
     if (error || data?.error) {
-      toast({ title: "Xato", description: data?.error || "Tasdiqlashda xatolik", variant: "destructive" });
+      const msg = await extractServerError(error, data);
+      toast({ title: "Xato", description: msg, variant: "destructive" });
       setLoading(false);
       return;
     }
@@ -217,7 +239,8 @@ const LoginPage = () => {
       body: { phone, code: otp, password },
     });
     if (error || data?.error) {
-      toast({ title: "Xato", description: data?.error || "Tasdiqlashda xatolik", variant: "destructive" });
+      const msg = await extractServerError(error, data);
+      toast({ title: "Xato", description: msg, variant: "destructive" });
       setLoading(false);
       return;
     }
