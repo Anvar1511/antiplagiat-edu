@@ -42,23 +42,51 @@ const LoginPage = () => {
 
   // supabase.functions.invoke non-2xx javobida body'ni avtomatik o'qimaydi —
   // FunctionsHttpError.context da Response qoladi. Bu yordamchi haqiqiy
-  // server xato xabarini chiqarib oladi.
+  // server xato xabarini chiqarib oladi va konsolga to'liq yozadi (debug).
   const extractServerError = async (
     error: unknown,
     data: { error?: string } | null | undefined,
   ): Promise<string> => {
+    // Konsolda to'liq tafsilot — F12 oching va sababini ko'ring
+    console.error("[verify-otp] error:", error);
+    console.error("[verify-otp] data:", data);
+
     if (data?.error) return String(data.error);
+
     try {
       const ctx = (error as { context?: Response })?.context;
-      if (ctx && typeof ctx.json === "function") {
-        const body = await ctx.json().catch(() => null);
-        if (body?.error) return String(body.error);
+      if (ctx) {
+        // Avval JSON deb urinib ko'ramiz
+        try {
+          const cloned = ctx.clone ? ctx.clone() : ctx;
+          const body = await cloned.json();
+          console.error("[verify-otp] body json:", body);
+          if (body?.error) return String(body.error);
+          if (body?.msg) return String(body.msg);
+          if (body?.message) return String(body.message);
+        } catch { /* not json */ }
+        // JSON bo'lmasa text
+        try {
+          const txt = await ctx.text();
+          console.error("[verify-otp] body text:", txt);
+          if (txt && txt.length < 500) return txt;
+        } catch { /* ignore */ }
+        // Status code'ga qarab tushuntirish
+        const status = ctx.status;
+        if (status === 400) return "Kod noto'g'ri yoki muddati tugagan";
+        if (status === 401) return "Avtorizatsiya talab qilinadi";
+        if (status === 429) return "Juda ko'p urinish. Biroz kuting.";
+        if (status >= 500) return `Server xatosi (${status}) — birozdan keyin qaytadan urining`;
       }
-    } catch { /* ignore */ }
-    if (error && typeof error === "object" && "message" in error) {
-      return String((error as { message: string }).message) || "Noma'lum xato";
+    } catch (e) {
+      console.error("[verify-otp] extractServerError parse failed:", e);
     }
-    return "Tasdiqlashda xatolik";
+
+    if (error && typeof error === "object" && "message" in error) {
+      const m = String((error as { message: string }).message);
+      if (m && m.toLowerCase() !== "edge function returned a non-2xx status code") return m;
+    }
+    return "Tasdiqlashda xatolik (F12 → Console'da batafsil)";
   };
   const { toast } = useToast();
   const [phone, setPhone] = useState("+998");
