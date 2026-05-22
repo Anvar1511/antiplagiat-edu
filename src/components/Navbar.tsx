@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Menu, X, User, LogOut, ShieldCheck, Wand2 } from "lucide-react";
+import { Menu, X, User, LogOut, ShieldCheck, Wand2, Gift } from "lucide-react";
 import logo from "@/assets/logo-full.png";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -54,6 +54,18 @@ const Navbar = () => {
               Humanizer
             </Button>
           </Link>
+          {user && (
+            <Link to="/invite">
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 border-amber-400/60 bg-amber-50 text-amber-700 hover:bg-amber-100 hover:text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:bg-amber-500/20"
+              >
+                <Gift className="h-3.5 w-3.5" />
+                Taklif qil · +5,000
+              </Button>
+            </Link>
+          )}
           {user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -66,6 +78,12 @@ const Navbar = () => {
                   <Link to="/history" className="flex items-center gap-2">
                     <User className="h-4 w-4" />
                     Profil va tarix
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/invite" className="flex items-center gap-2">
+                    <Gift className="h-4 w-4 text-amber-600" />
+                    Taklif qilish (+5,000)
                   </Link>
                 </DropdownMenuItem>
                 {isAdmin && (
@@ -112,6 +130,16 @@ const Navbar = () => {
             </Link>
             {user ? (
               <>
+                <Link to="/invite" onClick={() => setOpen(false)}>
+                  <Button
+                    variant="outline"
+                    className="w-full gap-1.5 border-amber-400/60 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300"
+                    size="sm"
+                  >
+                    <Gift className="h-3.5 w-3.5" />
+                    Taklif qil · +5,000 so'm
+                  </Button>
+                </Link>
                 <Link to="/history" onClick={() => setOpen(false)} className="text-sm py-2 font-medium">Profil va tarix</Link>
                 {isAdmin && (
                   <Link to="/admin" onClick={() => setOpen(false)} className="text-sm py-2 font-medium text-primary">Admin panel</Link>

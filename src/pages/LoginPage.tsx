@@ -18,12 +18,22 @@ const LoginPage = () => {
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get("redirect") || "/";
 
+  const [pendingRef, setPendingRef] = useState<string>("");
+
   // Referal kodini URL'dan ushlab localStorage'ga saqlaymiz. Ro'yxatdan o'tgach
   // (auth muvaffaqiyatli bo'lgach), apply_referral_code RPC chaqiriladi.
   useEffect(() => {
     const ref = searchParams.get("ref");
     if (ref && /^[A-Z0-9]{4,12}$/i.test(ref)) {
-      try { localStorage.setItem("pending_referral_code", ref.toUpperCase()); } catch { /* ignore */ }
+      const code = ref.toUpperCase();
+      try { localStorage.setItem("pending_referral_code", code); } catch { /* ignore */ }
+      setPendingRef(code);
+    } else {
+      // Allaqachon saqlangan referal kodi bo'lsa ham bannerni ko'rsatamiz
+      try {
+        const saved = localStorage.getItem("pending_referral_code");
+        if (saved) setPendingRef(saved);
+      } catch { /* ignore */ }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -300,6 +310,20 @@ const LoginPage = () => {
         animate={{ opacity: 1, y: 0 }}
         className="w-full max-w-sm"
       >
+        {pendingRef && (
+          <div className="mb-4 flex items-start gap-3 rounded-xl border-2 border-amber-400/50 bg-gradient-to-br from-amber-50 to-orange-50 p-4 dark:from-amber-500/10 dark:to-orange-500/10">
+            <div className="text-2xl">🎁</div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">Sizni do'stingiz taklif qildi!</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Ro'yxatdan o'ting va birinchi to'lovingizni qiling — sizni taklif qilgan do'stingizga
+                <strong className="text-amber-700 dark:text-amber-400"> 5,000 so'm</strong> bonus tushadi.
+                Referal kodi: <code className="rounded bg-background px-1.5 py-0.5 font-mono text-[11px] font-bold">{pendingRef}</code>
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="mb-8 text-center">
           <div className="mb-4 inline-flex rounded-full bg-primary/10 p-3">
             <Shield className="h-8 w-8 text-primary" />
