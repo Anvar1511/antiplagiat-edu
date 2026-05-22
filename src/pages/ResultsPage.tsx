@@ -1013,6 +1013,31 @@ const ResultsPage = () => {
               </div>
             )}
 
+            {/* Referal CTA — har bir tekshiruvdan keyin */}
+            <div className="mb-6 rounded-xl border-2 border-amber-400/50 bg-gradient-to-br from-amber-50 to-orange-50 p-5 dark:from-amber-500/10 dark:to-orange-500/10 dark:border-amber-500/40">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-500/20">
+                    <span className="text-xl">🎁</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-amber-900 dark:text-amber-200">
+                      Do'stlaringizni taklif qiling — har biri uchun <span className="underline">+5,000 so'm</span>
+                    </h3>
+                    <p className="mt-0.5 text-sm text-amber-900/80 dark:text-amber-200/90">
+                      Shaxsiy referal havolangizni ulashing. Do'stingiz birinchi to'lovini qilganda
+                      sizning balansingizga avtomatik 5,000 so'm tushadi.
+                    </p>
+                  </div>
+                </div>
+                <Link to="/invite" className="shrink-0">
+                  <Button size="lg" className="gap-2 bg-amber-600 text-white hover:bg-amber-700">
+                    Taklif qilish
+                  </Button>
+                </Link>
+              </div>
+            </div>
+
             {/* Actions */}
             <div className="flex flex-col gap-3 sm:flex-row">
               <Button

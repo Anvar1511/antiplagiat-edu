@@ -505,6 +505,9 @@ const HistoryPage = () => {
                       💡 Do'stingizga havolani yuboring. U ro'yxatdan o'tib <b>birinchi to'lovini</b> qilganda
                       sizga <b>+5,000 so'm</b> bonus tushadi.
                     </p>
+                    <Link to="/invite" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-amber-700 hover:underline dark:text-amber-400">
+                      Ulashish (Telegram, WhatsApp, SMS) →
+                    </Link>
                   </div>
                 )}
               </div>
