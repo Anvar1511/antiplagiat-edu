@@ -210,10 +210,9 @@ const CheckPage = () => {
     if ((isSubscriptionPlan || isHumanizePlan) && user) {
       if (profileLoading) return;
       const hasActivePlagiatSub =
-        isPlagiarismSubscriptionPlan &&
         subscriptionExpiresAt &&
         new Date(subscriptionExpiresAt) > new Date();
-      if (hasActivePlagiatSub) {
+      if (isPlagiarismSubscriptionPlan && hasActivePlagiatSub) {
         setStep(file ? 1 : 0);
       } else {
         setStep(2);
