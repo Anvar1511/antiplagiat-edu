@@ -63,7 +63,7 @@ const ProfessionalPage = () => {
         .select("*")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false });
-      if (Array.isArray(data)) setMyOrders(data as typeof myOrders);
+      if (Array.isArray(data)) setMyOrders(data as unknown as typeof myOrders);
     })();
   }, [user]);
 

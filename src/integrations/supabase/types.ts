@@ -62,6 +62,36 @@ export type Database = {
         }
         Relationships: []
       }
+      bonus_transactions: {
+        Row: {
+          amount: number
+          created_at: string
+          description: string | null
+          id: string
+          kind: string
+          ref_user_id: string | null
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          kind: string
+          ref_user_id?: string | null
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          kind?: string
+          ref_user_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       check_history: {
         Row: {
           ai_percent: number | null
@@ -344,13 +374,75 @@ export type Database = {
         }
         Relationships: []
       }
+      professional_orders: {
+        Row: {
+          admin_note: string | null
+          completed_at: string | null
+          created_at: string
+          id: string
+          original_file_name: string | null
+          original_file_path: string | null
+          paid_at: string | null
+          price: number
+          result_file_name: string | null
+          result_file_path: string | null
+          source_check_id: string | null
+          status: string
+          target_originality: number
+          updated_at: string
+          user_id: string
+          user_phone: string | null
+          user_telegram: string | null
+        }
+        Insert: {
+          admin_note?: string | null
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          original_file_name?: string | null
+          original_file_path?: string | null
+          paid_at?: string | null
+          price: number
+          result_file_name?: string | null
+          result_file_path?: string | null
+          source_check_id?: string | null
+          status?: string
+          target_originality?: number
+          updated_at?: string
+          user_id: string
+          user_phone?: string | null
+          user_telegram?: string | null
+        }
+        Update: {
+          admin_note?: string | null
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          original_file_name?: string | null
+          original_file_path?: string | null
+          paid_at?: string | null
+          price?: number
+          result_file_name?: string | null
+          result_file_path?: string | null
+          source_check_id?: string | null
+          status?: string
+          target_originality?: number
+          updated_at?: string
+          user_id?: string
+          user_phone?: string | null
+          user_telegram?: string | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
+          bonus_balance: number
           created_at: string
           daily_check_count: number
           daily_check_date: string | null
           daily_humanize_count: number
           daily_humanize_date: string | null
+          first_payment_at: string | null
           free_ai_used: boolean
           humanize_credits: number
           humanize_subscription_expires_at: string | null
@@ -359,17 +451,21 @@ export type Database = {
           id: string
           paid_checks: number
           phone: string | null
+          referral_code: string | null
+          referred_by: string | null
           subscription_expires_at: string | null
           subscription_tier: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
+          bonus_balance?: number
           created_at?: string
           daily_check_count?: number
           daily_check_date?: string | null
           daily_humanize_count?: number
           daily_humanize_date?: string | null
+          first_payment_at?: string | null
           free_ai_used?: boolean
           humanize_credits?: number
           humanize_subscription_expires_at?: string | null
@@ -378,17 +474,21 @@ export type Database = {
           id?: string
           paid_checks?: number
           phone?: string | null
+          referral_code?: string | null
+          referred_by?: string | null
           subscription_expires_at?: string | null
           subscription_tier?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
+          bonus_balance?: number
           created_at?: string
           daily_check_count?: number
           daily_check_date?: string | null
           daily_humanize_count?: number
           daily_humanize_date?: string | null
+          first_payment_at?: string | null
           free_ai_used?: boolean
           humanize_credits?: number
           humanize_subscription_expires_at?: string | null
@@ -397,6 +497,8 @@ export type Database = {
           id?: string
           paid_checks?: number
           phone?: string | null
+          referral_code?: string | null
+          referred_by?: string | null
           subscription_expires_at?: string | null
           subscription_tier?: string | null
           updated_at?: string
@@ -579,10 +681,34 @@ export type Database = {
         Args: { _days?: number; _tier: string; _user_id: string }
         Returns: undefined
       }
+      add_bonus: {
+        Args: {
+          _amount: number
+          _description?: string
+          _kind: string
+          _ref_user_id?: string
+          _user_id: string
+        }
+        Returns: number
+      }
       add_humanize_words_from_payment: {
         Args: { _amount_tiyin: number; _user_id: string }
         Returns: number
       }
+      admin_complete_pro_order: {
+        Args: {
+          _admin_note?: string
+          _order_id: string
+          _result_file_name: string
+          _result_file_path: string
+        }
+        Returns: undefined
+      }
+      admin_update_pro_order_status: {
+        Args: { _admin_note?: string; _order_id: string; _status: string }
+        Returns: undefined
+      }
+      apply_referral_code: { Args: { _referral_code: string }; Returns: Json }
       approve_pending_receipt: {
         Args: { _admin_note?: string; _attempt_id: string }
         Returns: undefined
@@ -607,6 +733,22 @@ export type Database = {
         Args: { _daily_limit: number; _user_id: string }
         Returns: boolean
       }
+      create_professional_order: {
+        Args: {
+          _original_file_name?: string
+          _original_file_path?: string
+          _price: number
+          _source_check_id?: string
+          _target_originality: number
+          _user_telegram?: string
+        }
+        Returns: string
+      }
+      ensure_referral_code: { Args: { _user_id: string }; Returns: string }
+      get_user_id_for_phone_email: {
+        Args: { _email: string; _phone: string }
+        Returns: string
+      }
       grant_humanize_credits: {
         Args: { _credits: number; _user_id: string }
         Returns: number
@@ -619,12 +761,36 @@ export type Database = {
         Args: { _checks: number; _user_id: string }
         Returns: number
       }
+      handle_first_payment: { Args: { _user_id: string }; Returns: undefined }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
         Returns: boolean
+      }
+      mark_professional_order_paid: {
+        Args: { _order_id: string }
+        Returns: Json
+      }
+      my_recent_bonus: {
+        Args: { _limit?: number }
+        Returns: {
+          amount: number
+          created_at: string
+          description: string
+          kind: string
+        }[]
+      }
+      my_referral_stats: { Args: never; Returns: Json }
+      referral_leaderboard: {
+        Args: { _limit?: number }
+        Returns: {
+          bonus_earned: number
+          paid_referrals: number
+          phone_masked: string
+          user_id: string
+        }[]
       }
       refund_any_check: {
         Args: { _mode: string; _user_id: string }
@@ -643,6 +809,8 @@ export type Database = {
         Returns: undefined
       }
       revoke_subscription: { Args: { _user_id: string }; Returns: undefined }
+      spend_bonus_check: { Args: never; Returns: Json }
+      spend_bonus_humanize: { Args: never; Returns: Json }
       verify_certificate: {
         Args: { _id: string }
         Returns: {
