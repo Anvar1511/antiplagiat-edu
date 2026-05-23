@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send, Database, BookOpen, FileText, Quote, Loader2, Wand2, ShieldCheck } from "lucide-react";
@@ -84,6 +84,26 @@ const ResultsPage = () => {
   const [generatingReport, setGeneratingReport] = useState(false);
   const [generatingCert, setGeneratingCert] = useState(false);
 
+  // Agar bu tekshiruv uchun sertifikat allaqachon yaratilgan bo'lsa — qayta yaratmaymiz
+  useEffect(() => {
+    const hid = state?.historyId;
+    if (!hid) return;
+    (async () => {
+      const { data } = await supabase
+        .from("check_history")
+        .select("certificate_url, author_name")
+        .eq("id", hid)
+        .maybeSingle();
+      if (data?.certificate_url) {
+        setCertId(hid);
+        setCertGenerated(true);
+        const origin = typeof window !== "undefined" ? window.location.origin : "";
+        setVerifyUrl(`${origin}/verify/${hid}`);
+        if (data.author_name) setAuthorName(data.author_name);
+      }
+    })();
+  }, [state?.historyId]);
+
   const docTypeLabel = getDocTypeLabel(state?.docType || "other");
 
   const getRiskLevel = (percent: number) => {
@@ -110,6 +130,30 @@ const ResultsPage = () => {
       // Faqat author_name ni yangilaymiz va shuningdek certificate_url ni keyin set qilamiz.
       // Agar historyId yo'q bo'lsa (eski sahifa), zarur hollarda yangi yozuv yaratamiz.
       let id = state?.historyId || "";
+      // Agar shu yozuv uchun sertifikat allaqachon bor bo'lsa — qayta yaratmaymiz, mavjudini yuklaymiz
+      if (id) {
+        const { data: existing } = await supabase
+          .from("check_history")
+          .select("certificate_url")
+          .eq("id", id)
+          .maybeSingle();
+        if (existing?.certificate_url) {
+          const { data: pub } = supabase.storage.from("certificates").getPublicUrl(existing.certificate_url);
+          const resp = await fetch(pub.publicUrl);
+          const blob = await resp.blob();
+          const blobUrl = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = blobUrl;
+          a.download = `sertifikat-${id}.pdf`;
+          a.click();
+          URL.revokeObjectURL(blobUrl);
+          setCertId(id);
+          setVerifyUrl(`${window.location.origin}/verify/${id}`);
+          setCertGenerated(true);
+          toast({ title: "Sertifikat allaqachon mavjud", description: "Mavjud sertifikat yuklab olindi." });
+          return;
+        }
+      }
       if (!id) {
         const { data: history, error: histErr } = await supabase
           .from("check_history")
@@ -162,6 +206,11 @@ const ResultsPage = () => {
           description: "Sertifikat yuklab olindi, lekin QR orqali ko'rsatish uchun saqlanmadi.",
           variant: "destructive",
         });
+      } else {
+        await supabase
+          .from("check_history")
+          .update({ certificate_url: path })
+          .eq("id", id);
       }
 
       // 4) Brauzerga ham yuklab beramiz
