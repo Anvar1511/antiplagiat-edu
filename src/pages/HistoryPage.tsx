@@ -693,11 +693,15 @@ const HistoryPage = () => {
                           )}
                           <button
                             onClick={() => openCertDialog(c)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-xs font-medium text-success hover:bg-success/20"
-                            title="Bu tekshiruv bo'yicha sertifikat olish"
+                            className={`inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-medium ${
+                              c.certificate_url
+                                ? "bg-success text-white hover:opacity-90"
+                                : "border border-success/40 bg-success/10 text-success hover:bg-success/20"
+                            }`}
+                            title={c.certificate_url ? "Tayyor sertifikatni yuklab olish" : "Bu tekshiruv bo'yicha sertifikat olish"}
                           >
                             <Award className="h-3.5 w-3.5" />
-                            Sertifikat
+                            {c.certificate_url ? "Yuklab olish" : "Sertifikat olish"}
                           </button>
                           <Link
                             to={`/verify/${c.id}`}
