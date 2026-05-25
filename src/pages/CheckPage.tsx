@@ -1219,7 +1219,7 @@ const CheckPage = () => {
                           <input
                             ref={receiptInputRef}
                             type="file"
-                            accept="image/*"
+                            accept="image/png,image/jpeg,image/jpg,image/webp"
                             onChange={handleReceiptUpload}
                             className="hidden"
                           />
