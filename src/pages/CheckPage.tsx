@@ -1168,8 +1168,16 @@ const CheckPage = () => {
                     </div>
 
                     {/* Receipt upload — barcha planlar uchun (karta orqali to'laganlar uchun) */}
-                    <div className="rounded-xl border border-border p-4">
-                      <p className="text-sm font-medium mb-3 text-center">To'lov chekini yuklang (skrinshot)</p>
+                    <div className="rounded-xl border border-border p-4 bg-secondary/20">
+                      <div className="mb-3 text-center space-y-1">
+                        <p className="text-sm font-semibold">2-qadam: To'lov chekini yuklang</p>
+                        <p className="text-xs text-muted-foreground">
+                          To'lovdan keyin bank ilovasidan <b>skrinshot (rasm)</b> oling va shu yerga yuklang.
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Format: PNG, JPG yoki WEBP · Hajmi: 8MB gacha
+                        </p>
+                      </div>
 
                       {receiptPreview ? (
                         <div className="space-y-3">
@@ -1182,6 +1190,7 @@ const CheckPage = () => {
                             <button
                               onClick={() => { setReceipt(null); setReceiptPreview(null); setReceiptVerified(false); }}
                               className="absolute top-2 right-2 rounded-full bg-background/80 p-1"
+                              aria-label="Chekni o'chirish"
                             >
                               <X className="h-4 w-4" />
                             </button>
@@ -1201,7 +1210,7 @@ const CheckPage = () => {
                               ) : (
                                 <>
                                   <CheckCircle className="h-4 w-4" />
-                                  Chekni tekshirish (AI)
+                                  Chekni AI orqali tasdiqlash
                                 </>
                               )}
                             </Button>
@@ -1226,11 +1235,15 @@ const CheckPage = () => {
                           <button
                             type="button"
                             onClick={() => receiptInputRef.current?.click()}
-                            className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed border-border p-6 cursor-pointer hover:border-primary/30 transition-colors"
+                            className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed border-border bg-background p-6 cursor-pointer hover:border-primary hover:bg-primary/5 transition-colors"
                           >
-                            <Image className="h-8 w-8 text-muted-foreground" />
-                            <span className="text-sm text-muted-foreground">Chek rasmini yuklash</span>
+                            <Image className="h-8 w-8 text-primary" />
+                            <span className="text-sm font-medium text-foreground">Chek rasmini tanlash</span>
+                            <span className="text-xs text-muted-foreground">Bosing yoki rasmni shu yerga tashlang</span>
                           </button>
+                          <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground text-center">
+                            ⚠️ Chekda <b>to'lov summasi</b>, <b>sana</b> va <b>karta raqami</b> aniq ko'rinishi shart. Aks holda AI tasdiqlay olmaydi.
+                          </p>
                         </>
                       )}
                     </div>
