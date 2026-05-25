@@ -25,6 +25,7 @@ interface CheckRecord {
   price: number;
   created_at: string;
   report_url: string | null;
+  certificate_url: string | null;
 }
 
 interface PaymentRecord {
@@ -86,7 +87,30 @@ const HistoryPage = () => {
   const [certTopic, setCertTopic] = useState("");
   const [certBusy, setCertBusy] = useState(false);
 
+  const downloadExistingCert = async (c: CheckRecord) => {
+    if (!c.certificate_url) return;
+    try {
+      const { data } = supabase.storage.from("certificates").getPublicUrl(c.certificate_url);
+      const url = data.publicUrl;
+      const resp = await fetch(url);
+      const blob = await resp.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = `sertifikat-${c.id}.pdf`;
+      a.click();
+      URL.revokeObjectURL(blobUrl);
+      toast.success("Sertifikat yuklab olindi");
+    } catch {
+      toast.error("Yuklab olishda xatolik");
+    }
+  };
+
   const openCertDialog = (c: CheckRecord) => {
+    if (c.certificate_url) {
+      downloadExistingCert(c);
+      return;
+    }
     setCertFor(c);
     setCertAuthor("");
     setCertTopic(extractTopicFromFileName(c.file_name));
@@ -96,6 +120,18 @@ const HistoryPage = () => {
     if (!certFor || !user || !certAuthor.trim()) return;
     setCertBusy(true);
     try {
+      // Re-check — qayta yaratmaslik uchun
+      const { data: existing } = await supabase
+        .from("check_history")
+        .select("certificate_url")
+        .eq("id", certFor.id)
+        .maybeSingle();
+      if (existing?.certificate_url) {
+        await downloadExistingCert({ ...certFor, certificate_url: existing.certificate_url });
+        setChecks((prev) => prev.map((x) => x.id === certFor.id ? { ...x, certificate_url: existing.certificate_url } : x));
+        setCertFor(null);
+        return;
+      }
       await supabase
         .from("check_history")
         .update({ author_name: certAuthor.trim() })
@@ -118,6 +154,12 @@ const HistoryPage = () => {
         contentType: "application/pdf",
         upsert: true,
       });
+
+      await supabase
+        .from("check_history")
+        .update({ certificate_url: path })
+        .eq("id", certFor.id);
+      setChecks((prev) => prev.map((x) => x.id === certFor.id ? { ...x, certificate_url: path } : x));
 
       const blobUrl = URL.createObjectURL(result.blob);
       const a = document.createElement("a");
@@ -692,11 +734,15 @@ const HistoryPage = () => {
                           </button>
                           <button
                             onClick={() => openCertDialog(c)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-xs font-medium text-success hover:bg-success/20"
-                            title="Bu tekshiruv bo'yicha sertifikat olish"
+                            className={`inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-medium ${
+                              c.certificate_url
+                                ? "bg-success text-white hover:opacity-90"
+                                : "border border-success/40 bg-success/10 text-success hover:bg-success/20"
+                            }`}
+                            title={c.certificate_url ? "Tayyor sertifikatni yuklab olish" : "Bu tekshiruv bo'yicha sertifikat olish"}
                           >
                             <Award className="h-3.5 w-3.5" />
-                            Sertifikat
+                            {c.certificate_url ? "Yuklab olish" : "Sertifikat olish"}
                           </button>
                           <Link
                             to={`/verify/${c.id}`}

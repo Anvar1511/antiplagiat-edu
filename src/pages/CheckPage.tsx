@@ -38,6 +38,10 @@ async function compressImageToDataUrl(
 
   if (!file.type.startsWith("image/")) return readAsDataUrl(file);
 
+  // AI vision providers (OpenAI, Gemini) faqat JPEG/PNG/WebP/GIF qabul qiladi.
+  // SVG va boshqa formatlar uchun canvas orqali JPEG ga majburiy qayta kodlaymiz.
+  const needsReencode = /svg|heic|heif|bmp|tiff/i.test(file.type) || file.type === "";
+
   try {
     const dataUrl = await readAsDataUrl(file);
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -47,7 +51,7 @@ async function compressImageToDataUrl(
       im.src = dataUrl;
     });
     const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-    if (scale >= 1 && file.size < 800_000) return dataUrl;
+    if (scale >= 1 && file.size < 800_000 && !needsReencode) return dataUrl;
     const w = Math.round(img.width * scale);
     const h = Math.round(img.height * scale);
     const canvas = document.createElement("canvas");
@@ -55,6 +59,9 @@ async function compressImageToDataUrl(
     canvas.height = h;
     const ctx = canvas.getContext("2d");
     if (!ctx) return dataUrl;
+    // SVG/PNG dagi shaffof fon uchun oq fon qo'yamiz (JPEG shaffoflikni qo'llab-quvvatlamaydi)
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
     ctx.drawImage(img, 0, 0, w, h);
     return canvas.toDataURL("image/jpeg", quality);
   } catch {
@@ -210,10 +217,9 @@ const CheckPage = () => {
     if ((isSubscriptionPlan || isHumanizePlan) && user) {
       if (profileLoading) return;
       const hasActivePlagiatSub =
-        isPlagiarismSubscriptionPlan &&
         subscriptionExpiresAt &&
         new Date(subscriptionExpiresAt) > new Date();
-      if (hasActivePlagiatSub) {
+      if (isPlagiarismSubscriptionPlan && hasActivePlagiatSub) {
         setStep(file ? 1 : 0);
       } else {
         setStep(2);
@@ -1162,8 +1168,16 @@ const CheckPage = () => {
                     </div>
 
                     {/* Receipt upload — barcha planlar uchun (karta orqali to'laganlar uchun) */}
-                    <div className="rounded-xl border border-border p-4">
-                      <p className="text-sm font-medium mb-3 text-center">To'lov chekini yuklang (skrinshot)</p>
+                    <div className="rounded-xl border border-border p-4 bg-secondary/20">
+                      <div className="mb-3 text-center space-y-1">
+                        <p className="text-sm font-semibold">2-qadam: To'lov chekini yuklang</p>
+                        <p className="text-xs text-muted-foreground">
+                          To'lovdan keyin bank ilovasidan <b>skrinshot (rasm)</b> oling va shu yerga yuklang.
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Format: PNG, JPG yoki WEBP · Hajmi: 8MB gacha
+                        </p>
+                      </div>
 
                       {receiptPreview ? (
                         <div className="space-y-3">
@@ -1176,6 +1190,7 @@ const CheckPage = () => {
                             <button
                               onClick={() => { setReceipt(null); setReceiptPreview(null); setReceiptVerified(false); }}
                               className="absolute top-2 right-2 rounded-full bg-background/80 p-1"
+                              aria-label="Chekni o'chirish"
                             >
                               <X className="h-4 w-4" />
                             </button>
@@ -1195,7 +1210,7 @@ const CheckPage = () => {
                               ) : (
                                 <>
                                   <CheckCircle className="h-4 w-4" />
-                                  Chekni tekshirish (AI)
+                                  Chekni AI orqali tasdiqlash
                                 </>
                               )}
                             </Button>
@@ -1213,18 +1228,22 @@ const CheckPage = () => {
                           <input
                             ref={receiptInputRef}
                             type="file"
-                            accept="image/*"
+                            accept="image/png,image/jpeg,image/jpg,image/webp"
                             onChange={handleReceiptUpload}
                             className="hidden"
                           />
                           <button
                             type="button"
                             onClick={() => receiptInputRef.current?.click()}
-                            className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed border-border p-6 cursor-pointer hover:border-primary/30 transition-colors"
+                            className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed border-border bg-background p-6 cursor-pointer hover:border-primary hover:bg-primary/5 transition-colors"
                           >
-                            <Image className="h-8 w-8 text-muted-foreground" />
-                            <span className="text-sm text-muted-foreground">Chek rasmini yuklash</span>
+                            <Image className="h-8 w-8 text-primary" />
+                            <span className="text-sm font-medium text-foreground">Chek rasmini tanlash</span>
+                            <span className="text-xs text-muted-foreground">Bosing yoki rasmni shu yerga tashlang</span>
                           </button>
+                          <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground text-center">
+                            ⚠️ Chekda <b>to'lov summasi</b>, <b>sana</b> va <b>karta raqami</b> aniq ko'rinishi shart. Aks holda AI tasdiqlay olmaydi.
+                          </p>
                         </>
                       )}
                     </div>
