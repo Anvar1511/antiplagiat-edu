@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import {
   FileText, Clock, Eye, CreditCard, Wallet, Wand2, ShieldCheck,
   User, Phone, Calendar, TrendingUp, Bot, Sparkles, Crown, Copy, Check,
-  Gift, Users as UsersIcon, Award, Loader2,
+  Gift, Users as UsersIcon, Award, Loader2, Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,6 +24,7 @@ interface CheckRecord {
   ai_percent: number | null;
   price: number;
   created_at: string;
+  report_url: string | null;
 }
 
 interface PaymentRecord {
@@ -132,6 +133,32 @@ const HistoryPage = () => {
       toast.error(e instanceof Error ? e.message : "Sertifikat yaratishda xatolik");
     } finally {
       setCertBusy(false);
+    }
+  };
+
+  const downloadReport = async (c: CheckRecord) => {
+    // report_url storage path'ni saqlaydi; uni public URL ga aylantirib yuklab beramiz
+    const path = c.report_url ?? `${user?.id}/${c.id}-report.pdf`;
+    try {
+      const { data: pub } = supabase.storage.from("certificates").getPublicUrl(path);
+      if (!pub?.publicUrl) throw new Error("URL topilmadi");
+      // HEAD bilan tekshiramiz — fayl mavjudligini bilish uchun
+      const head = await fetch(pub.publicUrl, { method: "HEAD" });
+      if (!head.ok) {
+        toast.error("Bu tekshiruv uchun batafsil hisobot saqlanmagan. Iltimos, ushbu hujjatni qaytadan tekshiring.");
+        return;
+      }
+      const a = document.createElement("a");
+      a.href = pub.publicUrl;
+      a.download = `hisobot-${c.id}.pdf`;
+      a.target = "_blank";
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => document.body.removeChild(a), 500);
+    } catch (e) {
+      console.error(e);
+      toast.error(e instanceof Error ? e.message : "Hisobotni yuklab bo'lmadi");
     }
   };
 
@@ -649,6 +676,20 @@ const HistoryPage = () => {
                               <p className="text-xs text-muted-foreground">AI</p>
                             </div>
                           )}
+                          <button
+                            onClick={() => downloadReport(c)}
+                            className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-medium ${
+                              c.report_url
+                                ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/20"
+                                : "border-muted bg-muted/20 text-muted-foreground hover:bg-muted/40"
+                            }`}
+                            title={c.report_url
+                              ? "Belgilangan to'liq hisobot — PDF"
+                              : "Bu eski tekshiruv uchun saqlangan hisobot yo'q"}
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            Hisobot
+                          </button>
                           <button
                             onClick={() => openCertDialog(c)}
                             className="inline-flex items-center gap-1 rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-xs font-medium text-success hover:bg-success/20"
