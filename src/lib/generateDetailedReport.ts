@@ -1,7 +1,7 @@
 import jsPDF from "jspdf";
 import QRCode from "qrcode";
 import { getDocTypeLabel } from "./generateCertificate";
-import { formatDate, sanitize, annotateDocument, detectAISentences } from "./detailedReportUtils";
+import { formatDate, sanitize, annotateDocument, detectAISentences, headingLevel } from "./detailedReportUtils";
 import logoImg from "@/assets/antiplag-logo.png";
 import { useUnicodeFonts } from "./pdfFonts";
 
@@ -34,6 +34,9 @@ export interface DetailedReportData {
     sourceTitle: string;
     module?: string;
   }>;
+  // Server bergan har-bir-jumla AI bahosi (gpt-4o-mini klassifikator).
+  // Mavjud bo'lsa, har bir jumla shu asosda ranglashtiriladi.
+  aiSentenceScores?: Array<{ text: string; score: number }>;
 }
 
 const TEXT: [number, number, number] = [25, 30, 38];
@@ -470,22 +473,40 @@ export const generateDetailedReport = async (
   }
 
   // ─── ANNOTATSIYALANGAN HUJJAT — har bir jumla rangli ─────────
-  // Butun hujjat matni, har bir jumla:
-  //   qizil fon + [N]  → plagiat (N — manba raqami)
-  //   sariq fon        → AI yozgan
-  //   oddiy            → original
+  // To'liq hujjat matni, har bir jumla 4 ta kategoriyaning birida:
+  //   qizil fon + [N]      → PLAGIAT (manbadan olingan)
+  //   sariq fon            → AI tomonidan yozilgan
+  //   och-sariq fon        → SHUBXALI (parafraza yoki AI shubhasi)
+  //   oddiy fon            → ORIGINAL matn
   if (data.analyzedText && data.analyzedText.trim().length >= 50) {
     newPage();
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
+    doc.setFontSize(13);
     doc.setTextColor(...NAVY_DARK);
     doc.text("HUJJAT MATNI — BATAFSIL TAHLIL", MX, y + 4);
-    y += 9;
+    y += 6.5;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(...MUTED);
+    doc.text(
+      "Quyida hujjatingiz to'liq matni keltirilgan. Har bir jumla 4 ta kategoriyaga bo'lingan.",
+      MX, y + 4,
+    );
+    y += 8;
 
-    // Legenda
+    // Ranglar (HSL: red=plag, yellow=ai, amber=sus)
+    const RED_HL: [number, number, number] = [253, 226, 226];
+    const RED_BORDER: [number, number, number] = [220, 80, 80];
+    const YEL_HL: [number, number, number] = [255, 240, 180];
+    const YEL_TEXT: [number, number, number] = [150, 105, 10];
+    const SUS_HL: [number, number, number] = [255, 224, 178];   // amber/orange
+    const SUS_TEXT: [number, number, number] = [180, 95, 20];
+
+    // 4-tilli legenda (qutilar bilan)
     const legendItems: Array<[string, [number, number, number], [number, number, number]]> = [
-      ["Plagiat (manbadan olingan)", [253, 229, 229], RED_TEXT],
-      ["AI tomonidan yozilgan", [255, 244, 200], [180, 130, 20]],
+      ["Plagiat (manbadan olingan, [N])", RED_HL, RED_TEXT],
+      ["AI tomonidan yozilgan", YEL_HL, YEL_TEXT],
+      ["Shubxali (parafraza yoki ehtimol AI)", SUS_HL, SUS_TEXT],
       ["Original matn", [255, 255, 255], TEXT],
     ];
     let lx = MX;
@@ -494,29 +515,46 @@ export const generateDetailedReport = async (
       doc.setFillColor(...bg);
       doc.setDrawColor(...BORDER);
       doc.setLineWidth(0.2);
-      doc.rect(lx, y - 2.6, 4, 3.4, "FD");
+      doc.rect(lx, y - 2.8, 4.5, 3.6, "FD");
       doc.setFont("helvetica", "normal");
       doc.setTextColor(...fg);
-      doc.text(label, lx + 5.5, y);
-      lx += doc.getTextWidth(label) + 16;
+      doc.text(label, lx + 5.8, y);
+      lx += doc.getTextWidth(label) + 14;
+      // Yangi qatorga o'tish kerak bo'lsa
+      if (lx > W - MX - 30) {
+        lx = MX;
+        y += 5.5;
+      }
     }
-    y += 7;
+    y += 6;
     doc.setDrawColor(...BORDER);
-    doc.setLineWidth(0.2);
-    doc.line(MX, y - 2, W - MX, y - 2);
+    doc.setLineWidth(0.25);
+    doc.line(MX, y, W - MX, y);
+    y += 4;
 
-    // Sentence-level tahlil
+    // Sentence-level tahlil — server beradigan aiSentenceScores'dan foydalanamiz
     const sourceUrlToIndex = new Map<string, number>();
     data.sources.forEach((s, i) => sourceUrlToIndex.set(s.url, i));
-    const paragraphs = annotateDocument(data.analyzedText, data.matchedSentences, sourceUrlToIndex);
-    const aiSentences = detectAISentences(data.analyzedText, data.aiPercent);
-    const aiMap = new Map<string, boolean>();
-    aiSentences.forEach((s) => aiMap.set(s.text.trim(), s.isAI));
+    const paragraphs = annotateDocument(
+      data.analyzedText,
+      data.matchedSentences,
+      sourceUrlToIndex,
+      data.aiSentenceScores,
+    );
 
-    const FS = 8.5;       // font size
-    const LH = 4.4;       // line height
-    const RED_HL: [number, number, number] = [253, 229, 229];
-    const YEL_HL: [number, number, number] = [255, 244, 200];
+    // Agar server AI per-sentence skor bermagan bo'lsa, evristikani ham
+    // qo'shamiz — chunki qisman hujjatlarda buni jadval ko'rsatadi
+    let heuristicAiMap = new Map<string, "ai" | "sus" | null>();
+    if (!Array.isArray(data.aiSentenceScores) || data.aiSentenceScores.length === 0) {
+      const aiSentences = detectAISentences(data.analyzedText, data.aiPercent);
+      aiSentences.forEach((s) => {
+        if (s.score >= 0.6) heuristicAiMap.set(s.text.trim(), "ai");
+        else if (s.score >= 0.35) heuristicAiMap.set(s.text.trim(), "sus");
+      });
+    }
+
+    const FS = 9.5;       // o'qish uchun qulay font
+    const LH = 5.0;       // kengroq qator oralig'i
 
     let x = MX;
     doc.setFont("helvetica", "normal");
@@ -540,37 +578,62 @@ export const generateDetailedReport = async (
       }
       if (bg) {
         doc.setFillColor(...bg);
-        doc.rect(x - 0.4, y - FS * 0.32, ww, LH, "F");
+        doc.rect(x - 0.4, y - FS * 0.34, ww, LH * 0.95, "F");
       }
       doc.setTextColor(...fg);
       doc.text(word, x, y);
       x += ww;
     };
 
+    let isFirstSection = true;
+
     for (const para of paragraphs) {
-      // Yangi paragraf — qatorni tashlash
-      if (x > MX) {
+      const headLvl = headingLevel(para.raw);
+
+      // Asosiy sarlavhalar (KIRISH, I-BOB, XULOSA va h.k.) yangi sahifadan
+      if (headLvl === 1 && !isFirstSection) {
+        newPage();
+        x = MX;
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(FS);
+      } else if (x > MX) {
+        // Yangi paragraf — qatorni tashlash
         x = MX;
         y += LH;
       }
-      y += 1.8;
+      y += 2.2;
       if (y > H - MY_BOT) {
         newPage();
         x = MX;
         doc.setFont("helvetica", "normal");
         doc.setFontSize(FS);
       }
+      isFirstSection = false;
 
-      if (para.isHeading) {
+      if (headLvl) {
+        // Sarlavha — kattaroq, qalin, navy rangda
+        const headFs = headLvl === 1 ? FS + 4 : headLvl === 2 ? FS + 1.5 : FS + 0.5;
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(FS + 0.5);
+        doc.setFontSize(headFs);
         doc.setTextColor(...NAVY_DARK);
         const hLines = doc.splitTextToSize(sanitize(para.raw), W - MX * 2) as string[];
         for (const hl of hLines) {
           if (y > H - MY_BOT) { newPage(); }
-          doc.text(hl, MX, y);
-          y += LH;
+          // Asosiy sarlavha uchun markazlash
+          if (headLvl === 1) {
+            doc.text(hl, W / 2, y, { align: "center" });
+          } else {
+            doc.text(hl, MX, y);
+          }
+          y += headFs * 0.6 + 0.8;
         }
+        // Sarlavha tagiga chiziq (faqat 1-darajali uchun)
+        if (headLvl === 1) {
+          doc.setDrawColor(...NAVY);
+          doc.setLineWidth(0.3);
+          doc.line(MX + 30, y - 0.5, W - MX - 30, y - 0.5);
+        }
+        y += 2;
         doc.setFont("helvetica", "normal");
         doc.setFontSize(FS);
         x = MX;
@@ -578,14 +641,40 @@ export const generateDetailedReport = async (
       }
 
       for (const sent of para.sentences) {
-        const isPlag = sent.sourceIndex >= 0;
-        const isAI = !isPlag && (aiMap.get(sent.text.trim()) ?? false);
-        const bg = isPlag ? RED_HL : isAI ? YEL_HL : null;
-        const fg: [number, number, number] = isPlag ? RED_TEXT : TEXT;
+        // Kategoriya bo'yicha rang va matn rangi
+        let bg: [number, number, number] | null = null;
+        let fg: [number, number, number] = TEXT;
+        let category = sent.category;
+
+        // Annotatordan kelmagan bo'lsa, evristikni ham tekshiramiz
+        if (category === "ok") {
+          const h = heuristicAiMap.get(sent.text.trim());
+          if (h === "ai") category = "ai";
+          else if (h === "sus") category = "sus";
+        }
+
+        switch (category) {
+          case "plag":
+            bg = RED_HL;
+            fg = RED_TEXT;
+            break;
+          case "ai":
+            bg = YEL_HL;
+            fg = YEL_TEXT;
+            break;
+          case "sus":
+            bg = SUS_HL;
+            fg = SUS_TEXT;
+            break;
+          default:
+            bg = null;
+            fg = TEXT;
+        }
+
         const words = sanitize(sent.text).split(/\s+/).filter(Boolean);
         for (const w of words) placeWord(w, bg, fg);
-        // Plagiat jumla oxiriga manba raqami
-        if (isPlag) {
+        // Plagiat jumla oxiriga manba raqami [N]
+        if (category === "plag" && sent.sourceIndex >= 0) {
           doc.setFont("helvetica", "bold");
           placeWord(`[${sent.sourceIndex + 1}]`, null, RED_TEXT);
           doc.setFont("helvetica", "normal");
@@ -593,6 +682,54 @@ export const generateDetailedReport = async (
       }
     }
     y += LH;
+
+    // ─── Yakuniy umumiy hisobot xulosasi ────────────────
+    newPage();
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.setTextColor(...NAVY_DARK);
+    doc.text("XULOSA — TEKSHIRUV YAKUNI", MX, y + 5);
+    y += 12;
+
+    let plagCnt = 0, aiCnt = 0, susCnt = 0, okCnt = 0;
+    for (const p of paragraphs) {
+      for (const s of p.sentences) {
+        if (s.category === "plag") plagCnt++;
+        else if (s.category === "ai") aiCnt++;
+        else if (s.category === "sus") susCnt++;
+        else okCnt++;
+      }
+    }
+    const total = plagCnt + aiCnt + susCnt + okCnt || 1;
+    const pct = (n: number) => ((n / total) * 100).toFixed(1) + "%";
+
+    const summaryItems: Array<[string, string, string, [number, number, number]]> = [
+      ["Plagiat (manbadan)", `${plagCnt}`, pct(plagCnt), RED_TEXT],
+      ["AI tomonidan yozilgan", `${aiCnt}`, pct(aiCnt), YEL_TEXT],
+      ["Shubxali", `${susCnt}`, pct(susCnt), SUS_TEXT],
+      ["Original", `${okCnt}`, pct(okCnt), GREEN],
+    ];
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    for (const [label, count, pctTxt, color] of summaryItems) {
+      doc.setFillColor(250, 251, 253);
+      doc.rect(MX, y, CW, 11, "F");
+      doc.setTextColor(...TEXT);
+      doc.text(label, MX + 4, y + 7);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(...color);
+      doc.text(count + " ta jumla", MX + CW * 0.55, y + 7);
+      doc.text(pctTxt, W - MX - 4, y + 7, { align: "right" });
+      doc.setFont("helvetica", "normal");
+      y += 13;
+    }
+    y += 4;
+    doc.setFontSize(8);
+    doc.setTextColor(...MUTED);
+    doc.text(
+      `Jami: ${total} ta jumla tahlil qilindi. Hujjat to'liq ko'rib chiqildi.`,
+      MX, y + 4,
+    );
   }
 
   const filename = `hisobot-${data.reportId}.pdf`;

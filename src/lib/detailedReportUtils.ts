@@ -28,7 +28,9 @@ export const isLikelyHeading = (value: string): boolean => {
   return false;
 };
 
-// Split full text into paragraphs (preserving structure, not destroying sentences)
+// Split full text into paragraphs (preserving structure, not destroying sentences).
+// Hujjat strukturasini imkon qadar saqlaymiz — har bir yangi qator (juda
+// qisqa bo'lsa) yoki sarlavhaga o'xshash blok alohida paragraf bo'ladi.
 export const splitParagraphs = (text: string): string[] => {
   const normalized = sanitize(text)
     .replace(/\r/g, "\n")
@@ -38,10 +40,43 @@ export const splitParagraphs = (text: string): string[] => {
 
   if (!normalized) return [];
 
+  // Birinchi qadam: aniq paragraf chegaralarida bo'lamiz
+  //  - 2+ yangi qator (\n\n)
+  //  - yangi qator + bosh harf yoki raqam bilan boshlangan satr
+  //  - yangi qator + sarlavha kalit so'zlari bilan boshlangan satr
+  //    (KIRISH, I-BOB, BOB, XULOSA, FOYDALANILGAN, MUNDARIJA, REJA, ANNOTATSIYA va h.k.)
+  //  - yangi qator + raqam.raqam (1.1, 2.3, I., II.) ko'rinishida bo'limlar
+  const HEADING_KEYS = "(?:KIRISH|XULOSA|MUNDARIJA|REJA|ANNOTATSIYA|FOYDALANILGAN|ILOVA|BOB|HISOBOT|TAVSIYALAR)";
+  const splitRe = new RegExp(
+    [
+      `\\n{2,}`,
+      `\\n(?=\\s*${HEADING_KEYS}\\b)`,                  // KIRISH, BOB, XULOSA
+      `\\n(?=\\s*[IVX]+[-.\\s])`,                       // I-BOB, II. ...
+      `\\n(?=\\s*\\d+[\\.\\)\\-]\\s+[A-ZА-Я])`,         // 1. Title, 2.3. Title
+      `\\n(?=\\s*\\d+\\.\\d+[\\.\\s])`,                 // 1.1. xx
+      `\\n(?=\\s{0,6}[А-ЯA-Z][\\sА-ЯA-Z'\\-]{6,}\\n)`,  // BUYUK SARLAVHA o'z qatori
+    ].join("|"),
+    "u",
+  );
+
   return normalized
-    .split(/\n{2,}|\n(?=\s*[А-ЯA-Z0-9IVXivx])/u)
+    .split(splitRe)
     .map((p) => p.replace(/\n+/g, " ").replace(/\s+/g, " ").trim())
     .filter(Boolean);
+};
+
+// Sarlavha turi: HEAD1 (asosiy bo'lim — KIRISH, BOB, XULOSA),
+// HEAD2 (bo'lim — 1.1, 2.3), HEAD3 (oddiy sarlavha — boshqa katta harfli matn)
+export type HeadingLevel = 1 | 2 | 3;
+export const headingLevel = (value: string): HeadingLevel | null => {
+  const text = value.trim();
+  if (!text || text.length > 120) return null;
+  if (/^(KIRISH|XULOSA|MUNDARIJA|REJA|ANNOTATSIYA|FOYDALANILGAN ADABIYOTLAR|ILOVA|TAVSIYALAR)/iu.test(text)) return 1;
+  if (/^[IVX]+[-.\s]?\s?BOB\b/iu.test(text)) return 1;
+  if (/^\d+\.\d+[\.\s]/u.test(text)) return 2;
+  if (/^\d+[\.\)]\s+[A-ZА-Я]/u.test(text) && text.length <= 90) return 2;
+  if (/^[A-ZА-Я][\sА-ЯA-Z'\-:.]{8,}$/u.test(text) && text.length <= 90) return 3;
+  return null;
 };
 
 // Split a paragraph into sentences while keeping punctuation
@@ -155,11 +190,14 @@ const jaccardLike = (a: Set<string>, b: Set<string>): number => {
   return inter / small.size;
 };
 
+export type SentenceCategory = "plag" | "ai" | "sus" | "ok";
+
 export interface SentenceAnnotation {
   text: string;
   sourceIndex: number; // -1 if no match
   match: number;
   sourceTitle?: string;
+  category: SentenceCategory; // ranglash kategoriyasi
 }
 
 export interface ParagraphAnnotation {
@@ -178,9 +216,11 @@ export const annotateDocument = (
     module?: string;
   }>,
   sourceUrlToIndex: Map<string, number>,
+  aiSentenceScores?: Array<{ text: string; score: number }>,
 ): ParagraphAnnotation[] => {
   const paragraphs = splitParagraphs(fullText);
 
+  // Manbada sourceIndex topilmaganlarga ham ruxsat — keyin "shubxali" sifatida belgilash uchun
   const lookup = matched.map((item) => ({
     ...item,
     sourceIndex: sourceUrlToIndex.get(item.sourceUrl) ?? -1,
@@ -188,13 +228,21 @@ export const annotateDocument = (
     normalized: normalize(item.sentence),
   }));
 
+  // AI baholarni mapga aylantiramiz (server bergan klasifikatsiya)
+  const aiMap = new Map<string, number>();
+  if (Array.isArray(aiSentenceScores)) {
+    for (const s of aiSentenceScores) {
+      aiMap.set(normalize(s.text), s.score);
+    }
+  }
+
   return paragraphs.map((paragraph) => {
     const heading = isLikelyHeading(paragraph);
     if (heading) {
       return {
         isHeading: true,
         raw: paragraph,
-        sentences: [{ text: paragraph, sourceIndex: -1, match: 0 }],
+        sentences: [{ text: paragraph, sourceIndex: -1, match: 0, category: "ok" }],
       };
     }
 
@@ -205,11 +253,14 @@ export const annotateDocument = (
       let best = { score: 0, sourceIndex: -1, match: 0, sourceTitle: "" };
 
       for (const cand of lookup) {
-        if (cand.sourceIndex < 0) continue;
-        // Either jaccard similarity OR substring containment
+        // Jaccard yoki substring asosida moslik baholaymiz.
+        // sourceIndex<0 bo'lsa ham bahoni o'lchaymiz — keyin "shubxali" deb belgilaymiz.
         const j = jaccardLike(sentTokens, cand.tokens);
-        const contains = sentNorm && cand.normalized && (sentNorm.includes(cand.normalized) || cand.normalized.includes(sentNorm));
-        const score = contains ? Math.max(j, 0.7) : j;
+        const contains =
+          sentNorm && cand.normalized &&
+          (sentNorm.includes(cand.normalized) ||
+           cand.normalized.includes(sentNorm));
+        const score = contains ? Math.max(j, 0.75) : j;
         if (score > best.score) {
           best = {
             score,
@@ -220,12 +271,44 @@ export const annotateDocument = (
         }
       }
 
-      const matched = best.score >= 0.55;
+      // AI baholash — server berganini olamiz, aks holda evristik
+      const aiScore = aiMap.get(sentNorm) ?? -1;
+
+      // ───── KATEGORIYA TAYINLASH ─────
+      // Plagiat (qizil): manba topildi va o'xshashlik kuchli
+      // Shubxali (sariq-jigarrang): manba bor, lekin moslik o'rtacha (parafraza)
+      //                            yoki AI o'rtacha (30-60)
+      // AI (sariq): server AI 60+ ball bergan yoki evristik kuchli
+      // Original (rangsiz): hech qanday flag yo'q
+      let category: SentenceCategory = "ok";
+      let sourceIndex = -1;
+      let matchPct = 0;
+      let sourceTitle: string | undefined;
+
+      if (best.score >= 0.55 && best.sourceIndex >= 0) {
+        category = "plag";
+        sourceIndex = best.sourceIndex;
+        matchPct = best.match;
+        sourceTitle = best.sourceTitle;
+      } else if (best.score >= 0.35 && best.sourceIndex >= 0) {
+        // Kuchsizroq moslik — parafraza yoki qisman ko'chirma — SHUBXALI
+        category = "sus";
+        sourceIndex = best.sourceIndex;
+        matchPct = best.match;
+        sourceTitle = best.sourceTitle;
+      } else if (aiScore >= 65) {
+        category = "ai";
+      } else if (aiScore >= 35) {
+        // Borderline AI — shubxali
+        category = "sus";
+      }
+
       return {
         text: sent,
-        sourceIndex: matched ? best.sourceIndex : -1,
-        match: matched ? best.match : 0,
-        sourceTitle: matched ? best.sourceTitle : undefined,
+        sourceIndex,
+        match: matchPct,
+        sourceTitle,
+        category,
       };
     });
 

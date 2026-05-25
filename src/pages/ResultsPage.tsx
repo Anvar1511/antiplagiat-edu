@@ -152,6 +152,7 @@ const ResultsPage = () => {
           analyzedText,
           sources,
           matchedSentences,
+          aiSentenceScores: state?.aiSentenceScores,
         }, { skipDownload: true });
 
         const reportPath = `${user.id}/${state.historyId}-report.pdf`;
@@ -408,6 +409,7 @@ const ResultsPage = () => {
         analyzedText,
         sources,
         matchedSentences,
+        aiSentenceScores: state?.aiSentenceScores,
       }, { skipDownload: true });
 
       // 1) Storage'ga yuklash — QR sahifasidan ham yuklab olish uchun
@@ -468,42 +470,61 @@ const ResultsPage = () => {
     if (!analyzedText || analyzedText.length < 50) return [];
     const sourceUrlToIndex = new Map<string, number>();
     sources.forEach((s, i) => sourceUrlToIndex.set(s.url, i));
-    const paragraphs = annotateDocument(analyzedText, matchedSentences, sourceUrlToIndex);
+    // annotateDocument endi 4 ta kategoriya beradi: "plag" | "ai" | "sus" | "ok"
+    // Server aiSentenceScores'ni ham uzatamiz — eng aniq.
+    const paragraphs = annotateDocument(
+      analyzedText,
+      matchedSentences,
+      sourceUrlToIndex,
+      aiSentenceScores,
+    );
 
-    // AI per-sentence: server gpt-4o-mini bilan klassifikatsiya qilgan
-    // bo'lsa, undan foydalanamiz (yuqori aniqlik). Aks holda evristik fallback.
-    const aiMap = new Map<string, boolean>();
-    if (Array.isArray(aiSentenceScores) && aiSentenceScores.length > 0) {
-      for (const s of aiSentenceScores) {
-        aiMap.set(s.text.trim(), s.score >= 50);
-      }
-    } else {
+    // Server score bermagan jumlalar uchun evristik fallback
+    let fallbackAi = new Map<string, "ai" | "sus" | null>();
+    if (!Array.isArray(aiSentenceScores) || aiSentenceScores.length === 0) {
       const aiSentences = detectAISentences(analyzedText, aiPercent);
-      aiSentences.forEach((x) => aiMap.set(x.text.trim(), x.isAI));
+      aiSentences.forEach((s) => {
+        if (s.score >= 0.6) fallbackAi.set(s.text.trim(), "ai");
+        else if (s.score >= 0.35) fallbackAi.set(s.text.trim(), "sus");
+      });
     }
+
     return paragraphs.map((para) => ({
       ...para,
-      sentences: para.sentences.map((sent) => ({
-        ...sent,
-        isAI: aiMap.get(sent.text.trim()) ?? false,
-      })),
+      sentences: para.sentences.map((sent) => {
+        let cat = sent.category;
+        if (cat === "ok") {
+          const fb = fallbackAi.get(sent.text.trim());
+          if (fb === "ai") cat = "ai";
+          else if (fb === "sus") cat = "sus";
+        }
+        return {
+          ...sent,
+          category: cat,
+          isAI: cat === "ai",
+          isSus: cat === "sus",
+        };
+      }),
     }));
   }, [analyzedText, matchedSentences, sources, aiPercent, aiSentenceScores]);
 
   const annotationStats = useMemo(() => {
-    if (annotated.length === 0) return { plagSentences: 0, aiSentences: 0, totalSentences: 0 };
+    if (annotated.length === 0) return { plagSentences: 0, aiSentences: 0, susSentences: 0, totalSentences: 0 };
     let plag = 0;
     let ai = 0;
+    let sus = 0;
     let total = 0;
     annotated.forEach((p) => {
       p.sentences.forEach((s) => {
         if (p.isHeading) return;
         total++;
-        if (s.sourceIndex >= 0) plag++;
-        if ((s as { isAI?: boolean }).isAI) ai++;
+        const cat = (s as { category?: string }).category;
+        if (cat === "plag") plag++;
+        else if (cat === "ai") ai++;
+        else if (cat === "sus") sus++;
       });
     });
-    return { plagSentences: plag, aiSentences: ai, totalSentences: total };
+    return { plagSentences: plag, aiSentences: ai, susSentences: sus, totalSentences: total };
   }, [annotated]);
 
   // Belgilangan (qizil+sariq) jumlalarni yig'ib, humanize uchun matn tayyorlaymiz
@@ -513,9 +534,10 @@ const ResultsPage = () => {
     annotated.forEach((para) => {
       if (para.isHeading) return;
       para.sentences.forEach((s) => {
-        const isPlag = s.sourceIndex >= 0;
-        const isAI = (s as { isAI?: boolean }).isAI;
-        if (isPlag || isAI) lines.push(s.text);
+        const cat = (s as { category?: string }).category;
+        // Plagiat va AI jumlalarni qayta yozishga jo'natamiz. Shubxali ham —
+        // foydalanuvchi xohlasa.
+        if (cat === "plag" || cat === "ai" || cat === "sus") lines.push(s.text);
       });
     });
     return lines.join(" ");
@@ -969,24 +991,57 @@ const ResultsPage = () => {
                     </div>
                   </div>
                 )}
+                {/* 4-tilli legenda — qaysi rang nimani anglatadi */}
+                <div className="mb-3 flex flex-wrap gap-3 text-xs">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-3 w-3 rounded-sm bg-destructive/30 border border-destructive/60"></span>
+                    Plagiat (manbadan)
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-3 w-3 rounded-sm bg-amber-300/60 border border-amber-500/60"></span>
+                    AI tomonidan yozilgan
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-3 w-3 rounded-sm bg-orange-200/70 border border-orange-400/60"></span>
+                    Shubxali (parafraza / ehtimoliy AI)
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-3 w-3 rounded-sm border border-border bg-background"></span>
+                    Original
+                  </span>
+                </div>
                 <div className="max-h-[480px] overflow-y-auto rounded-md border border-border bg-muted/20 p-4 text-sm leading-relaxed">
                   {annotated.map((para, pi) => (
                     <p key={pi} className={`mb-3 ${para.isHeading ? "font-semibold" : ""}`}>
                       {para.sentences.map((s, si) => {
-                        const isPlag = s.sourceIndex >= 0;
-                        const isAI = (s as any).isAI && !isPlag;
+                        const cat = (s as { category?: string }).category || "ok";
+                        const isPlag = cat === "plag";
+                        const isAI = cat === "ai";
+                        const isSus = cat === "sus";
                         const className = isPlag
                           ? "bg-destructive/15 text-destructive-foreground/80 px-1 rounded-sm border-b-2 border-destructive/40"
                           : isAI
                           ? "bg-amber-200/60 dark:bg-amber-500/15 px-1 rounded-sm border-b-2 border-amber-400/60"
+                          : isSus
+                          ? "bg-orange-200/50 dark:bg-orange-500/15 px-1 rounded-sm border-b-2 border-orange-400/50"
                           : "";
                         return (
                           <span
                             key={si}
                             className={className}
-                            title={isPlag ? `Manba: ${s.sourceTitle ?? "—"} (${s.match.toFixed(1)}%)` : isAI ? "Sun'iy intellekt yozgan ehtimoli yuqori" : undefined}
+                            title={
+                              isPlag ? `Manba: ${s.sourceTitle ?? "—"} (${s.match.toFixed(1)}%)`
+                              : isAI ? "Sun'iy intellekt yozgan ehtimoli yuqori"
+                              : isSus ? "Shubxali — parafraza yoki AI ehtimoli o'rtacha"
+                              : undefined
+                            }
                           >
-                            {s.text}{" "}
+                            {s.text}
+                            {isPlag && s.sourceIndex >= 0 && (
+                              <sup className="font-bold text-destructive ml-0.5">
+                                [{s.sourceIndex + 1}]
+                              </sup>
+                            )}{" "}
                           </span>
                         );
                       })}
