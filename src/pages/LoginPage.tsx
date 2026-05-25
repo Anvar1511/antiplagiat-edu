@@ -13,6 +13,22 @@ type Mode = "phone" | "password" | "register-otp" | "reset-otp";
 const phoneToEmail = (phone: string) =>
   `${phone.replace("+", "")}@antiplagiat-edu.uz`;
 
+// Telefon raqamini bir xil formatga keltiradi:
+//  - bo'shliq, "-", "(", ")", "_" larni olib tashlaydi
+//  - + bo'lmasa, oldiga +998 qo'shadi
+// Bu — eng tez-tez uchraydigan "kod noto'g'ri" xatoning sababini bartaraf qiladi.
+const normalizePhone = (raw: string): string => {
+  let p = (raw || "").replace(/[\s\-()_]/g, "").trim();
+  if (!p) return "";
+  if (!p.startsWith("+")) {
+    // Foydalanuvchi 998... yoki 9... terganda + qo'shamiz
+    if (/^998/.test(p)) p = "+" + p;
+    else if (/^9\d{8}$/.test(p)) p = "+998" + p;
+    else p = "+" + p;
+  }
+  return p;
+};
+
 const LoginPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -204,9 +220,19 @@ const LoginPage = () => {
 
   // Parolni unutgan: telefonga OTP yuborish (mavjud send-otp ni ishlatamiz)
   const handleForgotPassword = async () => {
+    const normPhone = normalizePhone(phone);
+    if (normPhone.length < 13) {
+      toast({
+        title: "Xato",
+        description: "Telefon raqami noto'g'ri. Masalan: +998901234567",
+        variant: "destructive",
+      });
+      return;
+    }
+    setPhone(normPhone);
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("send-otp", { body: { phone } });
+      const { data, error } = await supabase.functions.invoke("send-otp", { body: { phone: normPhone } });
       if (error || data?.error) {
         toast({
           title: "Xato",
@@ -236,9 +262,10 @@ const LoginPage = () => {
       toast({ title: "Xato", description: "Yangi parol kamida 6 ta belgi bo'lsin", variant: "destructive" });
       return;
     }
+    const normPhone = normalizePhone(phone);
     setLoading(true);
     const { data, error } = await supabase.functions.invoke("verify-otp", {
-      body: { phone, code: otp, password },
+      body: { phone: normPhone, code: otp, password },
     });
     if (error || data?.error) {
       const msg = await extractServerError(error, data);
@@ -248,7 +275,7 @@ const LoginPage = () => {
     }
     // Yangi parol bilan avtomatik kirish
     const { error: signErr } = await supabase.auth.signInWithPassword({
-      email: phoneToEmail(phone),
+      email: phoneToEmail(normPhone),
       password,
     });
     if (signErr) {
@@ -350,7 +377,7 @@ const LoginPage = () => {
                   <Input
                     type="tel"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => setPhone(normalizePhone(e.target.value))}
                     placeholder="+998 90 123 45 67"
                     className="pl-10"
                     maxLength={13}
