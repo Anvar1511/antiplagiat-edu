@@ -105,7 +105,7 @@ const ACCEPT_ATTR = [
 const MAX_ANALYSIS_TEXT_CHARS = 200000;
 const MAX_PASTE_WORDS = 10000;
 const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
-const MAX_PDF_PAGES = 80; // mobil brauzerlar uchun cheklov
+const MAX_PDF_PAGES = 200; // dissertatsiyalar uchun yetarli
 const MAX_RECEIPT_SIZE_BYTES = 8 * 1024 * 1024; // 8MB — chek rasmi
 
 // Brauzerga UI ni yangilashga imkon berish uchun
@@ -538,10 +538,109 @@ const CheckPage = () => {
     }
 
     if (file.name.toLowerCase().endsWith(".docx")) {
-      const mammoth = await import("mammoth");
+      // Mammoth.extractRawText jadval, footnote, header/footer va textbox
+      // ichidagi matnlarni o'tkazib yuboradi — bu 50-sahifalik BMI ni 1300
+      // so'zga aylantirib qo'yadi. Shuning uchun DOCXni o'zimiz aniq parse
+      // qilamiz: JSZip orqali ochib, barcha XML qismlardan matnni yig'amiz.
+      const JSZip = (await import("jszip")).default;
       const arrayBuffer = await file.arrayBuffer();
-      const result = await mammoth.extractRawText({ arrayBuffer });
-      return result.value.trim();
+      const zip = await JSZip.loadAsync(arrayBuffer);
+
+      // Qaysi XML fayllarni o'qiymiz:
+      //  - document.xml  (asosiy matn)
+      //  - footnotes.xml / endnotes.xml  (izohlar)
+      //  - header*.xml / footer*.xml      (yuqori/quyi qatorlar)
+      //  - comments.xml                   (sharhlar)
+      // Bularning HAR BIRIDA jadval, textbox va boshqa elementlar ichida
+      // <w:p> paragraflari joylashgan — biz ularning ichidagi <w:t> matnlarini
+      // ketma-ket o'qib chiqamiz.
+      const targetNames: string[] = [];
+      for (const name of Object.keys(zip.files)) {
+        if (
+          name === "word/document.xml" ||
+          name === "word/footnotes.xml" ||
+          name === "word/endnotes.xml" ||
+          name === "word/comments.xml" ||
+          /^word\/header\d*\.xml$/.test(name) ||
+          /^word\/footer\d*\.xml$/.test(name)
+        ) {
+          targetNames.push(name);
+        }
+      }
+      // document.xml birinchi bo'lsin
+      targetNames.sort((a, b) => {
+        if (a === "word/document.xml") return -1;
+        if (b === "word/document.xml") return 1;
+        return a.localeCompare(b);
+      });
+
+      const decode = (s: string) =>
+        s
+          .replace(/&lt;/g, "<")
+          .replace(/&gt;/g, ">")
+          .replace(/&quot;/g, '"')
+          .replace(/&apos;/g, "'")
+          .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+          .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(parseInt(d, 10)))
+          .replace(/&amp;/g, "&");
+
+      const extractTextFromXml = (xml: string): string => {
+        // Paragraflar va qator uzilishlarini ¶ va \n bilan belgilab,
+        // <w:t>...</w:t> matn parchalarini ketma-ket yig'amiz.
+        const out: string[] = [];
+        // Tokenizer: <w:p ...> | </w:p> | <w:br ...> | <w:tab ...> | <w:t ...>...</w:t>
+        const re = /<w:p\b[^>]*\/?>|<\/w:p>|<w:br\b[^>]*\/?>|<w:tab\b[^>]*\/?>|<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g;
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(xml)) !== null) {
+          const tag = m[0];
+          if (tag.startsWith("<w:p") && !tag.startsWith("</w:p")) {
+            out.push("\n");
+          } else if (tag === "</w:p>") {
+            out.push("\n");
+          } else if (tag.startsWith("<w:br")) {
+            out.push("\n");
+          } else if (tag.startsWith("<w:tab")) {
+            out.push("\t");
+          } else if (m[1] !== undefined) {
+            out.push(decode(m[1]));
+          }
+        }
+        return out.join("").replace(/\n{3,}/g, "\n\n").trim();
+      };
+
+      const parts: string[] = [];
+      for (const name of targetNames) {
+        const f = zip.file(name);
+        if (!f) continue;
+        try {
+          const xml = await f.async("string");
+          const txt = extractTextFromXml(xml);
+          if (txt) parts.push(txt);
+        } catch (e) {
+          console.warn(`DOCX extract failed for ${name}:`, e);
+        }
+        // UI ga nafas beramiz
+        await yieldToUI();
+      }
+
+      let extracted = parts.join("\n\n").trim();
+
+      // Fallback: agar nimadir noto'g'ri ketsa va matn juda qisqa bo'lsa,
+      // mammoth.extractRawText bilan urinib ko'ramiz
+      if (extracted.length < 200) {
+        try {
+          const mammoth = await import("mammoth");
+          const result = await mammoth.extractRawText({ arrayBuffer });
+          if (result.value.length > extracted.length) {
+            extracted = result.value.trim();
+          }
+        } catch (e) {
+          console.warn("Mammoth fallback failed:", e);
+        }
+      }
+
+      console.log(`DOCX extracted: ${extracted.length} chars from ${targetNames.length} XML parts`);
+      return extracted;
     }
 
     if (file.name.toLowerCase().endsWith(".pptx")) {
@@ -638,6 +737,27 @@ const CheckPage = () => {
         .replace(/\s+/g, " ")
         .trim()
         .slice(0, MAX_ANALYSIS_TEXT_CHARS);
+
+      // Foydalanuvchiga ajratib olingan matn hajmini darhol ko'rsatamiz —
+      // agar fayl katta bo'lsa-yu, matn juda oz chiqsa, demak fayl
+      // skanerlangan rasm bo'lishi mumkin va qayta yuklash kerak.
+      const extractedCharCount = textForAnalysis.length;
+      const extractedWordCount = textForAnalysis.split(/\s+/).filter(Boolean).length;
+      if (inputMode === "file" && file) {
+        const fileSizeKb = file.size / 1024;
+        if (fileSizeKb > 200 && extractedCharCount < 5000) {
+          toast({
+            title: "Diqqat: matn kam ajratib olindi",
+            description: `Fayl hajmi: ${fileSizeKb.toFixed(0)} KB, lekin faqat ${extractedCharCount.toLocaleString("ru-RU")} belgi (${extractedWordCount} so'z) ajratildi. Fayl skaner qilingan rasmlar shaklida bo'lishi mumkin.`,
+            variant: "destructive",
+          });
+        } else {
+          toast({
+            title: "Matn ajratildi",
+            description: `${extractedCharCount.toLocaleString("ru-RU")} belgi · ${extractedWordCount.toLocaleString("ru-RU")} so'z tekshiriladi...`,
+          });
+        }
+      }
 
       const selectedDoc = docTypes.find((d) => d.id === docType);
 
