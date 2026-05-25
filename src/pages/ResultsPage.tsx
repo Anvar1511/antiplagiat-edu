@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -83,6 +84,8 @@ const ResultsPage = () => {
   const [verifyUrl, setVerifyUrl] = useState("");
   const [generatingReport, setGeneratingReport] = useState(false);
   const [generatingCert, setGeneratingCert] = useState(false);
+  const [reportSavedUrl, setReportSavedUrl] = useState<string | null>(null);
+  const autoSavedRef = useRef(false);
 
   // Agar bu tekshiruv uchun sertifikat allaqachon yaratilgan bo'lsa — qayta yaratmaymiz
   useEffect(() => {
@@ -105,6 +108,75 @@ const ResultsPage = () => {
   }, [state?.historyId]);
 
   const docTypeLabel = getDocTypeLabel(state?.docType || "other");
+
+  // ── Avtomatik batafsil hisobot saqlash ──
+  // Foydalanuvchi tugma bosishini kutmasdan, natija sahifasi ochilgan zahoti
+  // arqa fonda PDF generatsiya qilamiz va storage'ga yuklab qo'yamiz.
+  // Shunday qilib HistoryPage da har bir tekshiruv yonida "Hisobot" tugmasi
+  // ishlaydi va foydalanuvchi keyin ham yuklab olishi mumkin.
+  useEffect(() => {
+    if (autoSavedRef.current) return;
+    if (!user || !state?.historyId) return;
+    if (!analyzedText || analyzedText.trim().length < 50) return;
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!UUID_RE.test(state.historyId)) return;
+    autoSavedRef.current = true;
+
+    (async () => {
+      try {
+        // Avval tekshiramiz — yozuvda allaqachon hisobot saqlanganmi?
+        const { data: row } = await supabase
+          .from("check_history")
+          .select("report_url")
+          .eq("id", state.historyId!)
+          .maybeSingle();
+        if (row?.report_url) {
+          const { data: pub } = supabase.storage.from("certificates").getPublicUrl(row.report_url);
+          if (pub?.publicUrl) setReportSavedUrl(pub.publicUrl);
+          return; // allaqachon saqlangan
+        }
+
+        const result = await generateDetailedReport({
+          fileName: state?.fileName || "document.docx",
+          docType: state?.docType || "other",
+          authorName: undefined,
+          date: new Date().toISOString().slice(0, 10),
+          reportId: state.historyId!,
+          originalityPercent,
+          plagiarismPercent,
+          aiPercent,
+          wordCount,
+          sentencesAnalyzed,
+          sourcesChecked,
+          detectedLanguage,
+          analyzedText,
+          sources,
+          matchedSentences,
+        }, { skipDownload: true });
+
+        const reportPath = `${user.id}/${state.historyId}-report.pdf`;
+        const { error: upErr } = await supabase.storage
+          .from("certificates")
+          .upload(reportPath, result.blob, {
+            contentType: "application/pdf",
+            upsert: true,
+          });
+        if (upErr) {
+          console.warn("Auto-save report upload failed:", upErr);
+          return;
+        }
+        await supabase
+          .from("check_history")
+          .update({ report_url: reportPath })
+          .eq("id", state.historyId!);
+        const { data: pub } = supabase.storage.from("certificates").getPublicUrl(reportPath);
+        if (pub?.publicUrl) setReportSavedUrl(pub.publicUrl);
+      } catch (e) {
+        console.warn("Auto-save report failed (non-fatal):", e);
+      }
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, state?.historyId, analyzedText]);
 
   const getRiskLevel = (percent: number) => {
     if (percent >= 80) return { label: "Past", color: "text-success", bg: "bg-success/10", icon: CheckCircle };
@@ -350,6 +422,14 @@ const ResultsPage = () => {
           });
         if (upErr) {
           console.warn("Detailed report upload failed:", upErr);
+        } else {
+          // Tarixda ham yo'lni saqlaymiz — HistoryPage shu maydonni o'qiydi
+          await supabase
+            .from("check_history")
+            .update({ report_url: reportPath })
+            .eq("id", reportId);
+          const { data: pub } = supabase.storage.from("certificates").getPublicUrl(reportPath);
+          if (pub?.publicUrl) setReportSavedUrl(pub.publicUrl);
         }
       }
 
@@ -1086,6 +1166,14 @@ const ResultsPage = () => {
                 </Link>
               </div>
             </div>
+
+            {/* Avto-save indikator */}
+            {reportSavedUrl && (
+              <div className="mb-3 flex items-center gap-2 rounded-lg border border-success/30 bg-success/5 px-3 py-2 text-xs text-success">
+                <CheckCircle className="h-3.5 w-3.5" />
+                Batafsil hisobot avtomatik saqlandi — profil tarixingizdan istalgan vaqtda yuklab olishingiz mumkin.
+              </div>
+            )}
 
             {/* Actions */}
             <div className="flex flex-col gap-3 sm:flex-row">
