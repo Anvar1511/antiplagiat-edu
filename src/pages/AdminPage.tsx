@@ -210,20 +210,46 @@ const AdminPage = () => {
   }, [isAdmin, tab]);
 
   const loadData = async () => {
-    const [profilesRes, checksRes, settingsRes, bannedRes, receiptsRes, grantsRes, paymeRes, bonusesRes, proOrdersRes] = await Promise.all([
+    // ⚠️ Supabase PostgREST default 1000 qator limiti bor — bu sababli
+    // 1000 dan ortiq foydalanuvchi / tekshiruv ko'rinmas edi. Hozir har
+    // bir katta jadval uchun aniq ORDER + LIMIT belgilab beramiz va
+    // umumiy hisob uchun alohida `count: "exact"` so'rovi yuboramiz.
+    const [
+      profilesRes,
+      checksRes,
+      settingsRes,
+      bannedRes,
+      receiptsRes,
+      grantsRes,
+      paymeRes,
+      bonusesRes,
+      proOrdersRes,
+      // True counts — alohida olamiz, chunki .select() limit qiladi
+      profilesCountRes,
+      checksCountRes,
+    ] = await Promise.all([
       supabase
         .from("profiles")
         .select(
           "user_id, phone, created_at, subscription_tier, subscription_expires_at, paid_checks, humanize_subscription_tier, humanize_subscription_expires_at, humanize_credits",
-        ),
-      supabase.from("check_history").select("*").order("created_at", { ascending: false }),
+        )
+        .order("created_at", { ascending: false })
+        .limit(50000),
+      supabase
+        .from("check_history")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(50000),
       supabase.from("app_settings").select("*"),
-      supabase.from("banned_users").select("user_id"),
-      supabase.from("receipt_attempts").select("*").order("created_at", { ascending: false }).limit(200),
-      supabase.from("admin_grants_log" as any).select("*").order("created_at", { ascending: false }).limit(500),
-      supabase.from("payme_transactions").select("id,user_id,amount,state,created_at").order("created_at", { ascending: false }).limit(500),
-      supabase.from("bonus_transactions" as any).select("*").order("created_at", { ascending: false }).limit(500),
-      supabase.from("professional_orders" as any).select("*").order("created_at", { ascending: false }).limit(200),
+      supabase.from("banned_users").select("user_id").limit(50000),
+      supabase.from("receipt_attempts").select("*").order("created_at", { ascending: false }).limit(500),
+      supabase.from("admin_grants_log" as any).select("*").order("created_at", { ascending: false }).limit(1000),
+      supabase.from("payme_transactions").select("id,user_id,amount,state,created_at").order("created_at", { ascending: false }).limit(5000),
+      supabase.from("bonus_transactions" as any).select("*").order("created_at", { ascending: false }).limit(2000),
+      supabase.from("professional_orders" as any).select("*").order("created_at", { ascending: false }).limit(500),
+      // Aniq jami sonlarni alohida olamiz (head:true — qator ma'lumotini olib kelmaymiz, faqat count)
+      supabase.from("profiles").select("user_id", { count: "exact", head: true }),
+      supabase.from("check_history").select("id", { count: "exact", head: true }),
     ]);
     setReceiptAttempts((receiptsRes.data as ReceiptAttemptRow[]) ?? []);
     setAdminGrants((grantsRes.data as any[]) ?? []);
@@ -239,9 +265,13 @@ const AdminPage = () => {
     const todayChecks = allChecks.filter((c) => new Date(c.created_at) >= today).length;
     const totalRevenue = allChecks.reduce((sum, c) => sum + (c.price || 0), 0);
 
+    // Jami sonlar — alohida count so'rovidan (rost qiymat)
+    const trueTotalUsers = profilesCountRes.count ?? profiles.length;
+    const trueTotalChecks = checksCountRes.count ?? allChecks.length;
+
     setStats({
-      totalUsers: profiles.length,
-      totalChecks: allChecks.length,
+      totalUsers: trueTotalUsers,
+      totalChecks: trueTotalChecks,
       totalRevenue,
       todayChecks,
     });
