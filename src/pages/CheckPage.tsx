@@ -38,6 +38,10 @@ async function compressImageToDataUrl(
 
   if (!file.type.startsWith("image/")) return readAsDataUrl(file);
 
+  // AI vision providers (OpenAI, Gemini) faqat JPEG/PNG/WebP/GIF qabul qiladi.
+  // SVG va boshqa formatlar uchun canvas orqali JPEG ga majburiy qayta kodlaymiz.
+  const needsReencode = /svg|heic|heif|bmp|tiff/i.test(file.type) || file.type === "";
+
   try {
     const dataUrl = await readAsDataUrl(file);
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -47,7 +51,7 @@ async function compressImageToDataUrl(
       im.src = dataUrl;
     });
     const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-    if (scale >= 1 && file.size < 800_000) return dataUrl;
+    if (scale >= 1 && file.size < 800_000 && !needsReencode) return dataUrl;
     const w = Math.round(img.width * scale);
     const h = Math.round(img.height * scale);
     const canvas = document.createElement("canvas");
@@ -55,6 +59,9 @@ async function compressImageToDataUrl(
     canvas.height = h;
     const ctx = canvas.getContext("2d");
     if (!ctx) return dataUrl;
+    // SVG/PNG dagi shaffof fon uchun oq fon qo'yamiz (JPEG shaffoflikni qo'llab-quvvatlamaydi)
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
     ctx.drawImage(img, 0, 0, w, h);
     return canvas.toDataURL("image/jpeg", quality);
   } catch {
