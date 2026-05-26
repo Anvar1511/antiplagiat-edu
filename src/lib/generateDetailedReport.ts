@@ -229,14 +229,19 @@ export const generateDetailedReport = async (
   doc.line(leftX, y + 1.5, leftX + 70, y + 1.5);
 
   let ly = y + 6;
+  const charCount = data.analyzedText?.length || 0;
+  // 200,000 belgidan oshmasa "TO'LIQ" deb belgilaymiz, oshsa "QISQARTIRILGAN"
+  const isFull = charCount > 0 && charCount < 200000;
+  const completenessLabel = isFull ? "TO'LIQ (100%)" : (charCount >= 200000 ? "QISQARTIRILGAN (200k limit)" : "—");
   const docInfo: Array<[string, string]> = [
     ["Hujjat raqami:", data.reportId],
     ["Yuklangan sana:", formatDate(data.date)],
     ["Dastlabki fayl nomi:", data.fileName],
     ["Hujjat turi:", getDocTypeLabel(data.docType)],
-    ["Matndagi belgilar:", `${(data.analyzedText?.length || 0).toLocaleString("ru-RU")}`],
+    ["Matndagi belgilar:", `${charCount.toLocaleString("ru-RU")}`],
     ["Gaplar soni:", `${data.sentencesAnalyzed.toLocaleString("ru-RU")}`],
     ["So'zlar soni:", `${data.wordCount.toLocaleString("ru-RU")}`],
+    ["Tahlil to'liqligi:", completenessLabel],
   ];
   docInfo.forEach(([k, v]) => {
     doc.setFont("helvetica", "bold");
@@ -540,6 +545,11 @@ export const generateDetailedReport = async (
       data.matchedSentences,
       sourceUrlToIndex,
       data.aiSentenceScores,
+    );
+    const totalSentences = paragraphs.reduce((sum, p) => sum + p.sentences.length, 0);
+    console.log(
+      `[detailed-report] analyzedText=${data.analyzedText.length} chars, ` +
+      `${paragraphs.length} paragraphs, ${totalSentences} sentences will be rendered`,
     );
 
     // Agar server AI per-sentence skor bermagan bo'lsa, evristikani ham

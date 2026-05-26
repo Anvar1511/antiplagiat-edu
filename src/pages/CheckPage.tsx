@@ -554,20 +554,16 @@ const CheckPage = () => {
       // Bularning HAR BIRIDA jadval, textbox va boshqa elementlar ichida
       // <w:p> paragraflari joylashgan — biz ularning ichidagi <w:t> matnlarini
       // ketma-ket o'qib chiqamiz.
+      // Eng keng yondashuv: /word/ ichidagi har qanday .xml fayldan matnni
+      // chiqaramiz. <w:t> bo'lmagan fayllar (styles.xml, settings.xml)
+      // umuman matn qo'shmaydi — xavfsiz.
       const targetNames: string[] = [];
       for (const name of Object.keys(zip.files)) {
-        if (
-          name === "word/document.xml" ||
-          name === "word/footnotes.xml" ||
-          name === "word/endnotes.xml" ||
-          name === "word/comments.xml" ||
-          /^word\/header\d*\.xml$/.test(name) ||
-          /^word\/footer\d*\.xml$/.test(name)
-        ) {
+        if (name.startsWith("word/") && name.endsWith(".xml")) {
           targetNames.push(name);
         }
       }
-      // document.xml birinchi bo'lsin
+      // document.xml birinchi bo'lsin, qolganlari alfavit tartibida
       targetNames.sort((a, b) => {
         if (a === "word/document.xml") return -1;
         if (b === "word/document.xml") return 1;
@@ -625,21 +621,42 @@ const CheckPage = () => {
 
       let extracted = parts.join("\n\n").trim();
 
-      // Fallback: agar nimadir noto'g'ri ketsa va matn juda qisqa bo'lsa,
-      // mammoth.extractRawText bilan urinib ko'ramiz
-      if (extracted.length < 200) {
+      // Quvvatlangan fallback: mammoth.convertToHtml — jadval va ro'yxatlarni
+      // qo'shimcha ravishda chiqaradi. Agar manual parse natijasi fayl o'lchamiga
+      // mos kelmasa (juda kichik bo'lsa), HTMLdan ham urinib ko'ramiz va
+      // qaysi biri ko'proq matn bersa, shuni olamiz.
+      const fileSizeKb = arrayBuffer.byteLength / 1024;
+      const expectedMinChars = Math.max(500, Math.floor(fileSizeKb * 8)); // taxminan 8 belgi/KB
+      if (extracted.length < expectedMinChars) {
         try {
           const mammoth = await import("mammoth");
-          const result = await mammoth.extractRawText({ arrayBuffer });
-          if (result.value.length > extracted.length) {
-            extracted = result.value.trim();
+          // 1) Avval raw text
+          const rawResult = await mammoth.extractRawText({ arrayBuffer });
+          if (rawResult.value.length > extracted.length) {
+            extracted = rawResult.value.trim();
+          }
+          // 2) HTMLdan ham urinish — jadval ichidagi matnlar ko'proq olinishi mumkin
+          const htmlResult = await mammoth.convertToHtml({ arrayBuffer });
+          const htmlText = (htmlResult.value || "")
+            .replace(/<\/(p|li|h\d|td|th|tr|div)>/gi, "$&\n")
+            .replace(/<[^>]+>/g, "")
+            .replace(/&nbsp;/gi, " ")
+            .replace(/&amp;/gi, "&")
+            .replace(/&lt;/gi, "<")
+            .replace(/&gt;/gi, ">")
+            .replace(/&quot;/gi, '"')
+            .replace(/&apos;|&#39;/gi, "'")
+            .replace(/\n{3,}/g, "\n\n")
+            .trim();
+          if (htmlText.length > extracted.length * 1.1) {
+            extracted = htmlText;
           }
         } catch (e) {
           console.warn("Mammoth fallback failed:", e);
         }
       }
 
-      console.log(`DOCX extracted: ${extracted.length} chars from ${targetNames.length} XML parts`);
+      console.log(`DOCX extracted: ${extracted.length} chars from ${targetNames.length} XML parts (file ${fileSizeKb.toFixed(0)} KB)`);
       return extracted;
     }
 
