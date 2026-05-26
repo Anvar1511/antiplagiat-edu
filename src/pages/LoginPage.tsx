@@ -312,8 +312,9 @@ const LoginPage = () => {
       return;
     }
     // Auto sign-in after successful registration
+    const loginEmail = (data?.email as string) || phoneToEmail(phone);
     const { error: signErr } = await supabase.auth.signInWithPassword({
-      email: phoneToEmail(phone),
+      email: loginEmail,
       password,
     });
     if (signErr) {
