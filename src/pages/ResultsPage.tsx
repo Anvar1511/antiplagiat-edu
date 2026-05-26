@@ -85,7 +85,24 @@ const ResultsPage = () => {
   const [generatingReport, setGeneratingReport] = useState(false);
   const [generatingCert, setGeneratingCert] = useState(false);
   const [reportSavedUrl, setReportSavedUrl] = useState<string | null>(null);
+  const [submitterName, setSubmitterName] = useState<string>("");
   const autoSavedRef = useRef(false);
+
+  // Foydalanuvchi telefonini topshiruvchi sifatida ko'rsatamiz
+  useEffect(() => {
+    if (!user) return;
+    const fromAuth = user.phone || user.email || "";
+    if (fromAuth) setSubmitterName(fromAuth);
+    // profile.phone — eng to'g'ri manba
+    supabase
+      .from("profiles")
+      .select("phone")
+      .eq("user_id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.phone) setSubmitterName(data.phone);
+      });
+  }, [user]);
 
   // Agar bu tekshiruv uchun sertifikat allaqachon yaratilgan bo'lsa — qayta yaratmaymiz
   useEffect(() => {
@@ -140,6 +157,7 @@ const ResultsPage = () => {
           fileName: state?.fileName || "document.docx",
           docType: state?.docType || "other",
           authorName: undefined,
+          submitterName: submitterName || undefined,
           date: new Date().toISOString().slice(0, 10),
           reportId: state.historyId!,
           originalityPercent,
@@ -397,6 +415,7 @@ const ResultsPage = () => {
         fileName: state?.fileName || "document.docx",
         docType: state?.docType || "other",
         authorName: authorName.trim() || undefined,
+        submitterName: submitterName || undefined,
         date: new Date().toISOString().slice(0, 10),
         reportId,
         originalityPercent,

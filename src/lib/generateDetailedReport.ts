@@ -8,7 +8,8 @@ import { useUnicodeFonts } from "./pdfFonts";
 export interface DetailedReportData {
   fileName: string;
   docType: string;
-  authorName?: string;
+  authorName?: string;       // muallif — hujjat egasi
+  submitterName?: string;    // topshiruvchi — platformaga yuklagan foydalanuvchi (telefon/ism)
   date: string;
   reportId: string;
   originalityPercent: number;
@@ -194,23 +195,30 @@ export const generateDetailedReport = async (
   } catch (_e) {}
   y += 14;
 
-  // QR + Tekshiruvchi/Tashkilot
+  // QR + Topshiruvchi / Muallif / Tekshirgan
   const QR_SIZE = 34;
   doc.addImage(qrDataUrl, "PNG", MX, y, QR_SIZE, QR_SIZE, undefined, "NONE");
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.setTextColor(...TEXT);
-  doc.text("Tekshiruvchi:", MX + QR_SIZE + 4, y + 5);
+  // 1-qator: Topshiruvchi (platformaga yuklagan foydalanuvchi)
+  doc.text("Topshiruvchi:", MX + QR_SIZE + 4, y + 5);
   doc.setFont("helvetica", "normal");
-  doc.text(`${data.authorName || "Ko'rsatilmagan"}`, MX + QR_SIZE + 27, y + 5);
+  doc.text(`${data.submitterName || data.authorName || "Ko'rsatilmagan"}`, MX + QR_SIZE + 28, y + 5);
+  // 2-qator: Muallif (hujjat egasi — agar topshiruvchidan farqli)
   doc.setFont("helvetica", "bold");
-  doc.text("Tashkilot:", MX + QR_SIZE + 4, y + 11);
+  doc.text("Muallif:", MX + QR_SIZE + 4, y + 10);
   doc.setFont("helvetica", "normal");
-  doc.text(`Hisobot "Antiplagiat-Edu.Uz" servisi tomonidan taqdim etilgan`, MX + QR_SIZE + 27, y + 11);
+  doc.text(`${data.authorName || "Ko'rsatilmagan"}`, MX + QR_SIZE + 20, y + 10);
+  // 3-qator: Tekshirgan (platforma o'zi)
+  doc.setFont("helvetica", "bold");
+  doc.text("Tekshirgan:", MX + QR_SIZE + 4, y + 15);
+  doc.setFont("helvetica", "normal");
+  doc.text(`antiplagiat-edu.uz tizimi`, MX + QR_SIZE + 26, y + 15);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
   doc.setTextColor(...MUTED);
-  doc.text("QR kodni telefon kamerasi orqali skaner qiling", MX + QR_SIZE + 4, y + 17);
+  doc.text("QR kodni telefon kamerasi orqali skaner qiling", MX + QR_SIZE + 4, y + 20);
   y += QR_SIZE + 4;
 
   // Two-column info block: HUJJAT vs HISOBOT
