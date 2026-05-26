@@ -547,20 +547,86 @@ export const generateDetailedReport = async (
       data.aiSentenceScores,
     );
     const totalSentences = paragraphs.reduce((sum, p) => sum + p.sentences.length, 0);
+
+    // ─── SANITY CHECK: kategoriya hisobi muqovadagi foizlarga mos kelsin ───
+    // Cover "96% originallik" ko'rsatsa, xulosada "49% AI" chiqishi mantiqsiz.
+    // Agar "ai" yorlig'i kutilganidan ko'p bo'lsa, ortiqcha qismni "sus" yoki
+    // "ok" ga tushiramiz (eng kichik skorlilardan boshlab).
+    const expectedAiCount = Math.round((data.aiPercent / 100) * totalSentences);
+    const expectedPlagCount = Math.round((data.plagiarismPercent / 100) * totalSentences);
+    {
+      // Hozirgi "ai" yorlig'ini sanab chiqamiz
+      const aiSentList: Array<{ p: number; s: number }> = [];
+      const plagSentList: Array<{ p: number; s: number }> = [];
+      paragraphs.forEach((para, pi) => {
+        para.sentences.forEach((sent, si) => {
+          if (sent.category === "ai") aiSentList.push({ p: pi, s: si });
+          if (sent.category === "plag") plagSentList.push({ p: pi, s: si });
+        });
+      });
+
+      // "ai" ortiqcha bo'lsa — ortiqcha qismni "sus" ga tushiramiz (yumshoqroq).
+      // Maksimum: kutilganidan 30% ko'p (200 ta jumlali doc uchun ~6 ta margin)
+      const aiHardCap = Math.max(expectedAiCount + 3, Math.ceil(expectedAiCount * 1.3));
+      if (aiSentList.length > aiHardCap) {
+        const excess = aiSentList.length - aiHardCap;
+        for (let i = 0; i < excess && i < aiSentList.length; i++) {
+          const ref = aiSentList[i];
+          const sent = paragraphs[ref.p].sentences[ref.s];
+          sent.category = "sus";
+        }
+      }
+      // "plag" ortiqcha bo'lsa ham xuddi shunday
+      const plagHardCap = Math.max(expectedPlagCount + 3, Math.ceil(expectedPlagCount * 1.3));
+      if (plagSentList.length > plagHardCap) {
+        const excess = plagSentList.length - plagHardCap;
+        for (let i = 0; i < excess && i < plagSentList.length; i++) {
+          const ref = plagSentList[i];
+          const sent = paragraphs[ref.p].sentences[ref.s];
+          sent.category = "sus";
+          sent.sourceIndex = -1;
+        }
+      }
+    }
     console.log(
       `[detailed-report] analyzedText=${data.analyzedText.length} chars, ` +
       `${paragraphs.length} paragraphs, ${totalSentences} sentences will be rendered`,
     );
 
     // Agar server AI per-sentence skor bermagan bo'lsa, evristikani ham
-    // qo'shamiz — chunki qisman hujjatlarda buni jadval ko'rsatadi
-    let heuristicAiMap = new Map<string, "ai" | "sus" | null>();
+    // qo'shamiz. MUHIM: muqovadagi umumiy AI foiziga MUTLAQ MOSLASHTIRAMIZ —
+    // aks holda cover "96% originallik" ko'rsatadi, xulosa "49% AI" deydi.
+    // Bu foydalanuvchini chalg'itadi.
+    //
+    // Strategiya:
+    //   - "ai" yorlig'i sonini = ceil(aiPercent/100 × jami_jumlalar)
+    //   - "sus" yorlig'i sonini = aiPercent yarmi (lekin max +20%)
+    //   - Eng yuqori xom skorga ega jumlalarga shu yorliqlarni qo'yamiz
+    const heuristicAiMap = new Map<string, "ai" | "sus" | null>();
     if (!Array.isArray(data.aiSentenceScores) || data.aiSentenceScores.length === 0) {
       const aiSentences = detectAISentences(data.analyzedText, data.aiPercent);
-      aiSentences.forEach((s) => {
-        if (s.score >= 0.6) heuristicAiMap.set(s.text.trim(), "ai");
-        else if (s.score >= 0.35) heuristicAiMap.set(s.text.trim(), "sus");
-      });
+      const totalS = aiSentences.length || 1;
+      // Server bergan umumiy AI foiziga aniq moslashtirish
+      const aiTargetCount = Math.min(
+        totalS,
+        Math.max(0, Math.round((data.aiPercent / 100) * totalS)),
+      );
+      const susTargetCount = Math.min(
+        Math.max(0, totalS - aiTargetCount),
+        Math.round((Math.min(data.aiPercent, 50) / 100) * totalS * 0.4),
+      );
+      // Skor bo'yicha kamayuvchi tartibda sort qilamiz
+      const sortedByScore = [...aiSentences].sort((a, b) => b.score - a.score);
+      // Eng yuqori skorli aiTargetCount donasi "ai"
+      for (let i = 0; i < aiTargetCount; i++) {
+        const s = sortedByScore[i];
+        if (s && s.score >= 0.3) heuristicAiMap.set(s.text.trim(), "ai");
+      }
+      // Keyingi susTargetCount donasi "sus"
+      for (let i = aiTargetCount; i < aiTargetCount + susTargetCount; i++) {
+        const s = sortedByScore[i];
+        if (s && s.score >= 0.25) heuristicAiMap.set(s.text.trim(), "sus");
+      }
     }
 
     const FS = 9.5;       // o'qish uchun qulay font
