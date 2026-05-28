@@ -171,7 +171,10 @@ const ResultsPage = () => {
         }
         await supabase
           .from("check_history")
-          .update({ report_url: reportPath })
+          .update({
+            report_url: reportPath,
+            ...(state?.authorName ? { author_name: state.authorName } : {}),
+          })
           .eq("id", state.historyId!);
         const { data: pub } = supabase.storage.from("certificates").getPublicUrl(reportPath);
         if (pub?.publicUrl) setReportSavedUrl(pub.publicUrl);
