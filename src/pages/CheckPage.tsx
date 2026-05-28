@@ -129,6 +129,8 @@ const CheckPage = () => {
   const [pastedText, setPastedText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [docType, setDocType] = useState<string | null>(null);
+  const [authorName, setAuthorName] = useState<string>("");
+  const [topic, setTopic] = useState<string>("");
   const [dragOver, setDragOver] = useState(false);
   const [receipt, setReceipt] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
@@ -815,6 +817,8 @@ const CheckPage = () => {
         state: {
           fileName: sourceFileName,
           docType,
+          authorName: authorName.trim() || undefined,
+          topic: topic.trim() || undefined,
           price: selectedDoc?.price,
           historyId: data.historyId,
           originalityPercent: data.originalityPercent,
@@ -1044,10 +1048,44 @@ const CheckPage = () => {
                   ))}
                 </div>
 
+                {/* Muallif + mavzu — sertifikat va hisobot uchun majburiy */}
+                <div className="mt-6 space-y-3 rounded-xl border border-border bg-secondary/30 p-4">
+                  <p className="text-sm font-semibold">Hujjat ma'lumotlari</p>
+                  <p className="text-xs text-muted-foreground -mt-2">
+                    Bu ma'lumotlar sertifikat va batafsil hisobotda ko'rsatiladi.
+                  </p>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium" htmlFor="authorNameInput">
+                      Ism Familiya (muallif) *
+                    </label>
+                    <input
+                      id="authorNameInput"
+                      type="text"
+                      value={authorName}
+                      onChange={(e) => setAuthorName(e.target.value)}
+                      placeholder="Masalan: Ali Valiyev"
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium" htmlFor="topicInput">
+                      Mavzu nomi *
+                    </label>
+                    <input
+                      id="topicInput"
+                      type="text"
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value)}
+                      placeholder="Masalan: O'zbekiston iqtisodiyoti tahlili"
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                  </div>
+                </div>
+
                 <Button
                   className="mt-8 w-full gap-2"
                   size="lg"
-                  disabled={!docType || checking || subscriptionLimitBlocked}
+                  disabled={!docType || !authorName.trim() || !topic.trim() || checking || subscriptionLimitBlocked}
                   onClick={() => canStartImmediately ? handleStartCheck() : setStep(2)}
                 >
                   {subscriptionLimitBlocked

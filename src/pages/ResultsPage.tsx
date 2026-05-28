@@ -39,6 +39,8 @@ const ResultsPage = () => {
   const state = location.state as {
     fileName?: string;
     docType?: string;
+    authorName?: string;
+    topic?: string;
     price?: string;
     historyId?: string;
     originalityPercent?: number;
@@ -75,8 +77,10 @@ const ResultsPage = () => {
 
   const { toast } = useToast();
   const { user } = useAuth();
-  const [authorName, setAuthorName] = useState("");
-  const [topic, setTopic] = useState(() => extractTopicFromFileName(state?.fileName ?? ""));
+  const [authorName, setAuthorName] = useState(state?.authorName ?? "");
+  const [topic, setTopic] = useState(
+    () => state?.topic || extractTopicFromFileName(state?.fileName ?? ""),
+  );
   const [showAiOnCert, setShowAiOnCert] = useState(true);
   const [certGenerated, setCertGenerated] = useState(false);
   const [certId, setCertId] = useState("");
@@ -138,7 +142,7 @@ const ResultsPage = () => {
         const result = await generateDetailedReport({
           fileName: state?.fileName || "document.docx",
           docType: state?.docType || "other",
-          authorName: undefined,
+          authorName: state?.authorName || undefined,
           date: new Date().toISOString().slice(0, 10),
           reportId: state.historyId!,
           originalityPercent,
@@ -167,7 +171,10 @@ const ResultsPage = () => {
         }
         await supabase
           .from("check_history")
-          .update({ report_url: reportPath })
+          .update({
+            report_url: reportPath,
+            ...(state?.authorName ? { author_name: state.authorName } : {}),
+          })
           .eq("id", state.historyId!);
         const { data: pub } = supabase.storage.from("certificates").getPublicUrl(reportPath);
         if (pub?.publicUrl) setReportSavedUrl(pub.publicUrl);
