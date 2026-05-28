@@ -39,6 +39,8 @@ const ResultsPage = () => {
   const state = location.state as {
     fileName?: string;
     docType?: string;
+    authorName?: string;
+    topic?: string;
     price?: string;
     historyId?: string;
     originalityPercent?: number;
@@ -75,8 +77,10 @@ const ResultsPage = () => {
 
   const { toast } = useToast();
   const { user } = useAuth();
-  const [authorName, setAuthorName] = useState("");
-  const [topic, setTopic] = useState(() => extractTopicFromFileName(state?.fileName ?? ""));
+  const [authorName, setAuthorName] = useState(state?.authorName ?? "");
+  const [topic, setTopic] = useState(
+    () => state?.topic || extractTopicFromFileName(state?.fileName ?? ""),
+  );
   const [showAiOnCert, setShowAiOnCert] = useState(true);
   const [certGenerated, setCertGenerated] = useState(false);
   const [certId, setCertId] = useState("");
