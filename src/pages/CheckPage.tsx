@@ -129,6 +129,8 @@ const CheckPage = () => {
   const [pastedText, setPastedText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [docType, setDocType] = useState<string | null>(null);
+  const [authorName, setAuthorName] = useState<string>("");
+  const [topic, setTopic] = useState<string>("");
   const [dragOver, setDragOver] = useState(false);
   const [receipt, setReceipt] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
