@@ -817,6 +817,8 @@ const CheckPage = () => {
         state: {
           fileName: sourceFileName,
           docType,
+          authorName: authorName.trim() || undefined,
+          topic: topic.trim() || undefined,
           price: selectedDoc?.price,
           historyId: data.historyId,
           originalityPercent: data.originalityPercent,
