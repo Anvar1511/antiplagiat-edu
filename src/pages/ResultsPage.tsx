@@ -142,7 +142,7 @@ const ResultsPage = () => {
         const result = await generateDetailedReport({
           fileName: state?.fileName || "document.docx",
           docType: state?.docType || "other",
-          authorName: undefined,
+          authorName: state?.authorName || undefined,
           date: new Date().toISOString().slice(0, 10),
           reportId: state.historyId!,
           originalityPercent,
