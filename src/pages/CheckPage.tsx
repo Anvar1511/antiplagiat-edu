@@ -463,10 +463,12 @@ const CheckPage = () => {
   const extractTextFromFile = async (file: File): Promise<string> => {
     if (file.name.toLowerCase().endsWith(".pdf")) {
       const pdfjs = await import("pdfjs-dist");
+      let workerOk = false;
       try {
         // @ts-ignore - worker URL import
         const workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
         pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+        workerOk = true;
       } catch (workerErr) {
         console.warn("PDF worker yuklashda xatolik, fallback rejimida ishlaymiz:", workerErr);
       }
@@ -477,6 +479,9 @@ const CheckPage = () => {
         data: arrayBuffer,
         disableAutoFetch: true,
         disableStream: true,
+        // Agar worker URL yuklanmagan bo'lsa — main thread'da o'qiymiz.
+        // Bu sekinroq, lekin ishonchli (mobil/sekin tarmoq uchun).
+        disableWorker: !workerOk,
       } as any);
       const pdf = await loadingTask.promise;
       const totalPages = Math.min(pdf.numPages, MAX_PDF_PAGES);
