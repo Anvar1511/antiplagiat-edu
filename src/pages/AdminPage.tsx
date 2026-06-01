@@ -1233,12 +1233,41 @@ const AdminPage = () => {
           {tab === "users" && (
             <div className="space-y-3">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <Input
-                  placeholder="Telefon yoki ID bo'yicha qidirish..."
-                  value={userSearch}
-                  onChange={(e) => setUserSearch(e.target.value)}
-                  className="max-w-sm"
-                />
+                <div className="flex items-center gap-2">
+                  <Input
+                    placeholder="Telefon yoki ID bo'yicha qidirish..."
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    className="max-w-sm"
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    title="auth.users da bor lekin profiles da yo'q yozuvlarni qayta yaratish"
+                    onClick={async () => {
+                      try {
+                        const { data, error } = await (supabase.rpc as any)("backfill_missing_profiles");
+                        if (error) throw error;
+                        const created = Array.isArray(data) ? Number(data[0]?.created_count ?? 0) : Number(data?.created_count ?? 0);
+                        toast({
+                          title: created > 0 ? "✅ Profillar tiklandi" : "Hammasi tartibda",
+                          description: created > 0
+                            ? `${created} ta yo'qolgan profil yaratildi. Ro'yxat yangilanmoqda...`
+                            : "Yo'qolgan profil topilmadi.",
+                        });
+                        await loadData();
+                      } catch (e) {
+                        toast({
+                          title: "Backfill xatoligi",
+                          description: e instanceof Error ? e.message : "Noma'lum xato",
+                          variant: "destructive",
+                        });
+                      }
+                    }}
+                  >
+                    🔄 Yo'qolgan profillarni tiklash
+                  </Button>
+                </div>
                 <div className="flex flex-wrap gap-1">
                   {([
                     { id: "all", label: "Hammasi" },
