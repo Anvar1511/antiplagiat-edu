@@ -768,13 +768,41 @@ const CheckPage = () => {
 
       const selectedDoc = docTypes.find((d) => d.id === docType);
 
-      const { data, error } = await supabase.functions.invoke("check-plagiarism", {
-        body: {
-          text: textForAnalysis,
-          docType: selectedDoc?.label || "",
-          fileName: sourceFileName,
-        },
-      });
+      // Tarmoq bilan bog'liq vaqtinchalik xatolarda (timeout, 502/503/504,
+      // "Failed to fetch") avtomatik 2 marta qayta urinamiz. Bu mobil 4G
+      // foydalanuvchilarda eng ko'p uchraydigan "ishlamayapti" sababi.
+      const invokeWithRetry = async () => {
+        let lastErr: any = null;
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          const res = await supabase.functions.invoke("check-plagiarism", {
+            body: {
+              text: textForAnalysis,
+              docType: selectedDoc?.label || "",
+              fileName: sourceFileName,
+            },
+          });
+          if (!res.error) return res;
+          lastErr = res.error;
+          // Faqat tarmoq/server vaqtinchalik xatolarini qayta urinamiz.
+          let status = 0;
+          try {
+            // @ts-ignore
+            status = (res.error as any)?.context?.status || 0;
+          } catch (_) { /* noop */ }
+          const msg = String((res.error as any)?.message || "");
+          const isTransient =
+            status === 0 ||
+            status === 408 ||
+            status === 429 ||
+            (status >= 500 && status < 600) ||
+            /Failed to fetch|NetworkError|timeout|aborted/i.test(msg);
+          if (!isTransient || attempt === 3) return res;
+          // 1.5s, 3s exponential backoff
+          await new Promise((r) => setTimeout(r, attempt * 1500));
+        }
+        return { data: null, error: lastErr } as any;
+      };
+      const { data, error } = await invokeWithRetry();
 
       if (error) {
         await refundCredit();
