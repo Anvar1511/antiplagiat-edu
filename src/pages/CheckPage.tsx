@@ -463,10 +463,12 @@ const CheckPage = () => {
   const extractTextFromFile = async (file: File): Promise<string> => {
     if (file.name.toLowerCase().endsWith(".pdf")) {
       const pdfjs = await import("pdfjs-dist");
+      let workerOk = false;
       try {
         // @ts-ignore - worker URL import
         const workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
         pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+        workerOk = true;
       } catch (workerErr) {
         console.warn("PDF worker yuklashda xatolik, fallback rejimida ishlaymiz:", workerErr);
       }
@@ -477,6 +479,9 @@ const CheckPage = () => {
         data: arrayBuffer,
         disableAutoFetch: true,
         disableStream: true,
+        // Agar worker URL yuklanmagan bo'lsa — main thread'da o'qiymiz.
+        // Bu sekinroq, lekin ishonchli (mobil/sekin tarmoq uchun).
+        disableWorker: !workerOk,
       } as any);
       const pdf = await loadingTask.promise;
       const totalPages = Math.min(pdf.numPages, MAX_PDF_PAGES);
@@ -763,13 +768,41 @@ const CheckPage = () => {
 
       const selectedDoc = docTypes.find((d) => d.id === docType);
 
-      const { data, error } = await supabase.functions.invoke("check-plagiarism", {
-        body: {
-          text: textForAnalysis,
-          docType: selectedDoc?.label || "",
-          fileName: sourceFileName,
-        },
-      });
+      // Tarmoq bilan bog'liq vaqtinchalik xatolarda (timeout, 502/503/504,
+      // "Failed to fetch") avtomatik 2 marta qayta urinamiz. Bu mobil 4G
+      // foydalanuvchilarda eng ko'p uchraydigan "ishlamayapti" sababi.
+      const invokeWithRetry = async () => {
+        let lastErr: any = null;
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          const res = await supabase.functions.invoke("check-plagiarism", {
+            body: {
+              text: textForAnalysis,
+              docType: selectedDoc?.label || "",
+              fileName: sourceFileName,
+            },
+          });
+          if (!res.error) return res;
+          lastErr = res.error;
+          // Faqat tarmoq/server vaqtinchalik xatolarini qayta urinamiz.
+          let status = 0;
+          try {
+            // @ts-ignore
+            status = (res.error as any)?.context?.status || 0;
+          } catch (_) { /* noop */ }
+          const msg = String((res.error as any)?.message || "");
+          const isTransient =
+            status === 0 ||
+            status === 408 ||
+            status === 429 ||
+            (status >= 500 && status < 600) ||
+            /Failed to fetch|NetworkError|timeout|aborted/i.test(msg);
+          if (!isTransient || attempt === 3) return res;
+          // 1.5s, 3s exponential backoff
+          await new Promise((r) => setTimeout(r, attempt * 1500));
+        }
+        return { data: null, error: lastErr } as any;
+      };
+      const { data, error } = await invokeWithRetry();
 
       if (error) {
         await refundCredit();
