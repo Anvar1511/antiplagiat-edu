@@ -783,6 +783,19 @@ const HistoryPage = () => {
                             <Eye className="h-3.5 w-3.5" />
                             Ko'rish
                           </Link>
+                          <button
+                            onClick={() => handleDeleteCheck(c)}
+                            disabled={deletingId === c.id}
+                            className="inline-flex items-center gap-1 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive hover:bg-destructive/20 disabled:opacity-50"
+                            title="Bu tekshiruvni o'chirish"
+                          >
+                            {deletingId === c.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
+                            O'chirish
+                          </button>
                         </div>
                       </motion.div>
                     ))}
