@@ -88,7 +88,24 @@ const ResultsPage = () => {
   const [generatingReport, setGeneratingReport] = useState(false);
   const [generatingCert, setGeneratingCert] = useState(false);
   const [reportSavedUrl, setReportSavedUrl] = useState<string | null>(null);
+  const [submitterName, setSubmitterName] = useState<string>("");
   const autoSavedRef = useRef(false);
+
+  // Foydalanuvchi telefonini topshiruvchi sifatida ko'rsatamiz
+  useEffect(() => {
+    if (!user) return;
+    const fromAuth = user.phone || user.email || "";
+    if (fromAuth) setSubmitterName(fromAuth);
+    // profile.phone — eng to'g'ri manba
+    supabase
+      .from("profiles")
+      .select("phone")
+      .eq("user_id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.phone) setSubmitterName(data.phone);
+      });
+  }, [user]);
 
   // Agar bu tekshiruv uchun sertifikat allaqachon yaratilgan bo'lsa — qayta yaratmaymiz
   useEffect(() => {
@@ -403,6 +420,7 @@ const ResultsPage = () => {
         fileName: state?.fileName || "document.docx",
         docType: state?.docType || "other",
         authorName: authorName.trim() || undefined,
+        submitterName: submitterName || undefined,
         date: new Date().toISOString().slice(0, 10),
         reportId,
         originalityPercent,
@@ -485,14 +503,31 @@ const ResultsPage = () => {
       aiSentenceScores,
     );
 
-    // Server score bermagan jumlalar uchun evristik fallback
-    let fallbackAi = new Map<string, "ai" | "sus" | null>();
+    // Server score bermagan jumlalar uchun evristik fallback.
+    // MUHIM: yuqoridagi umumiy AI foiziga MUTLAQ MOSLASHTIRAMIZ —
+    // muqovada "4% AI" deyilsa, batafsil sahifada ham ~4% jumla AI deb
+    // belgilanishi kerak (mantiqiy mos kelishi uchun).
+    const fallbackAi = new Map<string, "ai" | "sus" | null>();
     if (!Array.isArray(aiSentenceScores) || aiSentenceScores.length === 0) {
       const aiSentences = detectAISentences(analyzedText, aiPercent);
-      aiSentences.forEach((s) => {
-        if (s.score >= 0.6) fallbackAi.set(s.text.trim(), "ai");
-        else if (s.score >= 0.35) fallbackAi.set(s.text.trim(), "sus");
-      });
+      const totalS = aiSentences.length || 1;
+      const aiTargetCount = Math.min(
+        totalS,
+        Math.max(0, Math.round((aiPercent / 100) * totalS)),
+      );
+      const susTargetCount = Math.min(
+        Math.max(0, totalS - aiTargetCount),
+        Math.round((Math.min(aiPercent, 50) / 100) * totalS * 0.4),
+      );
+      const sortedByScore = [...aiSentences].sort((a, b) => b.score - a.score);
+      for (let i = 0; i < aiTargetCount; i++) {
+        const s = sortedByScore[i];
+        if (s && s.score >= 0.3) fallbackAi.set(s.text.trim(), "ai");
+      }
+      for (let i = aiTargetCount; i < aiTargetCount + susTargetCount; i++) {
+        const s = sortedByScore[i];
+        if (s && s.score >= 0.25) fallbackAi.set(s.text.trim(), "sus");
+      }
     }
 
     return paragraphs.map((para) => ({
