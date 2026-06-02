@@ -1234,14 +1234,42 @@ const CheckPage = () => {
                         disabled={!user || !paymeMerchantId}
                         onClick={async () => {
                           if (!user || !paymeMerchantId) return;
-                          // Build Payme checkout URL: base64( "m=MID;ac.invoice_id=UUID;a=AMOUNT;c=CALLBACK" )
-                          // Payme kassada account maydoni "invoice_id" deb sozlangan; qiymati = foydalanuvchi UUID si
-                          const callback = `${window.location.origin}/check`;
-                          const raw = `m=${paymeMerchantId};ac.invoice_id=${user.id};a=${PAYME_AMOUNT_TIYIN};c=${callback}`;
-                          const encoded = btoa(raw);
-                          // Sandbox merchant ID → test.paycom.uz; aks holda production
-                          const host = paymeSandbox ? "test.paycom.uz" : "checkout.paycom.uz";
-                          window.location.href = `https://${host}/${encoded}`;
+                          try {
+                            // ⚠️ MUHIM: oldin HAQIQIY payme_invoices yozuvini yaratamiz.
+                            // Avval ac.invoice_id=user.id yuborilardi — webhook real
+                            // hisobni topa olmay, qattiq 27,000 so'm summani kutardi va
+                            // obunalar (297k/997k/197k) "Noto'g'ri summa" xatosini berardi.
+                            // Endi har bir to'lov uchun to'g'ri summa + plan saqlanadi.
+                            const { data: invoice, error: invErr } = await supabase
+                              .from("payme_invoices")
+                              .insert({
+                                user_id: user.id,
+                                amount: PAYME_AMOUNT_TIYIN,
+                                status: "pending",
+                                plan,
+                              })
+                              .select("id")
+                              .single();
+                            if (invErr || !invoice) {
+                              toast({
+                                title: "Xato",
+                                description: "To'lov hisobini yaratib bo'lmadi. Qaytadan urinib ko'ring.",
+                                variant: "destructive",
+                              });
+                              return;
+                            }
+                            const callback = `${window.location.origin}/check`;
+                            const raw = `m=${paymeMerchantId};ac.invoice_id=${invoice.id};a=${PAYME_AMOUNT_TIYIN};c=${callback}`;
+                            const encoded = btoa(raw);
+                            const host = paymeSandbox ? "test.paycom.uz" : "checkout.paycom.uz";
+                            window.location.href = `https://${host}/${encoded}`;
+                          } catch (e) {
+                            toast({
+                              title: "Xato",
+                              description: e instanceof Error ? e.message : "To'lovni boshlashda xato",
+                              variant: "destructive",
+                            });
+                          }
                         }}
                       >
                         {paymeMerchantId
