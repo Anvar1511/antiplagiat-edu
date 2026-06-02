@@ -273,9 +273,11 @@ const LoginPage = () => {
       setLoading(false);
       return;
     }
-    // Yangi parol bilan avtomatik kirish
+    // Yangi parol bilan avtomatik kirish — server haqiqiy emailni qaytaradi
+    // (eski formatdagi accountlar uchun ham to'g'ri ishlaydi)
+    const loginEmail = (data?.email as string) || phoneToEmail(normPhone);
     const { error: signErr } = await supabase.auth.signInWithPassword({
-      email: phoneToEmail(normPhone),
+      email: loginEmail,
       password,
     });
     if (signErr) {
@@ -310,8 +312,9 @@ const LoginPage = () => {
       return;
     }
     // Auto sign-in after successful registration
+    const loginEmail = (data?.email as string) || phoneToEmail(phone);
     const { error: signErr } = await supabase.auth.signInWithPassword({
-      email: phoneToEmail(phone),
+      email: loginEmail,
       password,
     });
     if (signErr) {

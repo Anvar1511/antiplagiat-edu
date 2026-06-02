@@ -129,6 +129,8 @@ const CheckPage = () => {
   const [pastedText, setPastedText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [docType, setDocType] = useState<string | null>(null);
+  const [authorName, setAuthorName] = useState<string>("");
+  const [topic, setTopic] = useState<string>("");
   const [dragOver, setDragOver] = useState(false);
   const [receipt, setReceipt] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
@@ -461,10 +463,12 @@ const CheckPage = () => {
   const extractTextFromFile = async (file: File): Promise<string> => {
     if (file.name.toLowerCase().endsWith(".pdf")) {
       const pdfjs = await import("pdfjs-dist");
+      let workerOk = false;
       try {
         // @ts-ignore - worker URL import
         const workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
         pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+        workerOk = true;
       } catch (workerErr) {
         console.warn("PDF worker yuklashda xatolik, fallback rejimida ishlaymiz:", workerErr);
       }
@@ -475,6 +479,9 @@ const CheckPage = () => {
         data: arrayBuffer,
         disableAutoFetch: true,
         disableStream: true,
+        // Agar worker URL yuklanmagan bo'lsa — main thread'da o'qiymiz.
+        // Bu sekinroq, lekin ishonchli (mobil/sekin tarmoq uchun).
+        disableWorker: !workerOk,
       } as any);
       const pdf = await loadingTask.promise;
       const totalPages = Math.min(pdf.numPages, MAX_PDF_PAGES);
@@ -778,13 +785,41 @@ const CheckPage = () => {
 
       const selectedDoc = docTypes.find((d) => d.id === docType);
 
-      const { data, error } = await supabase.functions.invoke("check-plagiarism", {
-        body: {
-          text: textForAnalysis,
-          docType: selectedDoc?.label || "",
-          fileName: sourceFileName,
-        },
-      });
+      // Tarmoq bilan bog'liq vaqtinchalik xatolarda (timeout, 502/503/504,
+      // "Failed to fetch") avtomatik 2 marta qayta urinamiz. Bu mobil 4G
+      // foydalanuvchilarda eng ko'p uchraydigan "ishlamayapti" sababi.
+      const invokeWithRetry = async () => {
+        let lastErr: any = null;
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          const res = await supabase.functions.invoke("check-plagiarism", {
+            body: {
+              text: textForAnalysis,
+              docType: selectedDoc?.label || "",
+              fileName: sourceFileName,
+            },
+          });
+          if (!res.error) return res;
+          lastErr = res.error;
+          // Faqat tarmoq/server vaqtinchalik xatolarini qayta urinamiz.
+          let status = 0;
+          try {
+            // @ts-ignore
+            status = (res.error as any)?.context?.status || 0;
+          } catch (_) { /* noop */ }
+          const msg = String((res.error as any)?.message || "");
+          const isTransient =
+            status === 0 ||
+            status === 408 ||
+            status === 429 ||
+            (status >= 500 && status < 600) ||
+            /Failed to fetch|NetworkError|timeout|aborted/i.test(msg);
+          if (!isTransient || attempt === 3) return res;
+          // 1.5s, 3s exponential backoff
+          await new Promise((r) => setTimeout(r, attempt * 1500));
+        }
+        return { data: null, error: lastErr } as any;
+      };
+      const { data, error } = await invokeWithRetry();
 
       if (error) {
         await refundCredit();
@@ -832,6 +867,8 @@ const CheckPage = () => {
         state: {
           fileName: sourceFileName,
           docType,
+          authorName: authorName.trim() || undefined,
+          topic: topic.trim() || undefined,
           price: selectedDoc?.price,
           historyId: data.historyId,
           originalityPercent: data.originalityPercent,
@@ -1061,10 +1098,44 @@ const CheckPage = () => {
                   ))}
                 </div>
 
+                {/* Muallif + mavzu — sertifikat va hisobot uchun majburiy */}
+                <div className="mt-6 space-y-3 rounded-xl border border-border bg-secondary/30 p-4">
+                  <p className="text-sm font-semibold">Hujjat ma'lumotlari</p>
+                  <p className="text-xs text-muted-foreground -mt-2">
+                    Bu ma'lumotlar sertifikat va batafsil hisobotda ko'rsatiladi.
+                  </p>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium" htmlFor="authorNameInput">
+                      Ism Familiya (muallif) *
+                    </label>
+                    <input
+                      id="authorNameInput"
+                      type="text"
+                      value={authorName}
+                      onChange={(e) => setAuthorName(e.target.value)}
+                      placeholder="Masalan: Ali Valiyev"
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium" htmlFor="topicInput">
+                      Mavzu nomi *
+                    </label>
+                    <input
+                      id="topicInput"
+                      type="text"
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value)}
+                      placeholder="Masalan: O'zbekiston iqtisodiyoti tahlili"
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                  </div>
+                </div>
+
                 <Button
                   className="mt-8 w-full gap-2"
                   size="lg"
-                  disabled={!docType || checking || subscriptionLimitBlocked}
+                  disabled={!docType || !authorName.trim() || !topic.trim() || checking || subscriptionLimitBlocked}
                   onClick={() => canStartImmediately ? handleStartCheck() : setStep(2)}
                 >
                   {subscriptionLimitBlocked

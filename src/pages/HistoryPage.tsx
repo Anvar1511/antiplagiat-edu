@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import {
   FileText, Clock, Eye, CreditCard, Wallet, Wand2, ShieldCheck,
   User, Phone, Calendar, TrendingUp, Bot, Sparkles, Crown, Copy, Check,
-  Gift, Users as UsersIcon, Award, Loader2, Download,
+  Gift, Users as UsersIcon, Award, Loader2, Download, Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,6 +26,7 @@ interface CheckRecord {
   created_at: string;
   report_url: string | null;
   certificate_url: string | null;
+  hidden_at?: string | null;
 }
 
 interface PaymentRecord {
@@ -86,6 +87,31 @@ const HistoryPage = () => {
   const [certAuthor, setCertAuthor] = useState("");
   const [certTopic, setCertTopic] = useState("");
   const [certBusy, setCertBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const handleDeleteCheck = async (c: CheckRecord) => {
+    if (!user) return;
+    const ok = window.confirm(
+      `"${c.file_name}" tekshiruvini ro'yxatdan yashirishni tasdiqlaysizmi?\n\nU statistikada saqlanib qoladi, lekin tarix ro'yxatida ko'rinmaydi.`,
+    );
+    if (!ok) return;
+    setDeletingId(c.id);
+    try {
+      const nowIso = new Date().toISOString();
+      const { error } = await supabase
+        .from("check_history")
+        .update({ hidden_at: nowIso })
+        .eq("id", c.id);
+      if (error) throw error;
+      setChecks((prev) => prev.map((x) => x.id === c.id ? { ...x, hidden_at: nowIso } : x));
+      toast.success("Tekshiruv ro'yxatdan yashirildi");
+    } catch (e) {
+      console.error(e);
+      toast.error(e instanceof Error ? e.message : "Yashirishda xatolik");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const downloadExistingCert = async (c: CheckRecord) => {
     if (!c.certificate_url) return;
@@ -359,6 +385,8 @@ const HistoryPage = () => {
   const memberSince = profile.created_at
     ? new Date(profile.created_at as string).toLocaleDateString("uz-UZ", { year: "numeric", month: "long", day: "numeric" })
     : "—";
+
+  const visibleChecks = checks.filter((c) => !c.hidden_at);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -669,7 +697,7 @@ const HistoryPage = () => {
                     section === "checks" ? "bg-background shadow-sm" : "text-muted-foreground"
                   }`}
                 >
-                  Tekshiruvlar ({checks.length})
+                  Tekshiruvlar ({visibleChecks.length})
                 </button>
                 <button
                   onClick={() => setSection("humanize")}
@@ -682,14 +710,14 @@ const HistoryPage = () => {
               </div>
 
               {section === "checks" && (
-                checks.length === 0 ? (
+                visibleChecks.length === 0 ? (
                   <div className="rounded-xl border border-border p-12 text-center">
                     <Clock className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
                     <p className="text-muted-foreground">Hali tekshiruvlar yo'q</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {checks.map((c) => (
+                    {visibleChecks.map((c) => (
                       <motion.div
                         key={c.id}
                         initial={{ opacity: 0, y: 8 }}
@@ -751,6 +779,19 @@ const HistoryPage = () => {
                             <Eye className="h-3.5 w-3.5" />
                             Ko'rish
                           </Link>
+                          <button
+                            onClick={() => handleDeleteCheck(c)}
+                            disabled={deletingId === c.id}
+                            className="inline-flex items-center gap-1 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive hover:bg-destructive/20 disabled:opacity-50"
+                            title="Bu tekshiruvni o'chirish"
+                          >
+                            {deletingId === c.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
+                            O'chirish
+                          </button>
                         </div>
                       </motion.div>
                     ))}
