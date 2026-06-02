@@ -92,29 +92,22 @@ const HistoryPage = () => {
   const handleDeleteCheck = async (c: CheckRecord) => {
     if (!user) return;
     const ok = window.confirm(
-      `"${c.file_name}" tekshiruvini o'chirishni tasdiqlaysizmi?\n\nBu amalni qaytarib bo'lmaydi. Sertifikat va hisobot fayllari ham o'chiriladi.`,
+      `"${c.file_name}" tekshiruvini ro'yxatdan yashirishni tasdiqlaysizmi?\n\nU statistikada saqlanib qoladi, lekin tarix ro'yxatida ko'rinmaydi.`,
     );
     if (!ok) return;
     setDeletingId(c.id);
     try {
-      // Storage fayllarni o'chirish (best-effort)
-      const paths: string[] = [];
-      if (c.certificate_url) paths.push(c.certificate_url);
-      if (c.report_url) paths.push(c.report_url);
-      else paths.push(`${user.id}/${c.id}-report.pdf`);
-      try {
-        await supabase.storage.from("certificates").remove(paths);
-      } catch (e) {
-        console.warn("storage remove failed:", e);
-      }
-
-      const { error } = await supabase.from("check_history").delete().eq("id", c.id);
+      const nowIso = new Date().toISOString();
+      const { error } = await supabase
+        .from("check_history")
+        .update({ hidden_at: nowIso })
+        .eq("id", c.id);
       if (error) throw error;
-      setChecks((prev) => prev.filter((x) => x.id !== c.id));
-      toast.success("Tekshiruv o'chirildi");
+      setChecks((prev) => prev.map((x) => x.id === c.id ? { ...x, hidden_at: nowIso } : x));
+      toast.success("Tekshiruv ro'yxatdan yashirildi");
     } catch (e) {
       console.error(e);
-      toast.error(e instanceof Error ? e.message : "O'chirishda xatolik");
+      toast.error(e instanceof Error ? e.message : "Yashirishda xatolik");
     } finally {
       setDeletingId(null);
     }
