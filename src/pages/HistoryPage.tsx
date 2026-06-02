@@ -26,6 +26,7 @@ interface CheckRecord {
   created_at: string;
   report_url: string | null;
   certificate_url: string | null;
+  hidden_at?: string | null;
 }
 
 interface PaymentRecord {
@@ -91,29 +92,22 @@ const HistoryPage = () => {
   const handleDeleteCheck = async (c: CheckRecord) => {
     if (!user) return;
     const ok = window.confirm(
-      `"${c.file_name}" tekshiruvini o'chirishni tasdiqlaysizmi?\n\nBu amalni qaytarib bo'lmaydi. Sertifikat va hisobot fayllari ham o'chiriladi.`,
+      `"${c.file_name}" tekshiruvini ro'yxatdan yashirishni tasdiqlaysizmi?\n\nU statistikada saqlanib qoladi, lekin tarix ro'yxatida ko'rinmaydi.`,
     );
     if (!ok) return;
     setDeletingId(c.id);
     try {
-      // Storage fayllarni o'chirish (best-effort)
-      const paths: string[] = [];
-      if (c.certificate_url) paths.push(c.certificate_url);
-      if (c.report_url) paths.push(c.report_url);
-      else paths.push(`${user.id}/${c.id}-report.pdf`);
-      try {
-        await supabase.storage.from("certificates").remove(paths);
-      } catch (e) {
-        console.warn("storage remove failed:", e);
-      }
-
-      const { error } = await supabase.from("check_history").delete().eq("id", c.id);
+      const nowIso = new Date().toISOString();
+      const { error } = await supabase
+        .from("check_history")
+        .update({ hidden_at: nowIso })
+        .eq("id", c.id);
       if (error) throw error;
-      setChecks((prev) => prev.filter((x) => x.id !== c.id));
-      toast.success("Tekshiruv o'chirildi");
+      setChecks((prev) => prev.map((x) => x.id === c.id ? { ...x, hidden_at: nowIso } : x));
+      toast.success("Tekshiruv ro'yxatdan yashirildi");
     } catch (e) {
       console.error(e);
-      toast.error(e instanceof Error ? e.message : "O'chirishda xatolik");
+      toast.error(e instanceof Error ? e.message : "Yashirishda xatolik");
     } finally {
       setDeletingId(null);
     }
@@ -391,6 +385,8 @@ const HistoryPage = () => {
   const memberSince = profile.created_at
     ? new Date(profile.created_at as string).toLocaleDateString("uz-UZ", { year: "numeric", month: "long", day: "numeric" })
     : "—";
+
+  const visibleChecks = checks.filter((c) => !c.hidden_at);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -701,7 +697,7 @@ const HistoryPage = () => {
                     section === "checks" ? "bg-background shadow-sm" : "text-muted-foreground"
                   }`}
                 >
-                  Tekshiruvlar ({checks.length})
+                  Tekshiruvlar ({visibleChecks.length})
                 </button>
                 <button
                   onClick={() => setSection("humanize")}
@@ -714,14 +710,14 @@ const HistoryPage = () => {
               </div>
 
               {section === "checks" && (
-                checks.length === 0 ? (
+                visibleChecks.length === 0 ? (
                   <div className="rounded-xl border border-border p-12 text-center">
                     <Clock className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
                     <p className="text-muted-foreground">Hali tekshiruvlar yo'q</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {checks.map((c) => (
+                    {visibleChecks.map((c) => (
                       <motion.div
                         key={c.id}
                         initial={{ opacity: 0, y: 8 }}

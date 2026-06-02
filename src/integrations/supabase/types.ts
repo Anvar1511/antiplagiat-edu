@@ -100,6 +100,7 @@ export type Database = {
           created_at: string
           doc_type: string
           file_name: string
+          hidden_at: string | null
           id: string
           originality_percent: number | null
           price: number
@@ -113,6 +114,7 @@ export type Database = {
           created_at?: string
           doc_type: string
           file_name: string
+          hidden_at?: string | null
           id?: string
           originality_percent?: number | null
           price?: number
@@ -126,6 +128,7 @@ export type Database = {
           created_at?: string
           doc_type?: string
           file_name?: string
+          hidden_at?: string | null
           id?: string
           originality_percent?: number | null
           price?: number
