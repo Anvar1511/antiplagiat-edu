@@ -26,6 +26,7 @@ interface CheckRecord {
   created_at: string;
   report_url: string | null;
   certificate_url: string | null;
+  hidden_at?: string | null;
 }
 
 interface PaymentRecord {
