@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import {
   FileText, Clock, Eye, CreditCard, Wallet, Wand2, ShieldCheck,
   User, Phone, Calendar, TrendingUp, Bot, Sparkles, Crown, Copy, Check,
-  Gift, Users as UsersIcon, Award, Loader2, Download,
+  Gift, Users as UsersIcon, Award, Loader2, Download, Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -86,6 +86,38 @@ const HistoryPage = () => {
   const [certAuthor, setCertAuthor] = useState("");
   const [certTopic, setCertTopic] = useState("");
   const [certBusy, setCertBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const handleDeleteCheck = async (c: CheckRecord) => {
+    if (!user) return;
+    const ok = window.confirm(
+      `"${c.file_name}" tekshiruvini o'chirishni tasdiqlaysizmi?\n\nBu amalni qaytarib bo'lmaydi. Sertifikat va hisobot fayllari ham o'chiriladi.`,
+    );
+    if (!ok) return;
+    setDeletingId(c.id);
+    try {
+      // Storage fayllarni o'chirish (best-effort)
+      const paths: string[] = [];
+      if (c.certificate_url) paths.push(c.certificate_url);
+      if (c.report_url) paths.push(c.report_url);
+      else paths.push(`${user.id}/${c.id}-report.pdf`);
+      try {
+        await supabase.storage.from("certificates").remove(paths);
+      } catch (e) {
+        console.warn("storage remove failed:", e);
+      }
+
+      const { error } = await supabase.from("check_history").delete().eq("id", c.id);
+      if (error) throw error;
+      setChecks((prev) => prev.filter((x) => x.id !== c.id));
+      toast.success("Tekshiruv o'chirildi");
+    } catch (e) {
+      console.error(e);
+      toast.error(e instanceof Error ? e.message : "O'chirishda xatolik");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const downloadExistingCert = async (c: CheckRecord) => {
     if (!c.certificate_url) return;
