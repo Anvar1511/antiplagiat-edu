@@ -386,6 +386,8 @@ const HistoryPage = () => {
     ? new Date(profile.created_at as string).toLocaleDateString("uz-UZ", { year: "numeric", month: "long", day: "numeric" })
     : "—";
 
+  const visibleChecks = checks.filter((c) => !c.hidden_at);
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
