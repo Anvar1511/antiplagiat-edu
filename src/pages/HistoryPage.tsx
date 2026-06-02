@@ -697,7 +697,7 @@ const HistoryPage = () => {
                     section === "checks" ? "bg-background shadow-sm" : "text-muted-foreground"
                   }`}
                 >
-                  Tekshiruvlar ({checks.length})
+                  Tekshiruvlar ({visibleChecks.length})
                 </button>
                 <button
                   onClick={() => setSection("humanize")}
@@ -710,14 +710,14 @@ const HistoryPage = () => {
               </div>
 
               {section === "checks" && (
-                checks.length === 0 ? (
+                visibleChecks.length === 0 ? (
                   <div className="rounded-xl border border-border p-12 text-center">
                     <Clock className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
                     <p className="text-muted-foreground">Hali tekshiruvlar yo'q</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {checks.map((c) => (
+                    {visibleChecks.map((c) => (
                       <motion.div
                         key={c.id}
                         initial={{ opacity: 0, y: 8 }}
