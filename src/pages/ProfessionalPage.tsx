@@ -134,9 +134,11 @@ const ProfessionalPage = () => {
         .single();
       if (invErr || !invoice) throw new Error("To'lov hisobini yaratib bo'lmadi");
 
-      // 4) Payme checkout
+      // 4) Payme checkout — account maydoni = "user_id" (Paycom kabineti shunga
+      // sozlangan). Webhook yuqorida yaratilgan pending invoice'ni summa bo'yicha
+      // topadi (plan = "pro:<order_id>") va to'lov tasdiqlanganda buyurtmani belgilaydi.
       const callback = `${window.location.origin}/professional`;
-      const raw = `m=${paymeMerchantId};ac.invoice_id=${invoice.id};a=${selectedTier.price * 100};c=${callback}`;
+      const raw = `m=${paymeMerchantId};ac.user_id=${user.id};a=${selectedTier.price * 100};c=${callback}`;
       const encoded = btoa(raw);
       const host = paymeSandbox ? "test.paycom.uz" : "checkout.paycom.uz";
       window.location.href = `https://${host}/${encoded}`;
