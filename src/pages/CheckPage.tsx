@@ -1329,8 +1329,12 @@ const CheckPage = () => {
                               });
                               return;
                             }
+                            // Paycom kabineti account maydoni = "user_id" (Payme
+                            // support tasdiqladi). Shuning uchun ac.user_id yuboramiz.
+                            // Webhook esa shu user'ning yuqorida yaratilgan pending
+                            // invoice'ini summa bo'yicha topib, to'g'ri plan'ni qo'llaydi.
                             const callback = `${window.location.origin}/check`;
-                            const raw = `m=${paymeMerchantId};ac.invoice_id=${invoice.id};a=${PAYME_AMOUNT_TIYIN};c=${callback}`;
+                            const raw = `m=${paymeMerchantId};ac.user_id=${user.id};a=${PAYME_AMOUNT_TIYIN};c=${callback}`;
                             const encoded = btoa(raw);
                             const host = paymeSandbox ? "test.paycom.uz" : "checkout.paycom.uz";
                             window.location.href = `https://${host}/${encoded}`;
