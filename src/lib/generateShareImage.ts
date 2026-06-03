@@ -1,3 +1,15 @@
+import QRCode from "qrcode";
+import logoImg from "@/assets/antiplag-logo.png";
+
+const loadImage = (src: string): Promise<HTMLImageElement> =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+
 export const generateShareImage = async (data: {
   authorName: string;
   originalityPercent: number;
@@ -5,164 +17,328 @@ export const generateShareImage = async (data: {
   fileName: string;
   docType: string;
   certificateId: string;
+  verifyUrl?: string;
 }): Promise<string> => {
+  const W = 1080;
+  const H = 1920;
   const canvas = document.createElement("canvas");
-  canvas.width = 1080;
-  canvas.height = 1920;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext("2d")!;
 
-  // Background gradient
-  const grad = ctx.createLinearGradient(0, 0, 0, 1920);
-  grad.addColorStop(0, "#0f172a");
-  grad.addColorStop(0.5, "#1e293b");
-  grad.addColorStop(1, "#0f172a");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 1080, 1920);
+  // ── Brend ranglari (sertifikat PDF bilan bir xil) ──
+  const PAPER = "#fdfbf4";
+  const TEAL = "#2f8f7c";
+  const TEAL_DARK = "#19695a";
+  const TEAL_LIGHT = "#b4dcd2";
+  const NAVY = "#163c60";
+  const NAVY_DARK = "#0a2640";
+  const GOLD = "#b49150";
+  const MUTED = "#6e7882";
+  const STAMP_RED = "#8c1e23";
+  const SUCCESS = "#196e32";
+  const PLAG = "#b41e1e";
+  const AI_C = "#1d6ea8";
 
-  // Decorative circles
-  ctx.globalAlpha = 0.06;
-  ctx.fillStyle = "#3b82f6";
-  ctx.beginPath();
-  ctx.arc(900, 300, 400, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(180, 1600, 350, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
+  // 1) Krem qog'oz fon
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, 0, W, H);
 
-  // Gold top line
-  ctx.strokeStyle = "#c8aa3c";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(140, 280);
-  ctx.lineTo(940, 280);
-  ctx.stroke();
-
-  // "SERTIFIKAT" header
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 72px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("SERTIFIKAT", 540, 380);
-
-  // Subtitle
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "28px sans-serif";
-  ctx.fillText("ANTIPLAGIAT TEKSHIRUV NATIJASI", 540, 430);
-
-  // Gold line
-  ctx.strokeStyle = "#c8aa3c";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(280, 460);
-  ctx.lineTo(800, 460);
-  ctx.stroke();
-
-  // Author name
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 52px sans-serif";
-  ctx.fillText(data.authorName, 540, 560);
-
-  // Intro text
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "26px sans-serif";
-  ctx.fillText("ning ilmiy ishi tekshiruvdan muvaffaqiyatli o'tdi", 540, 610);
-
-  // File name
-  ctx.fillStyle = "#e2e8f0";
-  ctx.font = "bold 32px sans-serif";
-  const displayName = data.fileName.length > 35 ? data.fileName.slice(0, 32) + "..." : data.fileName;
-  ctx.fillText(displayName, 540, 680);
-
-  // Doc type
-  ctx.fillStyle = "#64748b";
-  ctx.font = "26px sans-serif";
-  ctx.fillText(data.docType, 540, 720);
-
-  // Result boxes
-  const boxY = 810;
-  const boxW = 260;
-  const boxH = 200;
-  const gap = 30;
-  const startX = (1080 - boxW * 3 - gap * 2) / 2;
-
-  // Box 1 - Originallik
-  drawRoundedRect(ctx, startX, boxY, boxW, boxH, 20, "rgba(76, 175, 80, 0.15)");
-  ctx.strokeStyle = "rgba(76, 175, 80, 0.4)";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "22px sans-serif";
-  ctx.fillText("ORIGINALLIK", startX + boxW / 2, boxY + 50);
-  ctx.fillStyle = "#4caf50";
-  ctx.font = "bold 72px sans-serif";
-  ctx.fillText(`${data.originalityPercent}%`, startX + boxW / 2, boxY + 140);
-
-  // Box 2 - Plagiat
-  const b2x = startX + boxW + gap;
-  drawRoundedRect(ctx, b2x, boxY, boxW, boxH, 20, "rgba(244, 67, 54, 0.15)");
-  ctx.strokeStyle = "rgba(244, 67, 54, 0.4)";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "22px sans-serif";
-  ctx.fillText("PLAGIAT", b2x + boxW / 2, boxY + 50);
-  ctx.fillStyle = "#f44336";
-  ctx.font = "bold 72px sans-serif";
-  ctx.fillText(`${100 - data.originalityPercent}%`, b2x + boxW / 2, boxY + 140);
-
-  // Box 3 - AI
-  const b3x = b2x + boxW + gap;
-  drawRoundedRect(ctx, b3x, boxY, boxW, boxH, 20, "rgba(33, 150, 243, 0.15)");
-  ctx.strokeStyle = "rgba(33, 150, 243, 0.4)";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "22px sans-serif";
-  ctx.fillText("AI", b3x + boxW / 2, boxY + 50);
-  ctx.fillStyle = "#2196f3";
-  ctx.font = "bold 72px sans-serif";
-  ctx.fillText(`${data.aiPercent}%`, b3x + boxW / 2, boxY + 140);
-
-  // Passed badge
-  if (data.originalityPercent >= 70) {
-    drawRoundedRect(ctx, 340, 1080, 400, 70, 35, "#4caf50");
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 28px sans-serif";
-    ctx.fillText("✓ TEKSHIRUVDAN O'TDI", 540, 1125);
+  // Qog'oz tolalari
+  for (let i = 0; i < 3500; i++) {
+    const x = Math.random() * W;
+    const y = Math.random() * H;
+    const len = 1 + Math.random() * 4;
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.random();
+    ctx.strokeStyle = r < 0.5 ? "#dce7da" : r < 0.8 ? "#c7d8cc" : "#e8efe6";
+    ctx.lineWidth = 0.4;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    ctx.stroke();
   }
 
-  // Certificate ID
-  ctx.fillStyle = "#64748b";
-  ctx.font = "22px sans-serif";
-  ctx.fillText(`Sertifikat: ${data.certificateId}`, 540, 1210);
+  // 2) Guilloché fon naqshi
+  ctx.lineWidth = 0.5;
+  ctx.strokeStyle = TEAL_LIGHT;
+  for (let y = 40; y < H - 40; y += 9) {
+    ctx.beginPath();
+    let prevX = 40;
+    let prevY = y;
+    for (let x = 40; x <= W - 40; x += 8) {
+      const ny = y + Math.sin((x + y) * 0.012) * 5 + Math.cos(x * 0.008) * 2.5;
+      ctx.moveTo(prevX, prevY);
+      ctx.lineTo(x, ny);
+      prevX = x;
+      prevY = ny;
+    }
+    ctx.stroke();
+  }
 
-  // Divider
-  ctx.strokeStyle = "#c8aa3c";
-  ctx.lineWidth = 2;
+  // 3) Watermark logo va rosette markazda
+  const logo = await loadImage(logoImg).catch(() => null);
+  const cx = W / 2;
+  const cy = H / 2 + 60;
+  if (logo) {
+    ctx.globalAlpha = 0.06;
+    const wmS = 700;
+    ctx.drawImage(logo, cx - wmS / 2, cy - wmS / 2, wmS, wmS);
+    ctx.globalAlpha = 1;
+  }
+  ctx.strokeStyle = TEAL_LIGHT;
+  ctx.lineWidth = 1;
+  for (let r = 220; r <= 460; r += 14) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 220, cy + Math.sin(a) * 220);
+    ctx.lineTo(cx + Math.cos(a) * 460, cy + Math.sin(a) * 460);
+    ctx.stroke();
+  }
+
+  // 4) Uch qatlamli ornamental ramka
+  const drawRect = (x: number, y: number, w: number, h: number, color: string, lw: number) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lw;
+    ctx.strokeRect(x, y, w, h);
+  };
+  drawRect(40, 40, W - 80, H - 80, TEAL, 14);
+  drawRect(60, 60, W - 120, H - 120, NAVY, 3);
+  drawRect(72, 72, W - 144, H - 144, GOLD, 2);
+  drawRect(84, 84, W - 168, H - 168, TEAL_DARK, 1.5);
+
+  // Burchak ornamentlari
+  const corner = (x: number, y: number) => {
+    ctx.strokeStyle = TEAL;
+    ctx.lineWidth = 3;
+    for (let r = 16; r <= 50; r += 10) {
+      ctx.strokeRect(x - r, y - r, r * 2, r * 2);
+    }
+    ctx.fillStyle = TEAL;
+    ctx.beginPath();
+    ctx.arc(x, y, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = GOLD;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  };
+  corner(98, 98);
+  corner(W - 98, 98);
+  corner(98, H - 98);
+  corner(W - 98, H - 98);
+
+  // 5) HEADER — logo + raqam/sana
+  if (logo) {
+    ctx.drawImage(logo, 130, 130, 200, 200);
+  }
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = MUTED;
+  ctx.font = "28px Helvetica, Arial, sans-serif";
+  ctx.fillText("Raqami", W - 130, 175);
+  ctx.fillStyle = NAVY_DARK;
+  ctx.font = "bold 22px monospace";
+  ctx.fillText(data.certificateId.slice(0, 23), W - 130, 215);
+  ctx.fillText(data.certificateId.slice(23), W - 130, 245);
+
+  ctx.textAlign = "center";
+
+  // 6) SERTIFIKAT title
+  ctx.fillStyle = NAVY_DARK;
+  ctx.font = "bold 140px Helvetica, Arial, sans-serif";
+  ctx.fillText("S E R T I F I K A T", cx, 470);
+
+  ctx.strokeStyle = TEAL;
+  ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(200, 1300);
-  ctx.lineTo(880, 1300);
+  ctx.moveTo(cx - 320, 500);
+  ctx.lineTo(cx + 320, 500);
+  ctx.stroke();
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(cx - 320, 510);
+  ctx.lineTo(cx + 320, 510);
   ctx.stroke();
 
-  // Platform branding
+  ctx.fillStyle = MUTED;
+  ctx.font = "italic 32px Georgia, serif";
+  ctx.fillText("antiplagiat tekshiruvidan o'tganligi haqida rasmiy guvohlik", cx, 555);
+
+  // 7) Muallif ismi
+  ctx.fillStyle = NAVY_DARK;
+  ctx.font = "italic bold 88px Georgia, serif";
+  ctx.fillText(data.authorName, cx, 700);
+
+  ctx.strokeStyle = TEAL;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(cx - 380, 735);
+  ctx.lineTo(cx + 380, 735);
+  ctx.stroke();
+  ctx.fillStyle = TEAL;
+  ctx.beginPath();
+  ctx.arc(cx, 735, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = GOLD;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cx, 735, 11, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Fayl + ish turi
+  const displayName = data.fileName.length > 42 ? data.fileName.slice(0, 39) + "..." : data.fileName;
+  ctx.fillStyle = NAVY_DARK;
+  ctx.font = "bold 36px Helvetica, Arial, sans-serif";
+  ctx.fillText(displayName, cx, 795);
+  ctx.fillStyle = MUTED;
+  ctx.font = "28px Helvetica, Arial, sans-serif";
+  ctx.fillText(data.docType, cx, 835);
+
+  // 8) Natija qutilari — krem fonli, sertifikat uslubida
+  const boxY = 900;
+  const boxW = 280;
+  const boxH = 240;
+  const gap = 28;
+  const totalW = boxW * 3 + gap * 2;
+  const startX = (W - totalW) / 2;
+
+  const drawResultBox = (
+    x: number,
+    label: string,
+    value: string,
+    valueColor: string,
+    accent: string,
+  ) => {
+    // Soya
+    ctx.fillStyle = "rgba(10, 38, 64, 0.08)";
+    drawRoundedRect(ctx, x + 4, boxY + 6, boxW, boxH, 14, "rgba(10, 38, 64, 0.08)");
+    // Krem fonli karta
+    drawRoundedRect(ctx, x, boxY, boxW, boxH, 14, "#fffaf0");
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(x, boxY, boxW, boxH);
+    // Yuqori bezakli chiziq
+    ctx.fillStyle = accent;
+    ctx.fillRect(x, boxY, boxW, 6);
+    // Label
+    ctx.fillStyle = MUTED;
+    ctx.font = "bold 26px Helvetica, Arial, sans-serif";
+    ctx.fillText(label, x + boxW / 2, boxY + 60);
+    // Value
+    ctx.fillStyle = valueColor;
+    ctx.font = "bold 96px Helvetica, Arial, sans-serif";
+    ctx.fillText(value, x + boxW / 2, boxY + 170);
+  };
+
+  drawResultBox(startX, "ORIGINALLIK", `${data.originalityPercent}%`, SUCCESS, SUCCESS);
+  drawResultBox(startX + boxW + gap, "PLAGIAT", `${100 - data.originalityPercent}%`, PLAG, PLAG);
+  drawResultBox(startX + (boxW + gap) * 2, "AI", `${data.aiPercent}%`, AI_C, AI_C);
+
+  // 9) "TASDIQLANDI" badge — muhr uslubida
+  const badgeY = 1210;
+  ctx.fillStyle = SUCCESS;
+  drawRoundedRect(ctx, cx - 260, badgeY, 520, 90, 45, SUCCESS);
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 44px sans-serif";
-  ctx.fillText("antiplagiat-edu.uz", 540, 1400);
+  ctx.font = "bold 36px Helvetica, Arial, sans-serif";
+  ctx.fillText("✓  TEKSHIRUVDAN O'TDI", cx, badgeY + 58);
 
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "24px sans-serif";
-  ctx.fillText("O'zbekistonning #1 antiplagiat platformasi", 540, 1450);
+  // 10) Rasmiy muhr (chap) + QR (o'ng) — sertifikat pastki qismi uslubi
+  const stampCx = 240;
+  const stampCy = 1480;
+  const stampR = 130;
+  ctx.strokeStyle = STAMP_RED;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(stampCx, stampCy, stampR, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(stampCx, stampCy, stampR - 14, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(stampCx, stampCy, stampR - 26, 0, Math.PI * 2);
+  ctx.stroke();
 
-  // CTA
-  drawRoundedRect(ctx, 280, 1520, 520, 80, 40, "#3b82f6");
+  ctx.fillStyle = STAMP_RED;
+  ctx.font = "bold 32px Georgia, serif";
+  ctx.fillText("TASDIQLANDI", stampCx, stampCy + 6);
+  ctx.font = "bold 22px Helvetica, Arial, sans-serif";
+  ctx.fillText("✶", stampCx, stampCy + 40);
+
+  // Aylana atrofidagi matn (yuqori)
+  ctx.font = "bold 16px Georgia, serif";
+  const topText = "★ ANTIPLAGIAT-EDU.UZ ★ RASMIY MUHR ★";
+  for (let i = 0; i < topText.length; i++) {
+    const ang = -Math.PI / 2 + (i - topText.length / 2 + 0.5) * 0.085;
+    const tx = stampCx + Math.cos(ang) * (stampR - 18);
+    const ty = stampCy + Math.sin(ang) * (stampR - 18);
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.rotate(ang + Math.PI / 2);
+    ctx.fillText(topText[i], 0, 0);
+    ctx.restore();
+  }
+
+  // QR kod
+  const verifyOrigin =
+    typeof window !== "undefined" && window.location?.origin
+      ? window.location.origin
+      : "https://antiplagiat-edu.uz";
+  const verifyUrl =
+    data.verifyUrl || `${verifyOrigin}/verify/${data.certificateId}`;
+
+  const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
+    width: 600,
+    margin: 0,
+    color: { dark: "#0f3a52", light: "#ffffff" },
+    errorCorrectionLevel: "H",
+  });
+  const qrImg = await loadImage(qrDataUrl);
+  const qrSize = 280;
+  const qrX = W - 240 - qrSize / 2;
+  const qrY = stampCy - qrSize / 2;
+  // Oq fon + ramka
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 30px sans-serif";
-  ctx.fillText("Siz ham tekshiring →", 540, 1570);
+  ctx.fillRect(qrX - 14, qrY - 14, qrSize + 28, qrSize + 28);
+  ctx.strokeStyle = NAVY;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(qrX - 14, qrY - 14, qrSize + 28, qrSize + 28);
+  ctx.strokeStyle = TEAL;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(qrX - 8, qrY - 8, qrSize + 16, qrSize + 16);
+  ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
 
-  // Bottom note
-  ctx.fillStyle = "#475569";
-  ctx.font = "20px sans-serif";
-  ctx.fillText("QR kod orqali sertifikatni tekshiring", 540, 1700);
+  ctx.fillStyle = MUTED;
+  ctx.font = "22px Helvetica, Arial, sans-serif";
+  ctx.fillText("QR kodni skanerlang", qrX + qrSize / 2, qrY + qrSize + 38);
+  ctx.font = "italic 20px Helvetica, Arial, sans-serif";
+  ctx.fillText("haqiqiyligini tekshirish uchun", qrX + qrSize / 2, qrY + qrSize + 64);
+
+  // 11) Pastki brend qismi
+  ctx.strokeStyle = GOLD;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(180, 1700);
+  ctx.lineTo(W - 180, 1700);
+  ctx.stroke();
+
+  ctx.fillStyle = NAVY_DARK;
+  ctx.font = "bold 48px Helvetica, Arial, sans-serif";
+  ctx.fillText("ANTIPLAGIAT-EDU.UZ", cx, 1770);
+
+  ctx.fillStyle = MUTED;
+  ctx.font = "italic 26px Georgia, serif";
+  ctx.fillText("O'zbekistonning #1 antiplagiat platformasi", cx, 1815);
+
+  ctx.fillStyle = "#94a0aa";
+  ctx.font = "18px Helvetica, Arial, sans-serif";
+  ctx.fillText("© 2024–2026, Antiplagiat-Edu MCHJ. Barcha huquqlar himoyalangan.", cx, 1860);
 
   return canvas.toDataURL("image/png");
 };
