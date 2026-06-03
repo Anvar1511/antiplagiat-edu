@@ -340,6 +340,7 @@ const ResultsPage = () => {
       fileName: state?.fileName || "document.docx",
       docType: docTypeLabel,
       certificateId: certId,
+      verifyUrl,
     });
   };
 
