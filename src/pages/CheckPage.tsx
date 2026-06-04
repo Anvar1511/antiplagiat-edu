@@ -225,10 +225,7 @@ const CheckPage = () => {
       // to'lov ekraniga majburlamaymiz. Aks holda Payme orqali to'lab, tekshirmasdan
       // chiqib ketgan foydalanuvchi qaytib kelganida (URL'da hali ham ?plan=... bo'lsa)
       // krediti bo'la turib qayta to'lov so'ralardi.
-      const hasAnyAccess =
-        hasActivePlagiatSub ||
-        paidChecks > 0 ||
-        subscriptionAvailable;
+      const hasAnyAccess = hasActivePlagiatSub || paidChecks > 0;
       if (hasAnyAccess) {
         setStep(file ? 1 : 0);
       } else {
@@ -236,7 +233,7 @@ const CheckPage = () => {
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSubscriptionPlan, isHumanizePlan, user, subscriptionExpiresAt, isPlagiarismSubscriptionPlan, profileLoading, file, paidChecks, subscriptionAvailable]);
+  }, [isSubscriptionPlan, isHumanizePlan, user, subscriptionExpiresAt, isPlagiarismSubscriptionPlan, profileLoading, file, paidChecks]);
 
   useEffect(() => {
     const fetchFreeStatus = async () => {
