@@ -891,6 +891,7 @@ const CheckPage = () => {
           detectedLanguage: data.detectedLanguage,
           analyzedText: data.analyzedText,
           aiSentenceScores: data.aiSentenceScores,
+          citationAnalysis: data.citationAnalysis,
         },
       });
     } catch (e) {
