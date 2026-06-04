@@ -95,7 +95,7 @@ const ProfessionalPage = () => {
       return;
     }
     if (!paymeMerchantId) {
-      toast({ title: "Xato", description: "Payme sozlanmagan. Admin bilan bog'laning.", variant: "destructive" });
+      toast({ title: "Xato", description: "Payme sozlanmagan. Support'ga yozing: @antiplagiat_supportbot", variant: "destructive" });
       return;
     }
     setSubmitting(true);
