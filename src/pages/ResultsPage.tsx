@@ -58,6 +58,13 @@ const ResultsPage = () => {
     detectedLanguage?: string;
     analyzedText?: string;
     aiSentenceScores?: Array<{ text: string; score: number }>;
+    citationAnalysis?: {
+      quotedCount?: number;
+      referencesCount?: number;
+      apaCount?: number;
+      percent?: number;
+      examples?: string[];
+    };
   } | null;
 
   const originalityPercent = state?.originalityPercent ?? 72;
@@ -165,6 +172,11 @@ const ResultsPage = () => {
           originalityPercent,
           plagiarismPercent,
           aiPercent,
+          citationPercent: state?.citationAnalysis?.percent,
+          citationCount:
+            (state?.citationAnalysis?.quotedCount ?? 0) +
+            (state?.citationAnalysis?.referencesCount ?? 0) +
+            (state?.citationAnalysis?.apaCount ?? 0),
           wordCount,
           sentencesAnalyzed,
           sourcesChecked,
@@ -426,6 +438,11 @@ const ResultsPage = () => {
         originalityPercent,
         plagiarismPercent,
         aiPercent,
+        citationPercent: state?.citationAnalysis?.percent,
+        citationCount:
+          (state?.citationAnalysis?.quotedCount ?? 0) +
+          (state?.citationAnalysis?.referencesCount ?? 0) +
+          (state?.citationAnalysis?.apaCount ?? 0),
         wordCount,
         sentencesAnalyzed,
         sourcesChecked,
@@ -838,26 +855,47 @@ const ResultsPage = () => {
             )}
 
             {/* Score cards */}
-            <div className="mb-8 grid gap-4 sm:grid-cols-3">
-              <div className="rounded-xl border border-border p-5 text-center">
-                <p className="mb-2 text-sm text-muted-foreground">Originallik</p>
-                <p className="text-4xl font-bold text-primary">{originalityPercent}%</p>
-                <p className="text-xs text-muted-foreground mt-1">Mustaqil yozilgan qism</p>
-              </div>
-              <div className="rounded-xl border border-border p-5 text-center">
-                <p className="mb-2 text-sm text-muted-foreground">Plagiat</p>
-                <p className="text-4xl font-bold text-destructive">{plagiarismPercent}%</p>
-                <p className="text-xs text-muted-foreground mt-1">Mos kelgan qism</p>
-              </div>
-              <div className="rounded-xl border border-border p-5 text-center">
-                <p className="mb-2 text-sm text-muted-foreground">Xavf darajasi</p>
-                <div className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${risk.bg} ${risk.color}`}>
-                  <risk.icon className="h-4 w-4" />
-                  {risk.label}
+            {(() => {
+              // Iqtibos foizini hisoblash: backend `detectCitations()` natijasi.
+              // Iqtibos topilgan bo'lsa kamida 1%, max 8% — antiplag stilida.
+              const citRaw = Number(state?.citationAnalysis?.percent ?? 0);
+              const citTotal =
+                (state?.citationAnalysis?.quotedCount ?? 0) +
+                (state?.citationAnalysis?.referencesCount ?? 0) +
+                (state?.citationAnalysis?.apaCount ?? 0);
+              const citDisplay = citTotal > 0
+                ? Math.max(1, Math.min(8, Math.round(citRaw)))
+                : Math.min(8, Math.round(citRaw));
+              return (
+                <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-xl border border-border p-5 text-center">
+                    <p className="mb-2 text-sm text-muted-foreground">Originallik</p>
+                    <p className="text-4xl font-bold text-primary">{originalityPercent}%</p>
+                    <p className="text-xs text-muted-foreground mt-1">Mustaqil yozilgan qism</p>
+                  </div>
+                  <div className="rounded-xl border border-border p-5 text-center">
+                    <p className="mb-2 text-sm text-muted-foreground">Plagiat</p>
+                    <p className="text-4xl font-bold text-destructive">{plagiarismPercent}%</p>
+                    <p className="text-xs text-muted-foreground mt-1">Mos kelgan qism</p>
+                  </div>
+                  <div className="rounded-xl border border-border p-5 text-center">
+                    <p className="mb-2 text-sm text-muted-foreground">Iqtibos keltirishlar</p>
+                    <p className="text-4xl font-bold text-blue-600 dark:text-blue-400">{citDisplay}%</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {citTotal > 0 ? `${citTotal} ta iqtibos topildi` : "Iqtibos topilmadi"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border p-5 text-center">
+                    <p className="mb-2 text-sm text-muted-foreground">Xavf darajasi</p>
+                    <div className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${risk.bg} ${risk.color}`}>
+                      <risk.icon className="h-4 w-4" />
+                      {risk.label}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-2">≥80% — past xavf</p>
+                  </div>
                 </div>
-                <p className="text-xs text-muted-foreground mt-2">≥80% — past xavf</p>
-              </div>
-            </div>
+              );
+            })()}
 
             {/* Originallik bar */}
             <div className="mb-8 rounded-xl border border-border p-6">

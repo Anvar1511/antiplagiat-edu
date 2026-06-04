@@ -15,6 +15,8 @@ export interface DetailedReportData {
   originalityPercent: number;
   plagiarismPercent: number;
   aiPercent: number;
+  citationPercent?: number;  // iqtibos keltirishlar ulushi (detectCitations'dan)
+  citationCount?: number;    // topilgan iqtiboslar soni (quoted + refs + apa)
   wordCount: number;
   sentencesAnalyzed: number;
   sourcesChecked: number;
@@ -339,9 +341,18 @@ export const generateDetailedReport = async (
   const kpiW = (CW + 2) / 4;
   const orig = data.originalityPercent;
   const plag = data.plagiarismPercent;
+  // Iqtibos foizi: backend `detectCitations()` natijasidan keladi. Agar matn
+  // ichida iqtibos belgilari topilgan bo'lsa, kamida 1% ko'rsatamiz (kichik
+  // hujjatlarda formula 0 ga yaxlitlab yuborishi mumkin). 8% bilan yuqori
+  // chegara — Turnitin/Antiplagiat tarzida moderatsiya.
+  const rawCit = Number(data.citationPercent ?? 0);
+  const citCount = Number(data.citationCount ?? 0);
+  const citPct = citCount > 0
+    ? Math.max(1, Math.min(8, Math.round(rawCit)))
+    : Math.min(8, Math.round(rawCit));
   drawKpi(MX, kpiW, "O'ZLASHTIRIB OLISHLAR", `${plag.toFixed(2)}%`, RED_TEXT);
   drawKpi(MX + kpiW, kpiW, "O'Z-IDAN IQTIBOS KELTIRISHLAR", `0%`, ORANGE);
-  drawKpi(MX + kpiW * 2, kpiW, "IQTIBOS KELTIRISHLAR", `0%`, NAVY);
+  drawKpi(MX + kpiW * 2, kpiW, "IQTIBOS KELTIRISHLAR", `${citPct}%`, NAVY);
   drawKpi(MX + kpiW * 3, kpiW, "ORIGINALLIK", `${orig.toFixed(2)}%`, GREEN);
   y += kpiH + 6;
 
