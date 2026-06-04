@@ -221,14 +221,22 @@ const CheckPage = () => {
       const hasActivePlagiatSub =
         subscriptionExpiresAt &&
         new Date(subscriptionExpiresAt) > new Date();
-      if (isPlagiarismSubscriptionPlan && hasActivePlagiatSub) {
+      // Foydalanuvchida allaqachon ishlatilishi mumkin bo'lgan kredit/obuna bo'lsa,
+      // to'lov ekraniga majburlamaymiz. Aks holda Payme orqali to'lab, tekshirmasdan
+      // chiqib ketgan foydalanuvchi qaytib kelganida (URL'da hali ham ?plan=... bo'lsa)
+      // krediti bo'la turib qayta to'lov so'ralardi.
+      const hasAnyAccess =
+        hasActivePlagiatSub ||
+        paidChecks > 0 ||
+        subscriptionAvailable;
+      if (hasAnyAccess) {
         setStep(file ? 1 : 0);
       } else {
         setStep(2);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSubscriptionPlan, isHumanizePlan, user, subscriptionExpiresAt, isPlagiarismSubscriptionPlan, profileLoading, file]);
+  }, [isSubscriptionPlan, isHumanizePlan, user, subscriptionExpiresAt, isPlagiarismSubscriptionPlan, profileLoading, file, paidChecks, subscriptionAvailable]);
 
   useEffect(() => {
     const fetchFreeStatus = async () => {
