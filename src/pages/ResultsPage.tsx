@@ -547,7 +547,7 @@ const ResultsPage = () => {
       }
     }
 
-    return paragraphs.map((para) => ({
+    const withCat = paragraphs.map((para) => ({
       ...para,
       sentences: para.sentences.map((sent) => {
         let cat = sent.category;
@@ -564,7 +564,65 @@ const ResultsPage = () => {
         };
       }),
     }));
-  }, [analyzedText, matchedSentences, sources, aiPercent, aiSentenceScores]);
+
+    // ─── SANITY CHECK: kategoriya hisobi cover bilan mos kelsin ───
+    // PDF hisobotidagi cap mantiqi xuddi shunga moslab takrorlanadi —
+    // ekranida ham xuddi shunday natija ko'rinadi.
+    const totalSentences = withCat.reduce((acc, p) => acc + p.sentences.length, 0);
+    const expectedAiCount = Math.round((aiPercent / 100) * totalSentences);
+    const expectedPlagCount = Math.round((plagiarismPercent / 100) * totalSentences);
+    const expectedSusCount = Math.min(
+      Math.round(totalSentences * 0.08),
+      Math.max(2, Math.round(expectedAiCount * 0.5)),
+    );
+
+    type Ref = { p: number; s: number };
+    const aiList: Ref[] = [];
+    const plagList: Ref[] = [];
+    withCat.forEach((para, pi) => {
+      para.sentences.forEach((sent, si) => {
+        if ((sent as { category?: string }).category === "ai") aiList.push({ p: pi, s: si });
+        if ((sent as { category?: string }).category === "plag") plagList.push({ p: pi, s: si });
+      });
+    });
+
+    const demote = (
+      list: Ref[],
+      cap: number,
+      newCat: "sus" | "ok",
+      clearSrc = false,
+    ) => {
+      if (list.length <= cap) return;
+      const excess = list.length - cap;
+      for (let i = 0; i < excess; i++) {
+        const ref = list[i];
+        const s = withCat[ref.p].sentences[ref.s] as {
+          category?: string; isAI?: boolean; isSus?: boolean; sourceIndex?: number;
+        };
+        s.category = newCat;
+        s.isAI = newCat === "ai" ? s.isAI : false;
+        s.isSus = newCat === "sus";
+        if (clearSrc) s.sourceIndex = -1;
+      }
+    };
+
+    const aiCap = Math.max(expectedAiCount + 3, Math.ceil(expectedAiCount * 1.3));
+    const plagCap = Math.max(expectedPlagCount + 3, Math.ceil(expectedPlagCount * 1.3));
+    const susCap = Math.max(expectedSusCount + 3, Math.ceil(expectedSusCount * 1.3));
+    demote(aiList, aiCap, "sus");
+    demote(plagList, plagCap, "sus", true);
+
+    // sus'ni qayta sanab, ortig'ini "ok"ka tushiramiz (eng katta nomuvofiqlik manbai)
+    const susList: Ref[] = [];
+    withCat.forEach((para, pi) => {
+      para.sentences.forEach((sent, si) => {
+        if ((sent as { category?: string }).category === "sus") susList.push({ p: pi, s: si });
+      });
+    });
+    demote(susList, susCap, "ok", true);
+
+    return withCat;
+  }, [analyzedText, matchedSentences, sources, aiPercent, plagiarismPercent, aiSentenceScores]);
 
   const annotationStats = useMemo(() => {
     if (annotated.length === 0) return { plagSentences: 0, aiSentences: 0, susSentences: 0, totalSentences: 0 };
