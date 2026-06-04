@@ -1519,12 +1519,12 @@ const CheckPage = () => {
                   )}
 
                   <a
-                    href="https://t.me/janob_targetolog_anvar"
+                    href="https://t.me/antiplagiat_supportbot"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-border bg-secondary/40 p-3 text-sm font-medium text-foreground hover:bg-secondary transition-colors"
                   >
-                    💬 Chek yuborish yoki muammo bo'lsa — support: @janob_targetolog_anvar
+                    💬 Chek yuborish yoki muammo bo'lsa — support: @antiplagiat_supportbot
                   </a>
 
                   <button

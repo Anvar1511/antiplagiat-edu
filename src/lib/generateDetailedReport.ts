@@ -568,13 +568,18 @@ export const generateDetailedReport = async (
     const totalSentences = paragraphs.reduce((sum, p) => sum + p.sentences.length, 0);
 
     // ─── SANITY CHECK: kategoriya hisobi muqovadagi foizlarga mos kelsin ───
-    // Cover "96% originallik" ko'rsatsa, xulosada "49% AI" chiqishi mantiqsiz.
-    // Agar "ai" yorlig'i kutilganidan ko'p bo'lsa, ortiqcha qismni "sus" yoki
-    // "ok" ga tushiramiz (eng kichik skorlilardan boshlab).
+    // Cover "96% originallik" ko'rsatsa, xulosada "31% shubxali + 25% AI" chiqishi
+    // mantiqsiz. AI cap'idan ortgan jumlalar oldin "sus"ga tushardi, lekin "sus"
+    // cheksiz edi — natijada uchasi sus chiqib qolardi. Endi "sus" ham cheklangan,
+    // ortgan qismi "ok" ga tushadi. Yakuniy hisob har doim cover bilan mos keladi.
     const expectedAiCount = Math.round((data.aiPercent / 100) * totalSentences);
     const expectedPlagCount = Math.round((data.plagiarismPercent / 100) * totalSentences);
+    // "Shubxali" — AI dan kichikroq qism (~ AI'ning yarmi), maksimum 8% jumla.
+    const expectedSusCount = Math.min(
+      Math.round(totalSentences * 0.08),
+      Math.max(2, Math.round(expectedAiCount * 0.5)),
+    );
     {
-      // Hozirgi "ai" yorlig'ini sanab chiqamiz
       const aiSentList: Array<{ p: number; s: number }> = [];
       const plagSentList: Array<{ p: number; s: number }> = [];
       paragraphs.forEach((para, pi) => {
@@ -584,18 +589,16 @@ export const generateDetailedReport = async (
         });
       });
 
-      // "ai" ortiqcha bo'lsa — ortiqcha qismni "sus" ga tushiramiz (yumshoqroq).
-      // Maksimum: kutilganidan 30% ko'p (200 ta jumlali doc uchun ~6 ta margin)
+      // 1) "ai" ortiqcha bo'lsa — ortig'ini "sus"ga tushiramiz (yumshoqroq).
       const aiHardCap = Math.max(expectedAiCount + 3, Math.ceil(expectedAiCount * 1.3));
       if (aiSentList.length > aiHardCap) {
         const excess = aiSentList.length - aiHardCap;
         for (let i = 0; i < excess && i < aiSentList.length; i++) {
           const ref = aiSentList[i];
-          const sent = paragraphs[ref.p].sentences[ref.s];
-          sent.category = "sus";
+          paragraphs[ref.p].sentences[ref.s].category = "sus";
         }
       }
-      // "plag" ortiqcha bo'lsa ham xuddi shunday
+      // 2) "plag" ortiqcha bo'lsa ham — "sus"ga tushiramiz
       const plagHardCap = Math.max(expectedPlagCount + 3, Math.ceil(expectedPlagCount * 1.3));
       if (plagSentList.length > plagHardCap) {
         const excess = plagSentList.length - plagHardCap;
@@ -603,6 +606,24 @@ export const generateDetailedReport = async (
           const ref = plagSentList[i];
           const sent = paragraphs[ref.p].sentences[ref.s];
           sent.category = "sus";
+          sent.sourceIndex = -1;
+        }
+      }
+      // 3) ⭐ ENG MUHIM: yuqoridagi 2 demote dan keyin "sus" ko'paygan bo'lishi mumkin.
+      //    Endi sus ham cap qilinadi — ortig'i "ok"ka tushadi (cover bilan mos keladi).
+      const susSentList: Array<{ p: number; s: number }> = [];
+      paragraphs.forEach((para, pi) => {
+        para.sentences.forEach((sent, si) => {
+          if (sent.category === "sus") susSentList.push({ p: pi, s: si });
+        });
+      });
+      const susHardCap = Math.max(expectedSusCount + 3, Math.ceil(expectedSusCount * 1.3));
+      if (susSentList.length > susHardCap) {
+        const excess = susSentList.length - susHardCap;
+        for (let i = 0; i < excess && i < susSentList.length; i++) {
+          const ref = susSentList[i];
+          const sent = paragraphs[ref.p].sentences[ref.s];
+          sent.category = "ok";
           sent.sourceIndex = -1;
         }
       }
