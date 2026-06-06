@@ -1338,6 +1338,16 @@ const AdminPage = () => {
                           <Button
                             size="sm"
                             variant="outline"
+                            className="border-blue-500/40 text-blue-600 hover:bg-blue-500/5"
+                            onClick={() => window.open(`/history?user=${u.user_id}`, "_blank")}
+                            title="Foydalanuvchining to'liq profili — tarixi, hisobotlari, sertifikatlari"
+                          >
+                            <Eye className="h-3 w-3 mr-1" />
+                            Profil
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
                             onClick={() => { setUserFilter(u.user_id); setTab("checks"); }}
                             disabled={u.checks_count === 0}
                           >

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send, Database, BookOpen, FileText, Quote, Loader2, Wand2, ShieldCheck } from "lucide-react";
+import { FileCheck, Download, AlertTriangle, CheckCircle, Bot, ExternalLink, ArrowLeft, Award, Share2, Send, Database, BookOpen, FileText, Quote, Loader2, Wand2, ShieldCheck, Sparkles, Pencil, RotateCcw, Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -1189,34 +1189,14 @@ const ResultsPage = () => {
               </div>
             )}
 
-            {/* Mos kelgan jumlalar */}
+            {/* Aniq tuzatish ustasi — har jumlani alohida AI bilan qayta yozish */}
             {matchedSentences.length > 0 && (
-              <div className="mb-8 rounded-xl border border-border p-6">
-                <div className="flex items-center gap-2 mb-1">
-                  <Quote className="h-5 w-5 text-warning" />
-                  <h2 className="font-semibold">Shubhali jumlalar ({matchedSentences.length})</h2>
-                </div>
-                <p className="text-xs text-muted-foreground mb-4">
-                  Manbalarga eng yaqin keladigan jumlalar — iqtibos qoidalariga rioya qiling
-                </p>
-                <div className="space-y-3">
-                  {matchedSentences.map((m, i) => (
-                    <div key={i} className="rounded-lg border-l-4 border-warning bg-warning/5 p-3">
-                      <p className="text-sm italic mb-2">"{m.sentence}"</p>
-                      <div className="flex items-center justify-between text-xs">
-                        {m.sourceUrl.startsWith("internal:") ? (
-                          <span className="text-primary truncate flex-1 mr-2">→ {m.sourceTitle}</span>
-                        ) : (
-                          <a href={m.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline truncate flex-1 mr-2">
-                            → {m.sourceTitle}
-                          </a>
-                        )}
-                        <span className="font-semibold text-warning shrink-0">{m.match}% mos</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <PlagiatFixer
+                matched={matchedSentences}
+                originalText={analyzedText}
+                fileName={state?.fileName || "tuzatilgan.docx"}
+                language={detectedLanguage}
+              />
             )}
 
             {(
@@ -1399,6 +1379,315 @@ const ResultsPage = () => {
         </div>
       </main>
       <Footer />
+    </div>
+  );
+};
+
+// ────────────────────────────────────────────────────────────
+// PlagiatFixer — har plagiat jumlasini alohida AI bilan qayta
+// yozish + .docx eksport. Foydalanuvchi aniq nimani tuzatish
+// kerakligini ko'radi va kunlik 80 ta bepul AI parafraza oladi.
+// ────────────────────────────────────────────────────────────
+
+type PlagiatFixerProps = {
+  matched: Array<{ sentence: string; match: number; sourceUrl: string; sourceTitle: string; module?: string }>;
+  originalText: string;
+  fileName: string;
+  language: string;
+};
+
+type FixState = {
+  rewriting: boolean;
+  rewritten: string | null;
+  edited: string | null; // user's own edits override AI
+  accepted: boolean;
+  error: string | null;
+};
+
+const PlagiatFixer = ({ matched, originalText, fileName, language }: PlagiatFixerProps) => {
+  // Bir xil jumlalarning dublikatlarini olib tashlaymiz va xilma-xil saqlaymiz
+  const items = useMemo(() => {
+    const seen = new Set<string>();
+    return matched
+      .filter((m) => {
+        const k = m.sentence.trim();
+        if (!k || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .sort((a, b) => b.match - a.match);
+  }, [matched]);
+
+  const [states, setStates] = useState<Record<number, FixState>>({});
+  const [usedToday, setUsedToday] = useState<number | null>(null);
+  const [dailyLimit, setDailyLimit] = useState<number>(80);
+  const [exporting, setExporting] = useState(false);
+  const { toast } = useToast();
+
+  const acceptedCount = Object.values(states).filter((s) => s.accepted).length;
+
+  const setState = (idx: number, patch: Partial<FixState>) =>
+    setStates((prev) => ({
+      ...prev,
+      [idx]: {
+        rewriting: false, rewritten: null, edited: null, accepted: false, error: null,
+        ...(prev[idx] || {}),
+        ...patch,
+      },
+    }));
+
+  const rewriteOne = async (idx: number) => {
+    const item = items[idx];
+    if (!item) return;
+    setState(idx, { rewriting: true, error: null });
+    try {
+      const { data, error } = await supabase.functions.invoke("rewrite-sentence", {
+        body: { sentence: item.sentence, language },
+      });
+      if (error || data?.error) {
+        const msg = data?.error || (error as { message?: string })?.message || "AI xato";
+        if (data?.limit_reached) {
+          setDailyLimit(Number(data.daily_limit ?? 80));
+          setUsedToday(Number(data.used_today ?? 80));
+        }
+        setState(idx, { rewriting: false, error: msg });
+        toast({ title: "Xato", description: msg, variant: "destructive" });
+        return;
+      }
+      setState(idx, {
+        rewriting: false,
+        rewritten: String(data.rewritten),
+        edited: null,
+        error: null,
+      });
+      if (typeof data.used_today === "number") setUsedToday(data.used_today);
+      if (typeof data.daily_limit === "number") setDailyLimit(data.daily_limit);
+    } catch (e) {
+      setState(idx, { rewriting: false, error: e instanceof Error ? e.message : "Tarmoq xatosi" });
+    }
+  };
+
+  const editLocally = (idx: number, value: string) => setState(idx, { edited: value });
+  const accept = (idx: number) => setState(idx, { accepted: true });
+  const unaccept = (idx: number) => setState(idx, { accepted: false });
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: "Nusxa olindi", description: "Jumla buferga ko'chirildi" });
+    } catch {
+      toast({ title: "Xato", description: "Nusxa olinmadi", variant: "destructive" });
+    }
+  };
+
+  // .docx eksport — qabul qilingan tuzatishlarni original matnga almashtirib yuklab beradi
+  const exportDocx = async () => {
+    if (acceptedCount === 0) {
+      toast({ title: "Qabul qilingan tuzatish yo'q", description: "Avval kamida 1 ta jumlani qabul qiling.", variant: "destructive" });
+      return;
+    }
+    setExporting(true);
+    try {
+      let newText = originalText;
+      items.forEach((it, idx) => {
+        const s = states[idx];
+        if (!s?.accepted) return;
+        const replacement = s.edited ?? s.rewritten;
+        if (!replacement) return;
+        // Birinchi marta uchragan original jumlani yangisi bilan almashtiramiz
+        const pos = newText.indexOf(it.sentence);
+        if (pos >= 0) {
+          newText = newText.slice(0, pos) + replacement + newText.slice(pos + it.sentence.length);
+        }
+      });
+
+      // Minimal DOCX yaratish (JSZip orqali)
+      const JSZip = (await import("jszip")).default;
+      const zip = new JSZip();
+      const paragraphs = newText.split(/\n+/).filter((p) => p.trim());
+      const xmlEscape = (s: string) => s
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+      const bodyXml = paragraphs.map(
+        (p) => `<w:p><w:r><w:t xml:space="preserve">${xmlEscape(p)}</w:t></w:r></w:p>`,
+      ).join("");
+      zip.file("[Content_Types].xml",
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`);
+      zip.file("_rels/.rels",
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`);
+      zip.file("word/document.xml",
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:body>${bodyXml}</w:body>
+</w:document>`);
+      const blob = await zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `tuzatilgan-${fileName.replace(/\.[^.]+$/, "")}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 500);
+      toast({
+        title: "✅ Yuklab olindi",
+        description: `${acceptedCount} ta tuzatish bilan yangi versiya tayyor. Endi shu fayllni qayta tekshiring — plagiat foiz pasayadi.`,
+      });
+    } catch (e) {
+      toast({ title: "Eksport xato", description: e instanceof Error ? e.message : "—", variant: "destructive" });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  if (items.length === 0) return null;
+
+  return (
+    <div className="mb-8 rounded-xl border-2 border-amber-400/50 bg-gradient-to-br from-amber-50 to-orange-50 p-6 dark:from-amber-500/10 dark:to-orange-500/10 dark:border-amber-500/40">
+      <div className="flex items-start justify-between gap-3 mb-3 flex-wrap">
+        <div>
+          <h2 className="font-bold text-lg flex items-center gap-2">
+            🎯 Aniq tuzatish ustasi
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Quyida <strong>aynan o'sha {items.length} ta jumla</strong> plagiat sifatida aniqlangan.
+            Har birini AI yordamida qayta yozing va tuzatilgan .docx faylni yuklab oling.
+          </p>
+        </div>
+        <div className="text-right text-xs text-muted-foreground">
+          <div>Qabul qilingan: <strong className="text-foreground">{acceptedCount} / {items.length}</strong></div>
+          {usedToday !== null && (
+            <div>AI parafraza bugun: {usedToday} / {dailyLimit}</div>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        {items.map((m, i) => {
+          const s = states[i] || { rewriting: false, rewritten: null, edited: null, accepted: false, error: null };
+          const finalText = s.edited ?? s.rewritten ?? "";
+          return (
+            <div
+              key={i}
+              className={`rounded-lg border-2 bg-background p-4 transition ${
+                s.accepted ? "border-green-500/50 bg-green-50/50 dark:bg-green-500/5" : "border-border"
+              }`}
+            >
+              <div className="flex items-center gap-2 mb-2 flex-wrap text-xs">
+                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-bold text-amber-700 dark:text-amber-300">
+                  #{i + 1}
+                </span>
+                <span className="rounded-full bg-red-500/15 px-2 py-0.5 font-semibold text-red-700 dark:text-red-300">
+                  {m.match}% mos
+                </span>
+                {m.sourceUrl.startsWith("internal:") ? (
+                  <span className="text-muted-foreground truncate flex-1">📚 {m.sourceTitle}</span>
+                ) : (
+                  <a
+                    href={m.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline truncate flex-1 inline-flex items-center gap-1"
+                  >
+                    📚 {m.sourceTitle}
+                    <ExternalLink className="h-3 w-3 shrink-0" />
+                  </a>
+                )}
+                {s.accepted && (
+                  <span className="rounded-full bg-green-500/15 px-2 py-0.5 font-semibold text-green-700 dark:text-green-300 inline-flex items-center gap-1">
+                    <Check className="h-3 w-3" /> Qabul qilingan
+                  </span>
+                )}
+              </div>
+
+              <div className="mb-2">
+                <div className="text-xs text-muted-foreground mb-1">Sizning matningiz:</div>
+                <p className="text-sm bg-red-50 dark:bg-red-500/5 border-l-4 border-red-400 pl-3 py-2 rounded-r italic">
+                  "{m.sentence}"
+                </p>
+              </div>
+
+              {s.rewritten && (
+                <div className="mb-2">
+                  <div className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
+                    <Sparkles className="h-3 w-3 text-amber-500" />
+                    AI tavsiyasi (siz tahrirlashingiz mumkin):
+                  </div>
+                  <textarea
+                    value={s.edited ?? s.rewritten}
+                    onChange={(e) => editLocally(i, e.target.value)}
+                    className="w-full text-sm bg-green-50 dark:bg-green-500/5 border-l-4 border-green-500 pl-3 py-2 rounded-r min-h-[70px] focus:outline-none focus:ring-2 focus:ring-green-500/30"
+                    disabled={s.accepted}
+                  />
+                </div>
+              )}
+
+              {s.error && (
+                <div className="mb-2 text-xs text-red-600 dark:text-red-400">⚠️ {s.error}</div>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                {!s.rewritten ? (
+                  <Button
+                    size="sm"
+                    onClick={() => rewriteOne(i)}
+                    disabled={s.rewriting}
+                    className="gap-1.5"
+                  >
+                    {s.rewriting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                    {s.rewriting ? "Qayta yozilmoqda..." : "🤖 AI bilan qayta yoz"}
+                  </Button>
+                ) : (
+                  <>
+                    {!s.accepted ? (
+                      <Button size="sm" onClick={() => accept(i)} className="gap-1.5 bg-green-600 hover:bg-green-700 text-white">
+                        <Check className="h-3.5 w-3.5" />
+                        Qabul qilaman
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="outline" onClick={() => unaccept(i)} className="gap-1.5">
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Qabuldan olib tashlash
+                      </Button>
+                    )}
+                    <Button size="sm" variant="outline" onClick={() => rewriteOne(i)} disabled={s.rewriting} className="gap-1.5">
+                      {s.rewriting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+                      Yana boshqacha
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => copy(finalText)} className="gap-1.5">
+                      <Copy className="h-3.5 w-3.5" />
+                      Nusxa
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {acceptedCount > 0 && (
+        <div className="mt-5 rounded-lg border-2 border-green-500/40 bg-green-50/60 dark:bg-green-500/10 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex-1">
+            <p className="font-semibold text-green-900 dark:text-green-200">
+              ✨ {acceptedCount} ta tuzatish qabul qilindi
+            </p>
+            <p className="text-xs text-green-900/80 dark:text-green-200/80 mt-0.5">
+              Yangi versiyani .docx fayl sifatida yuklab oling va qayta tekshiring — plagiat foiz pasayadi.
+            </p>
+          </div>
+          <Button onClick={exportDocx} disabled={exporting} className="gap-2 shrink-0">
+            {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            Tuzatilgan .docx yuklab olish
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

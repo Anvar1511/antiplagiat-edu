@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   FileText, Clock, Eye, CreditCard, Wallet, Wand2, ShieldCheck,
   User, Phone, Calendar, TrendingUp, Bot, Sparkles, Crown, Copy, Check,
-  Gift, Users as UsersIcon, Award, Loader2, Download, Trash2,
+  Gift, Users as UsersIcon, Award, Loader2, Download, Trash2, ShieldAlert,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -68,6 +69,21 @@ const langLabels: Record<string, string> = {
 
 const HistoryPage = () => {
   const { user } = useAuth();
+  const { isAdmin } = useIsAdmin();
+  const [searchParams] = useSearchParams();
+  // Admin boshqa foydalanuvchining tarixini ko'rmoqda — ?user=<uuid> param
+  const viewUserParam = searchParams.get("user");
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const adminViewingUserId =
+    isAdmin && viewUserParam && UUID_RE.test(viewUserParam) && viewUserParam !== user?.id
+      ? viewUserParam
+      : null;
+  // Hamma so'rovlarda ishlatadigan "effektiv user id"
+  const effectiveUserId = adminViewingUserId ?? user?.id ?? null;
+  // Admin rejimida ba'zi xususiyatlarni o'chiramiz (sertifikat ishlab chiqarish,
+  // bonus sarflash va h.k. — bularni faqat egasining o'zi qila oladi)
+  const isAdminViewing = !!adminViewingUserId;
+
   const [checks, setChecks] = useState<CheckRecord[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [humanizes, setHumanizes] = useState<HumanizeRecord[]>([]);
@@ -231,14 +247,15 @@ const HistoryPage = () => {
   };
 
   useEffect(() => {
-    if (!user) return;
+    if (!effectiveUserId) return;
     (async () => {
+      const uid = effectiveUserId;
       const [checksRes, paymeRes, receiptsRes, profileRes, humanizeRes] = await Promise.all([
-        supabase.from("check_history").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
-        supabase.from("payme_transactions").select("id, amount, created_at, state").eq("user_id", user.id).order("created_at", { ascending: false }),
-        supabase.from("verified_receipts").select("id, amount, created_at, card_last4").eq("user_id", user.id).order("created_at", { ascending: false }),
-        supabase.from("profiles").select("*").eq("user_id", user.id).maybeSingle(),
-        supabase.from("humanize_history").select("id, language, style, word_count, created_at, humanized_text").eq("user_id", user.id).order("created_at", { ascending: false }),
+        supabase.from("check_history").select("*").eq("user_id", uid).order("created_at", { ascending: false }),
+        supabase.from("payme_transactions").select("id, amount, created_at, state").eq("user_id", uid).order("created_at", { ascending: false }),
+        supabase.from("verified_receipts").select("id, amount, created_at, card_last4").eq("user_id", uid).order("created_at", { ascending: false }),
+        supabase.from("profiles").select("*").eq("user_id", uid).maybeSingle(),
+        supabase.from("humanize_history").select("id, language, style, word_count, created_at, humanized_text").eq("user_id", uid).order("created_at", { ascending: false }),
       ]);
 
       setChecks(checksRes.data ?? []);
@@ -269,24 +286,27 @@ const HistoryPage = () => {
       );
       setLoading(false);
 
-      // Referal kodi, statistikasi va leaderboard (best-effort)
-      try {
-        const [codeRes, statsRes, lbRes] = await Promise.all([
-          supabase.rpc("ensure_referral_code", { _user_id: user.id }),
-          supabase.rpc("my_referral_stats"),
-          supabase.rpc("referral_leaderboard", { _limit: 10 }),
-        ]);
-        if (typeof codeRes.data === "string") setRefCode(codeRes.data);
-        if (statsRes.data && typeof statsRes.data === "object" && (statsRes.data as { ok?: boolean }).ok) {
-          const s = statsRes.data as unknown as { invited: number; paid: number; bonus_earned: number };
-          setRefStats({ invited: s.invited, paid: s.paid, bonus_earned: s.bonus_earned });
+      // Referal kodi, statistikasi va leaderboard — faqat o'z hisobida ko'rsatamiz
+      if (!isAdminViewing) {
+        try {
+          const [codeRes, statsRes, lbRes] = await Promise.all([
+            supabase.rpc("ensure_referral_code", { _user_id: uid }),
+            supabase.rpc("my_referral_stats"),
+            supabase.rpc("referral_leaderboard", { _limit: 10 }),
+          ]);
+          if (typeof codeRes.data === "string") setRefCode(codeRes.data);
+          if (statsRes.data && typeof statsRes.data === "object" && (statsRes.data as { ok?: boolean }).ok) {
+            const s = statsRes.data as unknown as { invited: number; paid: number; bonus_earned: number };
+            setRefStats({ invited: s.invited, paid: s.paid, bonus_earned: s.bonus_earned });
+          }
+          if (Array.isArray(lbRes.data)) setLeaderboard(lbRes.data as typeof leaderboard);
+        } catch (e) {
+          console.warn("referral data load failed:", e);
         }
-        if (Array.isArray(lbRes.data)) setLeaderboard(lbRes.data as typeof leaderboard);
-      } catch (e) {
-        console.warn("referral data load failed:", e);
       }
     })();
-  }, [user]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectiveUserId, isAdminViewing]);
 
   const refUrl = refCode ? `${window.location.origin}/login?ref=${refCode}` : "";
   const bonusBalance = Number(profile.bonus_balance ?? 0);
@@ -393,7 +413,28 @@ const HistoryPage = () => {
       <Navbar />
       <main className="flex-1 py-10">
         <div className="container max-w-3xl">
-          <h1 className="mb-6 text-2xl font-bold text-center">Mening profilim</h1>
+          {isAdminViewing && (
+            <div className="mb-4 flex items-start gap-3 rounded-xl border-2 border-amber-400/60 bg-amber-50 p-4 dark:border-amber-500/40 dark:bg-amber-500/10">
+              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+              <div className="flex-1 text-sm">
+                <p className="font-semibold text-amber-900 dark:text-amber-200">
+                  Admin rejimi: boshqa foydalanuvchining profili
+                </p>
+                <p className="mt-0.5 text-xs text-amber-900/80 dark:text-amber-200/80">
+                  Telefon: <strong>{(profile.phone as string) || "—"}</strong> · ID: <code className="font-mono">{adminViewingUserId}</code>
+                </p>
+                <Link
+                  to="/admin"
+                  className="mt-1 inline-block text-xs font-medium text-amber-700 underline hover:text-amber-800 dark:text-amber-300"
+                >
+                  ← Admin paneliga qaytish
+                </Link>
+              </div>
+            </div>
+          )}
+          <h1 className="mb-6 text-2xl font-bold text-center">
+            {isAdminViewing ? "Foydalanuvchi profili (admin)" : "Mening profilim"}
+          </h1>
 
           {loading ? (
             <div className="py-16 text-center text-muted-foreground">Yuklanmoqda...</div>
