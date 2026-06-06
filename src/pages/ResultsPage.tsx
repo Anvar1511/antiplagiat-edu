@@ -929,27 +929,24 @@ const ResultsPage = () => {
                   <div className="rounded-xl border border-border p-5 text-center">
                     <p className="mb-2 text-sm text-muted-foreground">Originallik</p>
                     <p className="text-4xl font-bold text-primary">{originalityPercent}%</p>
-                    <p className="text-xs text-muted-foreground mt-1">Mustaqil yozilgan qism</p>
+                    <p className="text-xs text-muted-foreground mt-1">Sof mustaqil yozilgan qism</p>
                   </div>
                   <div className="rounded-xl border border-border p-5 text-center">
-                    <p className="mb-2 text-sm text-muted-foreground">Plagiat</p>
+                    <p className="mb-2 text-sm text-muted-foreground">Plagiat (manbadan)</p>
                     <p className="text-4xl font-bold text-destructive">{plagiarismPercent}%</p>
-                    <p className="text-xs text-muted-foreground mt-1">Mos kelgan qism</p>
+                    <p className="text-xs text-muted-foreground mt-1">Boshqa manba bilan mos</p>
                   </div>
                   <div className="rounded-xl border border-border p-5 text-center">
-                    <p className="mb-2 text-sm text-muted-foreground">Iqtibos keltirishlar</p>
+                    <p className="mb-2 text-sm text-muted-foreground">🤖 AI yozgan</p>
+                    <p className="text-4xl font-bold text-amber-600 dark:text-amber-400">{aiPercent}%</p>
+                    <p className="text-xs text-muted-foreground mt-1">ChatGPT/Gemini va h.k.</p>
+                  </div>
+                  <div className="rounded-xl border border-border p-5 text-center">
+                    <p className="mb-2 text-sm text-muted-foreground">📚 Iqtibos</p>
                     <p className="text-4xl font-bold text-blue-600 dark:text-blue-400">{citDisplay}%</p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {citTotal > 0 ? `${citTotal} ta iqtibos topildi` : "Iqtibos topilmadi"}
+                      {citTotal > 0 ? `${citTotal} ta topildi` : "Topilmadi"}
                     </p>
-                  </div>
-                  <div className="rounded-xl border border-border p-5 text-center">
-                    <p className="mb-2 text-sm text-muted-foreground">Xavf darajasi</p>
-                    <div className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${risk.bg} ${risk.color}`}>
-                      <risk.icon className="h-4 w-4" />
-                      {risk.label}
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-2">≥80% — past xavf</p>
                   </div>
                 </div>
               );

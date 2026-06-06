@@ -351,7 +351,7 @@ export const generateDetailedReport = async (
     ? Math.max(1, Math.min(8, Math.round(rawCit)))
     : Math.min(8, Math.round(rawCit));
   drawKpi(MX, kpiW, "PLAGIAT (manbalar bilan moslik)", `${plag.toFixed(2)}%`, RED_TEXT);
-  drawKpi(MX + kpiW, kpiW, "O'Z-IDAN IQTIBOS", `0%`, ORANGE);
+  drawKpi(MX + kpiW, kpiW, "AI YOZGAN MATN", `${data.aiPercent.toFixed(2)}%`, ORANGE);
   drawKpi(MX + kpiW * 2, kpiW, "IQTIBOS KELTIRISH", `${citPct}%`, NAVY);
   drawKpi(MX + kpiW * 3, kpiW, "ORIGINALLIK (siznikidir)", `${orig.toFixed(2)}%`, GREEN);
   y += kpiH + 6;
@@ -363,8 +363,8 @@ export const generateDetailedReport = async (
   y += 4;
 
   const defs: Array<[string, string]> = [
-    ["O'zlashtirib olish", "topilgan barcha matnli kesishmalar ulushi, tizim hujjatning umumiy hajmiga nisbatan iqtibos keltirishga kiritganlaridan tashqari."],
-    ["O'z-o'zidan iqtibos keltirishlar", "tekshirilayotgan hujjatdagi muallifi yoki hammuallifi tekshirilayotgan hujjatning muallifi bo'lgan manba matni fragmenti bilan mos tushuvchi yoki deyarli mos tushuvchi matn fragmentlarining hujjatning umumiy hajmiga nisbatan ulushi."],
+    ["Plagiat (manbalar bilan moslik)", "ochiq manbalar (web sahifalar, kutubxonalar, ilmiy maqolalar) bilan mos kelgan jumlalar ulushi. AI tomonidan yozilgan qism va iqtiboslar bu yerga kirmaydi — ular alohida hisoblanadi."],
+    ["AI yozgan matn", "sun'iy intellekt (ChatGPT, Gemini va h.k.) yordamida yaratilgan jumlalar ulushi. Hujjat hajmining sof AI-tomonidan yozilgan qismi. Plagiat hisobidan alohida."],
     ["Iqtibos keltirish", "muallifni bo'lmagan, biroq tizim aladan foydalanishni to'g'ri deb hisoblagan matnli kesishmalarning hujjatning umumiy hajmiga nisbatan ulushi."],
     ["Matnli kelishish", "tekshirilayotgan hujjatdagi manba matni fragmenti bilan ustma-ust yoki deyarli ustma-ust tushuvchi matn fragmenti."],
     ["Manba", "tizimda indekslangan va tekshirish o'tkazilayotgan qidiruv modulida mavjud bo'lgan hujjat."],
