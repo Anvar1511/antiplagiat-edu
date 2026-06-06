@@ -350,10 +350,10 @@ export const generateDetailedReport = async (
   const citPct = citCount > 0
     ? Math.max(1, Math.min(8, Math.round(rawCit)))
     : Math.min(8, Math.round(rawCit));
-  drawKpi(MX, kpiW, "O'ZLASHTIRIB OLISHLAR", `${plag.toFixed(2)}%`, RED_TEXT);
-  drawKpi(MX + kpiW, kpiW, "O'Z-IDAN IQTIBOS KELTIRISHLAR", `0%`, ORANGE);
-  drawKpi(MX + kpiW * 2, kpiW, "IQTIBOS KELTIRISHLAR", `${citPct}%`, NAVY);
-  drawKpi(MX + kpiW * 3, kpiW, "ORIGINALLIK", `${orig.toFixed(2)}%`, GREEN);
+  drawKpi(MX, kpiW, "PLAGIAT (manbalar bilan moslik)", `${plag.toFixed(2)}%`, RED_TEXT);
+  drawKpi(MX + kpiW, kpiW, "O'Z-IDAN IQTIBOS", `0%`, ORANGE);
+  drawKpi(MX + kpiW * 2, kpiW, "IQTIBOS KELTIRISH", `${citPct}%`, NAVY);
+  drawKpi(MX + kpiW * 3, kpiW, "ORIGINALLIK (siznikidir)", `${orig.toFixed(2)}%`, GREEN);
   y += kpiH + 6;
 
   // ─── DEFINITIONS BLOCK ──────────────────────────────────────
@@ -820,7 +820,7 @@ export const generateDetailedReport = async (
     const pct = (n: number) => ((n / total) * 100).toFixed(1) + "%";
 
     const summaryItems: Array<[string, string, string, [number, number, number]]> = [
-      ["Plagiat (manbadan)", `${plagCnt}`, pct(plagCnt), RED_TEXT],
+      ["Aniq ko'chirma jumlalar", `${plagCnt}`, pct(plagCnt), RED_TEXT],
       ["AI tomonidan yozilgan", `${aiCnt}`, pct(aiCnt), YEL_TEXT],
       ["Shubxali", `${susCnt}`, pct(susCnt), SUS_TEXT],
       ["Original", `${okCnt}`, pct(okCnt), GREEN],
