@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck, ExternalLink, Eye, Crown, Sparkles, X, Wand2, ReceiptText, CheckCircle2, XCircle, MessageSquare } from "lucide-react";
+import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck, ExternalLink, Eye, Crown, Sparkles, X, Wand2, ReceiptText, CheckCircle2, XCircle, MessageSquare, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -370,6 +370,49 @@ const AdminPage = () => {
       toast({ title: "Foydalanuvchi bloklandi" });
     }
     loadData();
+  };
+
+  // ⚠️ Foydalanuvchini BUTUNLAY o'chirish — qaytarib bo'lmaydi
+  const deleteUserCompletely = async (userId: string, phone: string | null) => {
+    const label = phone || userId.slice(0, 8);
+    if (!window.confirm(
+      `⚠️ DIQQAT: ${label}\n\nUshbu foydalanuvchi va uning BARCHA ma'lumotlari (profil, tekshiruvlar, hisobotlar, sertifikatlar, to'lovlar, cheklar) butunlay o'chiriladi.\n\nBu qaytarib bo'lmaydi. Davom etasizmi?`
+    )) return;
+    if (!window.confirm(
+      `Oxirgi tasdiq: ${label} ni butunlay o'chirishga ROZIMISIZ?`
+    )) return;
+    try {
+      const { data, error } = await (supabase.rpc as any)("delete_user_completely", {
+        _target_user_id: userId,
+      });
+      if (error) throw error;
+      const r = data as { ok?: boolean; error?: string; phone?: string } | null;
+      if (!r?.ok) {
+        const errMap: Record<string, string> = {
+          unauthorized: "Avtorizatsiya yo'q",
+          forbidden: "Admin huquqi kerak",
+          self_delete_forbidden: "O'zingizni o'chira olmaysiz",
+          cannot_delete_admin: "Admin'ni o'chirib bo'lmaydi",
+        };
+        toast({
+          title: "O'chirib bo'lmadi",
+          description: errMap[r?.error || ""] || r?.error || "Noma'lum xato",
+          variant: "destructive",
+        });
+        return;
+      }
+      toast({
+        title: "✅ Foydalanuvchi o'chirildi",
+        description: `${r.phone || label} va uning barcha ma'lumotlari butunlay olib tashlandi.`,
+      });
+      loadData();
+    } catch (e) {
+      toast({
+        title: "Xato",
+        description: e instanceof Error ? e.message : "Noma'lum xato",
+        variant: "destructive",
+      });
+    }
   };
 
   // Audit log helper — har bir admin grant/revoke amalini yozib boradi.
@@ -1456,6 +1499,16 @@ const AdminPage = () => {
                           >
                             <Ban className="h-3 w-3 mr-1" />
                             {u.banned ? "Blokdan chiqarish" : "Bloklash"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-red-600/60 text-red-700 hover:bg-red-600 hover:text-white dark:text-red-400"
+                            onClick={() => deleteUserCompletely(u.user_id, u.phone)}
+                            title="Foydalanuvchini va uning barcha ma'lumotlarini butunlay o'chirish"
+                          >
+                            <Trash2 className="h-3 w-3 mr-1" />
+                            O'chirish
                           </Button>
                         </div>
                       </TableCell>
