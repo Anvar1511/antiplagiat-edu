@@ -924,28 +924,52 @@ const ResultsPage = () => {
               const citDisplay = citTotal > 0
                 ? Math.max(1, Math.min(8, Math.round(citRaw)))
                 : Math.min(8, Math.round(citRaw));
+              const humanPct = Math.max(0, Math.min(100, 100 - aiPercent));
               return (
-                <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="rounded-xl border border-border p-5 text-center">
-                    <p className="mb-2 text-sm text-muted-foreground">Originallik</p>
-                    <p className="text-4xl font-bold text-primary">{originalityPercent}%</p>
-                    <p className="text-xs text-muted-foreground mt-1">Sof mustaqil yozilgan qism</p>
+                <div className="space-y-4 mb-8">
+                  {/* Plagiat tekshiruvi: Plagiat + Originallik = 100% */}
+                  <div className="rounded-xl border border-border p-4">
+                    <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      📄 Plagiat tekshiruvi
+                    </p>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="text-center">
+                        <p className="mb-1 text-sm text-muted-foreground">Plagiat</p>
+                        <p className="text-4xl font-bold text-destructive">{plagiarismPercent}%</p>
+                        <p className="text-xs text-muted-foreground mt-1">Manba bilan mos kelgan</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="mb-1 text-sm text-muted-foreground">Originallik</p>
+                        <p className="text-4xl font-bold text-primary">{originalityPercent}%</p>
+                        <p className="text-xs text-muted-foreground mt-1">Mustaqil yozilgan</p>
+                      </div>
+                    </div>
                   </div>
-                  <div className="rounded-xl border border-border p-5 text-center">
-                    <p className="mb-2 text-sm text-muted-foreground">Plagiat (manbadan)</p>
-                    <p className="text-4xl font-bold text-destructive">{plagiarismPercent}%</p>
-                    <p className="text-xs text-muted-foreground mt-1">Boshqa manba bilan mos</p>
+
+                  {/* AI tekshiruvi: AI + Inson = 100% (ALOHIDA) */}
+                  <div className="rounded-xl border border-border p-4">
+                    <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      🤖 AI tekshiruvi (plagiat'dan alohida)
+                    </p>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="text-center">
+                        <p className="mb-1 text-sm text-muted-foreground">AI yozgan</p>
+                        <p className="text-4xl font-bold text-amber-600 dark:text-amber-400">{aiPercent}%</p>
+                        <p className="text-xs text-muted-foreground mt-1">ChatGPT, Gemini va h.k.</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="mb-1 text-sm text-muted-foreground">Inson qoli</p>
+                        <p className="text-4xl font-bold text-blue-600 dark:text-blue-400">{humanPct}%</p>
+                        <p className="text-xs text-muted-foreground mt-1">Tabiiy inson uslubi</p>
+                      </div>
+                    </div>
                   </div>
-                  <div className="rounded-xl border border-border p-5 text-center">
-                    <p className="mb-2 text-sm text-muted-foreground">🤖 AI yozgan</p>
-                    <p className="text-4xl font-bold text-amber-600 dark:text-amber-400">{aiPercent}%</p>
-                    <p className="text-xs text-muted-foreground mt-1">ChatGPT/Gemini va h.k.</p>
-                  </div>
-                  <div className="rounded-xl border border-border p-5 text-center">
-                    <p className="mb-2 text-sm text-muted-foreground">📚 Iqtibos</p>
-                    <p className="text-4xl font-bold text-blue-600 dark:text-blue-400">{citDisplay}%</p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {citTotal > 0 ? `${citTotal} ta topildi` : "Topilmadi"}
+
+                  {/* Iqtibos kichik qator */}
+                  <div className="rounded-xl border border-border p-3 flex items-center justify-between">
+                    <p className="text-sm text-muted-foreground">📚 Iqtibos keltirish</p>
+                    <p className="text-lg font-bold text-blue-600 dark:text-blue-400">
+                      {citDisplay}% {citTotal > 0 && <span className="text-xs font-normal text-muted-foreground">({citTotal} ta)</span>}
                     </p>
                   </div>
                 </div>
