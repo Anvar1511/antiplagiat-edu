@@ -590,7 +590,7 @@ const ResultsPage = () => {
     const demote = (
       list: Ref[],
       cap: number,
-      newCat: "sus" | "ok",
+      newCat: "sus" | "ok" | "ai",
       clearSrc = false,
     ) => {
       if (list.length <= cap) return;
