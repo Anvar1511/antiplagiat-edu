@@ -350,10 +350,14 @@ export const generateDetailedReport = async (
   const citPct = citCount > 0
     ? Math.max(1, Math.min(8, Math.round(rawCit)))
     : Math.min(8, Math.round(rawCit));
-  drawKpi(MX, kpiW, "PLAGIAT (manbalar bilan moslik)", `${plag.toFixed(2)}%`, RED_TEXT);
-  drawKpi(MX + kpiW, kpiW, "AI YOZGAN MATN", `${data.aiPercent.toFixed(2)}%`, ORANGE);
-  drawKpi(MX + kpiW * 2, kpiW, "IQTIBOS KELTIRISH", `${citPct}%`, NAVY);
-  drawKpi(MX + kpiW * 3, kpiW, "ORIGINALLIK (siznikidir)", `${orig.toFixed(2)}%`, GREEN);
+  // Ikki alohida tekshiruv juftligi:
+  //   1) Plagiat tekshiruvi:  PLAGIAT ↔ ORIGINALLIK   (yig'indi 100%)
+  //   2) AI tekshiruvi:       AI      ↔ INSON QOLI   (yig'indi 100%)
+  const humanPct = Math.max(0, Math.min(100, 100 - data.aiPercent));
+  drawKpi(MX, kpiW, "PLAGIAT", `${plag.toFixed(2)}%`, RED_TEXT);
+  drawKpi(MX + kpiW, kpiW, "ORIGINALLIK", `${orig.toFixed(2)}%`, GREEN);
+  drawKpi(MX + kpiW * 2, kpiW, "AI YOZGAN", `${data.aiPercent.toFixed(2)}%`, ORANGE);
+  drawKpi(MX + kpiW * 3, kpiW, "INSON QOLI", `${humanPct.toFixed(2)}%`, NAVY);
   y += kpiH + 6;
 
   // ─── DEFINITIONS BLOCK ──────────────────────────────────────
@@ -363,12 +367,11 @@ export const generateDetailedReport = async (
   y += 4;
 
   const defs: Array<[string, string]> = [
-    ["Plagiat (manbalar bilan moslik)", "ochiq manbalar (web sahifalar, kutubxonalar, ilmiy maqolalar) bilan mos kelgan jumlalar ulushi. AI tomonidan yozilgan qism va iqtiboslar bu yerga kirmaydi — ular alohida hisoblanadi."],
-    ["AI yozgan matn", "sun'iy intellekt (ChatGPT, Gemini va h.k.) yordamida yaratilgan jumlalar ulushi. Hujjat hajmining sof AI-tomonidan yozilgan qismi. Plagiat hisobidan alohida."],
-    ["Iqtibos keltirish", "muallifni bo'lmagan, biroq tizim aladan foydalanishni to'g'ri deb hisoblagan matnli kesishmalarning hujjatning umumiy hajmiga nisbatan ulushi."],
-    ["Matnli kelishish", "tekshirilayotgan hujjatdagi manba matni fragmenti bilan ustma-ust yoki deyarli ustma-ust tushuvchi matn fragmenti."],
-    ["Manba", "tizimda indekslangan va tekshirish o'tkazilayotgan qidiruv modulida mavjud bo'lgan hujjat."],
-    ["Originallik", "tekshirilayotgan hujjat tizimda topilmagan fragmentlarning hujjat umumiy hajmiga nisbatan ulushi."],
+    ["Plagiat", "ochiq manbalar (web, kutubxona, ilmiy maqola) bilan mos kelgan jumlalar ulushi. Plagiat + Originallik = 100%."],
+    ["Originallik", "manbalar bilan mos kelmagan, mustaqil yozilgan jumlalar ulushi. Plagiat tekshiruvining ikkinchi tomoni."],
+    ["AI yozgan", "sun'iy intellekt (ChatGPT, Gemini va h.k.) tomonidan yaratilgan ehtimoli yuqori jumlalar ulushi. ALOHIDA o'lchov — plagiat'ga aralashmaydi."],
+    ["Inson qoli", "AI bo'lmagan jumlalar ulushi. AI + Inson qoli = 100% (AI tekshiruvining ikkinchi tomoni)."],
+    ["Iqtibos", "\"...\" tirnoq ichida yoki [N] havola bilan keltirilgan parchalar. Hisobotda alohida ko'rsatiladi (plagiat'ga qo'shilmaydi)."],
   ];
   defs.forEach(([k, v]) => {
     doc.setFont("helvetica", "bold");
