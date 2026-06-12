@@ -95,6 +95,58 @@ const buildDonutDataUrl = (originality: number): string => {
   return canvas.toDataURL("image/png");
 };
 
+// AI ishonch zonalari — har bir ball oralig'iga aniq talqin va rang.
+// Foydalanuvchi ballini xulosa sifatida emas, ishonch sifatida ko'rsatadi.
+interface AiZone {
+  label: string;
+  range: string;
+  meaning: string;
+  action: string;
+  color: [number, number, number]; // bar segment va matn rangi
+  textColor: [number, number, number];
+}
+
+const AI_ZONES: AiZone[] = [
+  {
+    label: "Inson", range: "0–20%",
+    meaning: "Deyarli aniq inson tomonidan yozilgan",
+    action: "AI shubhasi yo'q",
+    color: [76, 175, 80], textColor: [27, 94, 32],
+  },
+  {
+    label: "Noaniq", range: "20–40%",
+    meaning: "Aniqlab bo'lmaydigan zona — xulosa chiqarib bo'lmaydi",
+    action: "E'tibor bermang, statistika ishonchsiz",
+    color: [158, 158, 158], textColor: [66, 66, 66],
+  },
+  {
+    label: "Shubxali", range: "40–60%",
+    meaning: "Aralash matn yoki AI-tahrirlangan bo'lishi mumkin",
+    action: "Shubxali, lekin ayblov sifatida ishlatib bo'lmaydi",
+    color: [255, 193, 7], textColor: [120, 80, 0],
+  },
+  {
+    label: "AI ehtimoli yuqori", range: "60–80%",
+    meaning: "AI tomonidan yozilgan ehtimoli yuqori",
+    action: "Qo'shimcha dalil bilan birga ko'rib chiqing",
+    color: [255, 112, 67], textColor: [183, 56, 0],
+  },
+  {
+    label: "Yuqori ishonch AI", range: "80–100%",
+    meaning: "AI tomonidan yozilgan ehtimoli juda yuqori",
+    action: "Ishonchli signal, lekin baribir \"ehtimol\" deb yozing",
+    color: [211, 47, 47], textColor: [127, 0, 0],
+  },
+];
+
+function getAiZone(pct: number): AiZone {
+  if (pct < 20) return AI_ZONES[0];
+  if (pct < 40) return AI_ZONES[1];
+  if (pct < 60) return AI_ZONES[2];
+  if (pct < 80) return AI_ZONES[3];
+  return AI_ZONES[4];
+}
+
 const normalizeForReport = (value: string): string =>
   sanitize(value)
     .toLowerCase()
@@ -359,6 +411,161 @@ export const generateDetailedReport = async (
   drawKpi(MX + kpiW * 2, kpiW, "AI YOZGAN", `${data.aiPercent.toFixed(2)}%`, ORANGE);
   drawKpi(MX + kpiW * 3, kpiW, "INSON QOLI", `${humanPct.toFixed(2)}%`, NAVY);
   y += kpiH + 6;
+
+  // ─── AI ISHONCH ZONASI — vizual baholash ─────────────────────
+  // Foydalanuvchi AI ballini xulosa sifatida emas, ishonch zonasi
+  // sifatida ko'radi. Yashil zona (0-20) — inson. Kulrang (20-40) —
+  // noaniq, xulosa chiqarib bo'lmaydi. Sariq (40-60) — shubxali.
+  // To'q sariq (60-80) — yuqori. Qizil (80+) — juda yuqori.
+  {
+    const aiPct = Math.max(0, Math.min(100, data.aiPercent));
+    const zone = getAiZone(aiPct);
+    const PANEL_H = 38;
+    ensureSpace(PANEL_H + 4);
+
+    // Panel ramkasi
+    doc.setDrawColor(...BORDER);
+    doc.setLineWidth(0.3);
+    doc.setFillColor(252, 252, 253);
+    doc.roundedRect(MX, y, CW, PANEL_H, 2, 2, "FD");
+
+    // Sarlavha
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(...NAVY_DARK);
+    doc.text("🤖 AI tahlil — ishonch zonasi", MX + 3, y + 5);
+
+    // Ko'rsatkich
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(...MUTED);
+    doc.text(`Sizning ball: ${aiPct.toFixed(1)}%`, MX + 3, y + 9.5);
+
+    // Bar — 5 segment
+    const barY = y + 12;
+    const barH = 5;
+    const barW = CW - 6;
+    const barX = MX + 3;
+    const segW = barW / 5;
+    AI_ZONES.forEach((z, i) => {
+      doc.setFillColor(...z.color);
+      doc.rect(barX + i * segW, barY, segW - 0.5, barH, "F");
+      // Segment yorlig'i
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6);
+      doc.setTextColor(255, 255, 255);
+      doc.text(z.range, barX + i * segW + segW / 2, barY + barH / 2 + 1.2, { align: "center" });
+    });
+
+    // Sizning ball marker
+    const markerX = barX + (aiPct / 100) * barW;
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(0.6);
+    doc.line(markerX, barY - 1.5, markerX, barY + barH + 1.5);
+    // Markerga uchburchak (pastdan yuqoriga)
+    doc.setFillColor(0, 0, 0);
+    doc.triangle(
+      markerX - 1.4, barY + barH + 1.5,
+      markerX + 1.4, barY + barH + 1.5,
+      markerX, barY + barH + 0.2,
+      "F",
+    );
+
+    // Joriy zona xulosasi
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...zone.textColor);
+    doc.text(
+      `→ ${zone.label} (${zone.range}): ${zone.meaning}`,
+      MX + 3, y + barH + 17,
+    );
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(7);
+    doc.setTextColor(...MUTED);
+    doc.text(`Tavsiya: ${zone.action}`, MX + 3, y + barH + 21);
+
+    // Oltin qoida (faqat past zonada)
+    if (aiPct < 60) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(6.5);
+      doc.setTextColor(120, 60, 20);
+      doc.text(
+        "⚠ Oltin qoida: 60% dan past ballda hech qachon \"AI yozgan\" deb hukm chiqarib bo'lmaydi.",
+        MX + 3, y + barH + 25,
+      );
+    }
+
+    y += PANEL_H + 6;
+  }
+
+  // ─── AI ZONA JADVALI — to'liq tushuntirish ─────────────────
+  // Foydalanuvchi har zonani aniq biladi degan ishonchsiz, qisqa jadval.
+  {
+    const ROW_H = 5.4;
+    const TABLE_H = ROW_H * (AI_ZONES.length + 1) + 6;
+    ensureSpace(TABLE_H + 4);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.setTextColor(...NAVY_DARK);
+    doc.text("AI ball bo'yicha to'liq jadval", MX, y);
+    y += 4;
+
+    // Sarlavha qatori
+    doc.setFillColor(245, 247, 250);
+    doc.rect(MX, y, CW, ROW_H, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.setTextColor(...NAVY_DARK);
+    doc.text("Ball", MX + 2, y + 3.7);
+    doc.text("Zona", MX + 22, y + 3.7);
+    doc.text("Talqin", MX + 60, y + 3.7);
+    doc.text("Harakat", MX + 130, y + 3.7);
+    y += ROW_H;
+
+    // Har zona qatorida
+    AI_ZONES.forEach((z) => {
+      const isCurrent = z === getAiZone(Math.max(0, Math.min(100, data.aiPercent)));
+      if (isCurrent) {
+        doc.setFillColor(z.color[0], z.color[1], z.color[2]);
+        // Yengilroq tonk uchun alfa simulatsiyasi — qo'shimcha oq qo'shamiz
+        doc.setFillColor(
+          Math.min(255, z.color[0] + 100),
+          Math.min(255, z.color[1] + 100),
+          Math.min(255, z.color[2] + 100),
+        );
+        doc.rect(MX, y, CW, ROW_H, "F");
+      }
+      // Rangli kichik kvadrat
+      doc.setFillColor(...z.color);
+      doc.rect(MX + 2, y + 1.6, 2.2, 2.2, "F");
+      // Ball
+      doc.setFont("helvetica", isCurrent ? "bold" : "normal");
+      doc.setFontSize(7);
+      doc.setTextColor(...TEXT);
+      doc.text(z.range, MX + 6, y + 3.7);
+      // Zona
+      doc.setTextColor(...z.textColor);
+      doc.text(z.label, MX + 22, y + 3.7);
+      // Talqin
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...TEXT);
+      const meaningTrunc = z.meaning.length > 45 ? z.meaning.slice(0, 43) + "…" : z.meaning;
+      doc.text(meaningTrunc, MX + 60, y + 3.7);
+      // Harakat
+      doc.setTextColor(...MUTED);
+      const actionTrunc = z.action.length > 35 ? z.action.slice(0, 33) + "…" : z.action;
+      doc.text(actionTrunc, MX + 130, y + 3.7);
+
+      // Pastki chiziq
+      doc.setDrawColor(...BORDER);
+      doc.setLineWidth(0.1);
+      doc.line(MX, y + ROW_H, W - MX, y + ROW_H);
+      y += ROW_H;
+    });
+
+    y += 4;
+  }
 
   // ─── DEFINITIONS BLOCK ──────────────────────────────────────
   doc.setDrawColor(...BORDER);

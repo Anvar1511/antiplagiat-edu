@@ -717,6 +717,49 @@ const ResultsPage = () => {
                     <p className="text-3xl font-bold text-blue-600 dark:text-blue-400">{Math.max(0, 100 - aiPercent)}%</p>
                   </div>
                 </div>
+                {/* ⭐ Ishonch zonasi — vizual bar va talqin */}
+                {(() => {
+                  const zones = [
+                    { label: "Inson", range: "0–20%", meaning: "Deyarli aniq inson tomonidan yozilgan", bg: "bg-green-500", textCls: "text-green-700 dark:text-green-300", bgLight: "bg-green-50 dark:bg-green-500/10" },
+                    { label: "Noaniq", range: "20–40%", meaning: "Xulosa chiqarib bo'lmaydigan zona — e'tibor bermang", bg: "bg-gray-400", textCls: "text-gray-700 dark:text-gray-300", bgLight: "bg-gray-50 dark:bg-gray-500/10" },
+                    { label: "Shubxali", range: "40–60%", meaning: "Aralash matn yoki AI-tahrir, ayblov sifatida emas", bg: "bg-yellow-500", textCls: "text-yellow-800 dark:text-yellow-300", bgLight: "bg-yellow-50 dark:bg-yellow-500/10" },
+                    { label: "AI ehtimoli yuqori", range: "60–80%", meaning: "AI yozgan ehtimoli yuqori — qo'shimcha dalil ko'ring", bg: "bg-orange-500", textCls: "text-orange-800 dark:text-orange-300", bgLight: "bg-orange-50 dark:bg-orange-500/10" },
+                    { label: "Yuqori ishonch AI", range: "80–100%", meaning: "AI ehtimoli juda yuqori, lekin baribir \"ehtimol\" deyiladi", bg: "bg-red-600", textCls: "text-red-800 dark:text-red-300", bgLight: "bg-red-50 dark:bg-red-500/10" },
+                  ];
+                  const pct = Math.max(0, Math.min(100, aiPercent));
+                  const idx = pct < 20 ? 0 : pct < 40 ? 1 : pct < 60 ? 2 : pct < 80 ? 3 : 4;
+                  const zone = zones[idx];
+                  return (
+                    <div className="mt-4">
+                      {/* 5 segment bar */}
+                      <div className="relative h-3 rounded-md overflow-hidden flex border border-border">
+                        {zones.map((z, i) => (
+                          <div key={i} className={`flex-1 ${z.bg} ${i < zones.length - 1 ? "border-r border-white/30" : ""}`} title={`${z.range} — ${z.label}`} />
+                        ))}
+                        {/* Marker — sizning ball */}
+                        <div className="absolute top-[-3px] bottom-[-3px] w-0.5 bg-foreground"
+                             style={{ left: `${pct}%`, transform: "translateX(-50%)" }}>
+                          <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[4px] border-l-transparent border-r-[4px] border-r-transparent border-b-[5px] border-b-foreground" />
+                        </div>
+                      </div>
+                      {/* Zona xulosasi */}
+                      <div className={`mt-2 rounded-md ${zone.bgLight} px-2 py-1.5`}>
+                        <p className={`text-xs font-semibold ${zone.textCls}`}>
+                          → {zone.label} ({zone.range})
+                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                          {zone.meaning}
+                        </p>
+                      </div>
+                      {/* Oltin qoida — past zonalarda */}
+                      {pct < 60 && (
+                        <p className="mt-1.5 text-[10px] text-muted-foreground italic">
+                          ⚠ Oltin qoida: 60% dan past ballda hech qachon "AI yozgan" deb hukm chiqarib bo'lmaydi.
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
