@@ -894,6 +894,7 @@ const CheckPage = () => {
           analyzedText: data.analyzedText,
           aiSentenceScores: data.aiSentenceScores,
           citationAnalysis: data.citationAnalysis,
+          translationPlagiarism: data.translationPlagiarism,
         },
       });
     } catch (e) {
