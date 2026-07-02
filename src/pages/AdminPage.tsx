@@ -415,17 +415,37 @@ const AdminPage = () => {
         _contact_phone: orgForm.phone.trim() || null,
         _contact_person: orgForm.person.trim() || null,
       });
-      if (error) throw error;
+      if (error) {
+        // Supabase/PostgREST xatosi — haqiqiy sababni ko'rsatamiz
+        const err = error as { message?: string; code?: string; hint?: string; details?: string };
+        console.error("[create_organization] error:", error);
+        let msg = err.message || err.details || err.hint || err.code || "Noma'lum xato";
+        // Funksiya topilmadi — migratsiya hali deploy bo'lmagan
+        if (err.code === "PGRST202" || /function.*does not exist|could not find/i.test(msg)) {
+          msg = "Universitet moduli hali serverga o'rnatilmagan (deploy kutilmoqda). 1-2 daqiqadan keyin qayta urinib ko'ring.";
+        }
+        toast({ title: "Xato", description: msg, variant: "destructive" });
+        return;
+      }
       const r = data as { ok?: boolean; error?: string; check_quota?: number };
       if (!r?.ok) {
-        toast({ title: "Xato", description: r?.error || "Yaratilmadi", variant: "destructive" });
+        const errMap: Record<string, string> = {
+          forbidden: "Admin huquqi kerak",
+          invalid_student_count: "Talabalar soni 1-100000 oralig'ida bo'lsin",
+          invalid_checks_per_student: "1 talabaga tekshiruv 1-20 oralig'ida bo'lsin",
+        };
+        toast({ title: "Xato", description: errMap[r?.error || ""] || r?.error || "Yaratilmadi", variant: "destructive" });
         return;
       }
       toast({ title: "✅ Universitet yaratildi", description: `Kvota: ${r.check_quota} ta tekshiruv, ${months} oy` });
       setOrgForm({ name: "", students: "", checksPerStudent: "3", price: "", months: "12", phone: "", person: "" });
       loadOrgs();
     } catch (e) {
-      toast({ title: "Xato", description: e instanceof Error ? e.message : "—", variant: "destructive" });
+      const msg = e instanceof Error ? e.message
+        : (e && typeof e === "object" && "message" in e) ? String((e as { message: unknown }).message)
+        : JSON.stringify(e);
+      console.error("[create_organization] threw:", e);
+      toast({ title: "Xato", description: msg || "Noma'lum xato", variant: "destructive" });
     } finally {
       setCreatingOrg(false);
     }
