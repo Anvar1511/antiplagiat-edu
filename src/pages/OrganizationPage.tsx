@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, Building2, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Building2, CheckCircle2, FileDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -76,6 +76,22 @@ const OrganizationPage = () => {
             </p>
           </div>
         </div>
+
+        <Link
+          to="/tijorat-taklifi"
+          className="mb-6 flex items-center justify-between rounded-xl border border-primary/40 bg-primary/5 p-4 transition hover:bg-primary/10"
+        >
+          <div className="flex items-center gap-3">
+            <FileDown className="h-5 w-5 text-primary" />
+            <div>
+              <div className="font-semibold">Tayyor tijorat taklifini yuklab oling</div>
+              <div className="text-xs text-muted-foreground">
+                Talabalar soni bo'yicha PDF yoki Word ko'rinishida rasmiy taklif
+              </div>
+            </div>
+          </div>
+          <Button variant="secondary" size="sm">Ochish</Button>
+        </Link>
 
         {submitted ? (
           <div className="flex flex-col items-center gap-4 py-10 text-center">
