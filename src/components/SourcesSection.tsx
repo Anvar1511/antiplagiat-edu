@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import {
   Database, BookOpen, Globe, FileText, Archive, GraduationCap,
   Microscope, FlaskConical, Stethoscope, BookMarked, Library,
-  Quote, ScrollText, Brain, Sparkles,
+  Quote, ScrollText, Brain, Sparkles, Languages, Network, Newspaper,
 } from "lucide-react";
 
 const modules = [
@@ -46,11 +46,20 @@ const modules = [
   {
     icon: Microscope,
     name: "CORE.ac.uk",
-    desc: "Eng katta ochiq kirish maqolalar bazasi",
+    desc: "Eng katta ochiq kirish bazasi — to'liq matn",
     count: "250M+",
     category: "Ilmiy",
     color: "text-teal-500",
     bg: "bg-teal-500/10",
+  },
+  {
+    icon: Newspaper,
+    name: "CyberLeninka",
+    desc: "Rus ilmiy kutubxonasi — to'liq matn (talabalar #1 ko'chirma manbasi)",
+    count: "3M+",
+    category: "Ilmiy",
+    color: "text-red-500",
+    bg: "bg-red-500/10",
   },
   // Tibbiyot
   {
@@ -120,7 +129,35 @@ const modules = [
     color: "text-green-600",
     bg: "bg-green-600/10",
   },
+  // Ichki baza (raqobatchida yo'q — bizning ustunligimiz)
+  {
+    icon: Database,
+    name: "Ichki hujjat bazasi",
+    desc: "Oldin tekshirilgan talaba ishlari — talaba↔talaba ko'chirma aniqlanadi",
+    count: "Doimiy o'sadi",
+    category: "Ichki baza",
+    color: "text-blue-600",
+    bg: "bg-blue-600/10",
+  },
+  {
+    icon: Network,
+    name: "Doimiy veb-korpus",
+    desc: "Tekshirilgan veb-sahifalar doimiy saqlanadi — indeks faqat o'sadi",
+    count: "Doimiy o'sadi",
+    category: "Ichki baza",
+    color: "text-sky-500",
+    bg: "bg-sky-500/10",
+  },
   // Maxsus modullar
+  {
+    icon: Languages,
+    name: "Tarjima plagiati",
+    desc: "Cross-language: UZ↔RU↔EN tarjima orqali ko'chirilgan matn aniqlanadi",
+    count: "3 til",
+    category: "Maxsus",
+    color: "text-purple-600",
+    bg: "bg-purple-600/10",
+  },
   {
     icon: ScrollText,
     name: "Shablon iboralar",
@@ -150,7 +187,7 @@ const modules = [
   },
 ];
 
-const categories = ["Hammasi", "Ilmiy", "Tibbiyot", "Jurnallar", "Umumiy", "Kitoblar", "Arxiv", "Mahalliy", "Maxsus"];
+const categories = ["Hammasi", "Ilmiy", "Tibbiyot", "Jurnallar", "Umumiy", "Kitoblar", "Arxiv", "Mahalliy", "Ichki baza", "Maxsus"];
 
 const SourcesSection = () => {
   return (
@@ -165,7 +202,7 @@ const SourcesSection = () => {
         >
           <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary mb-4">
             <Database className="h-4 w-4" />
-            15 ta tekshiruv moduli
+            19 ta tekshiruv moduli
           </div>
           <h2 className="text-3xl md:text-4xl font-bold mb-3">
             1+ milliard hujjatdan tekshiriladi
@@ -228,12 +265,14 @@ const SourcesSection = () => {
           <h3 className="text-xl font-bold mb-2 text-center">Nega bizniki kuchli?</h3>
           <p className="text-sm text-muted-foreground text-center mb-6 max-w-2xl mx-auto">
             Boshqa O'zbek antiplagiat tizimlari asosan rus segmentini tekshiradi.
-            Biz <strong>xalqaro ilmiy bazalarni</strong> ham qo'shdik — bu sizning ishingiz
-            jahon standartlariga mos bo'lishini ta'minlaydi.
+            Biz <strong>xalqaro ilmiy bazalar</strong>, <strong>CyberLeninka to'liq matni</strong>,
+            <strong> tarjima plagiati</strong> (UZ↔RU↔EN) va o'sib boruvchi
+            <strong> ichki hujjat bazasini</strong> ham qo'shdik — bu StrikePlagiarism
+            darajasidagi aniqlikni beradi.
           </p>
           <div className="grid md:grid-cols-3 gap-4 text-sm">
             <div className="rounded-lg bg-background/60 p-4 text-center">
-              <div className="text-2xl font-bold text-primary mb-1">15+</div>
+              <div className="text-2xl font-bold text-primary mb-1">19+</div>
               <div className="text-muted-foreground">Tekshiruv moduli</div>
             </div>
             <div className="rounded-lg bg-background/60 p-4 text-center">
