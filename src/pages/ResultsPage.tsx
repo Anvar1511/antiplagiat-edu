@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileCheck, Download, CheckCircle, ArrowLeft, Award, Send, FileText, Loader2, Wand2, Sparkles, RotateCcw, Check, Copy, ExternalLink, Share2 } from "lucide-react";
+import { FileCheck, Download, CheckCircle, ArrowLeft, Award, Send, FileText, Loader2, Wand2, Sparkles, RotateCcw, Check, Copy, ExternalLink, Share2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
