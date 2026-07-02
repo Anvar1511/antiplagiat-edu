@@ -14,7 +14,7 @@ const studentFeatures = [
 
 const ustozFeatures = [
   "O'quvchi soni × tekshiruvlar soni bo'yicha hisoblanadi",
-  "Oylikda 20% chegirma, yillikda 50% chegirma",
+  "Oylikda 30% chegirma, yillikda 50% chegirma",
   "Har bir tekshiruv uchun BEPUL sertifikat",
   "Plagiat + AI aniqlash",
   "Barcha hujjat turlari uchun",
@@ -111,16 +111,16 @@ const PricingSection = () => {
               <div className="mt-4">
                 <div className="text-sm text-muted-foreground">1 tekshiruv narxi</div>
                 <div className="mt-1 flex items-baseline justify-center gap-2">
-                  <span className="text-4xl font-bold text-primary">13,500</span>
+                  <span className="text-4xl font-bold text-primary">27,000</span>
                   <span className="text-muted-foreground"> so'm</span>
                 </div>
                 <div className="mt-2 text-xs text-muted-foreground">
-                  Umumiy = o'quvchi × tekshiruv × 13,500
+                  Umumiy = o'quvchi × tekshiruv × 27,000
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                 <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                  Oylik: −20%
+                  Oylik: −30%
                 </span>
                 <span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
                   Yillik: −50%
