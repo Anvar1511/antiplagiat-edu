@@ -878,6 +878,8 @@ const CheckPage = () => {
           historyId: data.historyId,
           originalityPercent: data.originalityPercent,
           plagiarismPercent: data.plagiarismPercent,
+          sc1: data.sc1,
+          sc2: data.sc2,
           aiPercent: data.aiPercent,
           summary: data.summary,
           wordCount: data.wordCount,
