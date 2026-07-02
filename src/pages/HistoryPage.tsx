@@ -465,12 +465,11 @@ const HistoryPage = () => {
               </div>
 
               {/* Statistika grid */}
-              <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="mb-6 grid grid-cols-3 gap-3 sm:grid-cols-3">
                 {[
                   { label: "Tekshiruvlar", value: stats.totalChecks, icon: FileText, color: "text-sky-600" },
                   { label: "O'rtacha originallik", value: `${stats.avgOrig}%`, icon: TrendingUp, color: "text-emerald-600" },
                   { label: "O'rtacha AI", value: `${stats.avgAi}%`, icon: Bot, color: "text-rose-600" },
-                  { label: "Humanize", value: stats.totalHumanizes, icon: Wand2, color: "text-purple-600" },
                 ].map((s) => (
                   <div key={s.label} className="rounded-xl border border-border bg-card p-3 text-center">
                     <s.icon className={`mx-auto mb-1 h-4 w-4 ${s.color}`} />
