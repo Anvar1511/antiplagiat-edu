@@ -463,6 +463,12 @@ export type Database = {
           subscription_tier: string | null
           updated_at: string
           user_id: string
+          ustoz_checks_per_student: number | null
+          ustoz_expires_at: string | null
+          ustoz_period: string | null
+          ustoz_students: number | null
+          ustoz_total_limit: number | null
+          ustoz_used: number
         }
         Insert: {
           bonus_balance?: number
@@ -486,6 +492,12 @@ export type Database = {
           subscription_tier?: string | null
           updated_at?: string
           user_id: string
+          ustoz_checks_per_student?: number | null
+          ustoz_expires_at?: string | null
+          ustoz_period?: string | null
+          ustoz_students?: number | null
+          ustoz_total_limit?: number | null
+          ustoz_used?: number
         }
         Update: {
           bonus_balance?: number
@@ -509,6 +521,12 @@ export type Database = {
           subscription_tier?: string | null
           updated_at?: string
           user_id?: string
+          ustoz_checks_per_student?: number | null
+          ustoz_expires_at?: string | null
+          ustoz_period?: string | null
+          ustoz_students?: number | null
+          ustoz_total_limit?: number | null
+          ustoz_used?: number
         }
         Relationships: []
       }
@@ -685,6 +703,15 @@ export type Database = {
       }
       activate_subscription: {
         Args: { _days?: number; _tier: string; _user_id: string }
+        Returns: undefined
+      }
+      activate_ustoz_subscription: {
+        Args: {
+          _checks: number
+          _period: string
+          _students: number
+          _user_id: string
+        }
         Returns: undefined
       }
       add_bonus: {
