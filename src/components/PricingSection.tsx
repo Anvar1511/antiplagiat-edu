@@ -13,12 +13,11 @@ const studentFeatures = [
 ];
 
 const ustozFeatures = [
-  "O'quvchi soni × tekshiruvlar soni bo'yicha hisoblanadi",
-  "Oylikda 30% chegirma, yillikda 50% chegirma",
-  "Har bir tekshiruv uchun BEPUL sertifikat",
-  "Plagiat + AI aniqlash",
-  "Barcha hujjat turlari uchun",
-  "To'lov faqat Payme orqali",
+  "O'quvchi × tekshiruv soni bo'yicha moslashuvchan narx",
+  "Har bir tekshiruv uchun BEPUL rasmiy sertifikat",
+  "Plagiat + AI aniqlash — bir tarifda",
+  "Barcha hujjat turlari (Word, PDF, matn)",
+  "Xavfsiz to'lov — Payme orqali",
 ];
 
 const humanizerSingleFeatures = [
@@ -106,25 +105,53 @@ const PricingSection = () => {
               </div>
               <h3 className="text-lg font-semibold">Ustozlar uchun tarif</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                O'quvchi va tekshiruv sonini o'zingiz tanlaysiz
+                Moslashuvchan narx — o'quvchi va tekshiruv sonini o'zingiz tanlaysiz
               </p>
-              <div className="mt-4">
-                <div className="text-sm text-muted-foreground">1 tekshiruv narxi</div>
-                <div className="mt-1 flex items-baseline justify-center gap-2">
-                  <span className="text-4xl font-bold text-primary">27,000</span>
-                  <span className="text-muted-foreground"> so'm</span>
+
+              <div className="mt-5 rounded-xl border border-primary/20 bg-background/60 p-4">
+                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Misol: 10 o'quvchi × 1 tekshiruv
                 </div>
-                <div className="mt-2 text-xs text-muted-foreground">
-                  Umumiy = o'quvchi × tekshiruv × 27,000
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <div className="rounded-lg bg-primary/10 p-3 text-left">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-primary">Oylik</span>
+                      <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">
+                        −30%
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-baseline gap-1">
+                      <span className="text-2xl font-extrabold text-primary">189 000</span>
+                      <span className="text-[11px] text-muted-foreground">so'm/oy</span>
+                    </div>
+                    <div className="mt-1 text-[10px] text-muted-foreground line-through">
+                      270 000 so'm
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-amber-500/10 p-3 text-left ring-1 ring-amber-500/30">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                        Yillik
+                      </span>
+                      <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        −50%
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-baseline gap-1">
+                      <span className="text-2xl font-extrabold text-amber-600 dark:text-amber-400">
+                        1 620 000
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">so'm/yil</span>
+                    </div>
+                    <div className="mt-1 text-[10px] text-muted-foreground">
+                      ~135 000 so'm/oy
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                  Oylik: −30%
-                </span>
-                <span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
-                  Yillik: −50%
-                </span>
+                <div className="mt-3 text-[11px] text-muted-foreground">
+                  1 tekshiruv — <span className="font-semibold text-foreground">27 000 so'm</span>.
+                  Umumiy = o'quvchi × tekshiruv × 27 000
+                </div>
               </div>
             </div>
             <ul className="mb-6 flex-1 space-y-3">
