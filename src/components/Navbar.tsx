@@ -48,12 +48,14 @@ const Navbar = () => {
           <Link to="/check">
             <Button size="sm">Tekshirish</Button>
           </Link>
+          {/* Humanizer vaqtincha yashirilgan
           <Link to="/humanize">
             <Button size="sm" variant="outline" className="gap-1.5">
               <Wand2 className="h-3.5 w-3.5" />
               Humanizer
             </Button>
           </Link>
+          */}
           {user && (
             <Link to="/invite">
               <Button
@@ -122,12 +124,14 @@ const Navbar = () => {
             <Link to="/check" onClick={() => setOpen(false)}>
               <Button className="w-full" size="sm">Tekshirish</Button>
             </Link>
+            {/* Humanizer vaqtincha yashirilgan
             <Link to="/humanize" onClick={() => setOpen(false)}>
               <Button variant="outline" className="w-full gap-1.5" size="sm">
                 <Wand2 className="h-3.5 w-3.5" />
                 Humanizer
               </Button>
             </Link>
+            */}
             {user ? (
               <>
                 <Link to="/invite" onClick={() => setOpen(false)}>

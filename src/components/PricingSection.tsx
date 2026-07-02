@@ -172,7 +172,9 @@ const PricingSection = () => {
           </p>
         </motion.div>
 
-        {/* Humanizer Plans */}
+        {/* Humanizer Plans — vaqtincha yashirilgan (kerak bo'lsa ochamiz) */}
+        {false && (
+        <>
         <div className="mt-20 mb-10 text-center">
           <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
             <Wand2 className="h-3.5 w-3.5" />
@@ -261,6 +263,8 @@ const PricingSection = () => {
             </Link>
           </motion.div>
         </div>
+        </>
+        )}
       </div>
     </section>
   );
