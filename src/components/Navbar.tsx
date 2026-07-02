@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Menu, X, User, LogOut, ShieldCheck, Wand2, Gift } from "lucide-react";
+import { Menu, X, User, LogOut, ShieldCheck, Wand2, Gift, Building2 } from "lucide-react";
 import logo from "@/assets/logo-full.png";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -86,6 +86,12 @@ const Navbar = () => {
                   <Link to="/invite" className="flex items-center gap-2">
                     <Gift className="h-4 w-4 text-amber-600" />
                     Taklif qilish (+5,000)
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/university" className="flex items-center gap-2">
+                    <Building2 className="h-4 w-4 text-primary" />
+                    Universitet kabineti
                   </Link>
                 </DropdownMenuItem>
                 {isAdmin && (

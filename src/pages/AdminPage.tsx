@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck, ExternalLink, Eye, Crown, Sparkles, X, Wand2, ReceiptText, CheckCircle2, XCircle, MessageSquare, Trash2 } from "lucide-react";
+import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck, ExternalLink, Eye, Crown, Sparkles, X, Wand2, ReceiptText, CheckCircle2, XCircle, MessageSquare, Trash2, Building2, UserPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -123,7 +123,14 @@ const AdminPage = () => {
   const [receiptAttempts, setReceiptAttempts] = useState<ReceiptAttemptRow[]>([]);
   const [receiptImageUrls, setReceiptImageUrls] = useState<Record<string, string>>({});
   const [receiptStatusFilter, setReceiptStatusFilter] = useState<"pending_admin" | "rejected" | "approved" | "all">("pending_admin");
-  const [tab, setTab] = useState<"stats" | "checks" | "users" | "receipts" | "sms" | "history" | "bonuses" | "pro" | "settings">("stats");
+  const [tab, setTab] = useState<"stats" | "checks" | "users" | "receipts" | "sms" | "history" | "bonuses" | "pro" | "universities" | "settings">("stats");
+  // Universitetlar (Bosqich 3)
+  const [orgs, setOrgs] = useState<Array<{
+    id: string; name: string; student_count: number; check_quota: number;
+    checks_used: number; price: number; status: string; expires_at: string | null; contact_phone: string | null;
+  }>>([]);
+  const [orgForm, setOrgForm] = useState({ name: "", students: "", checksPerStudent: "3", price: "", months: "12", phone: "", person: "" });
+  const [creatingOrg, setCreatingOrg] = useState(false);
   const [bonusTransactions, setBonusTransactions] = useState<Array<{
     id: string; user_id: string; amount: number; kind: string;
     ref_user_id: string | null; description: string | null; created_at: string;
@@ -373,6 +380,76 @@ const AdminPage = () => {
   };
 
   // ⚠️ Foydalanuvchini BUTUNLAY o'chirish — qaytarib bo'lmaydi
+  // ─── Universitetlar (Bosqich 3) ───
+  const loadOrgs = async () => {
+    const { data } = await supabase
+      .from("organizations" as any)
+      .select("id, name, student_count, check_quota, checks_used, price, status, expires_at, contact_phone")
+      .order("created_at", { ascending: false })
+      .limit(500);
+    setOrgs((data as any[]) ?? []);
+  };
+
+  useEffect(() => {
+    if (isAdmin && tab === "universities") loadOrgs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin, tab]);
+
+  const createOrg = async () => {
+    const students = parseInt(orgForm.students.replace(/\D/g, ""), 10);
+    const cps = parseInt(orgForm.checksPerStudent.replace(/\D/g, ""), 10) || 3;
+    const price = parseInt(orgForm.price.replace(/\D/g, ""), 10) || 0;
+    const months = parseInt(orgForm.months.replace(/\D/g, ""), 10) || 12;
+    if (!orgForm.name.trim() || !students || students < 1) {
+      toast({ title: "Xato", description: "Universitet nomi va talabalar sonini kiriting", variant: "destructive" });
+      return;
+    }
+    setCreatingOrg(true);
+    try {
+      const { data, error } = await (supabase.rpc as any)("create_organization", {
+        _name: orgForm.name.trim(),
+        _student_count: students,
+        _checks_per_student: cps,
+        _price: price,
+        _months: months,
+        _contact_phone: orgForm.phone.trim() || null,
+        _contact_person: orgForm.person.trim() || null,
+      });
+      if (error) throw error;
+      const r = data as { ok?: boolean; error?: string; check_quota?: number };
+      if (!r?.ok) {
+        toast({ title: "Xato", description: r?.error || "Yaratilmadi", variant: "destructive" });
+        return;
+      }
+      toast({ title: "✅ Universitet yaratildi", description: `Kvota: ${r.check_quota} ta tekshiruv, ${months} oy` });
+      setOrgForm({ name: "", students: "", checksPerStudent: "3", price: "", months: "12", phone: "", person: "" });
+      loadOrgs();
+    } catch (e) {
+      toast({ title: "Xato", description: e instanceof Error ? e.message : "—", variant: "destructive" });
+    } finally {
+      setCreatingOrg(false);
+    }
+  };
+
+  const setOrgAdmin = async (orgId: string) => {
+    const phone = prompt("Mas'ul xodim (org_admin) telefon raqami:\n(u avval ro'yxatdan o'tgan bo'lishi kerak)", "+998");
+    if (!phone) return;
+    try {
+      const { data, error } = await (supabase.rpc as any)("add_organization_member", {
+        _org_id: orgId, _phone: phone, _role: "org_admin",
+      });
+      if (error) throw error;
+      const r = data as { ok?: boolean; error?: string; hint?: string };
+      if (!r?.ok) {
+        toast({ title: "Xato", description: r?.hint || r?.error || "—", variant: "destructive" });
+        return;
+      }
+      toast({ title: "✅ Mas'ul xodim tayinlandi" });
+    } catch (e) {
+      toast({ title: "Xato", description: e instanceof Error ? e.message : "—", variant: "destructive" });
+    }
+  };
+
   const deleteUserCompletely = async (userId: string, phone: string | null) => {
     const label = phone || userId.slice(0, 8);
     if (!window.confirm(
@@ -976,6 +1053,7 @@ const AdminPage = () => {
               { id: "history", label: "To'lov tarixi", icon: DollarSign, badge: 0 },
               { id: "bonuses", label: "Bonuslar", icon: DollarSign, badge: 0 },
               { id: "pro", label: "Pro buyurtmalar", icon: ShieldCheck, badge: proOrders.filter((o) => o.status === "paid_waiting").length },
+              { id: "universities", label: "Universitetlar", icon: Building2, badge: 0 },
               { id: "sms", label: "SMS loglar", icon: MessageSquare, badge: 0 },
               { id: "settings", label: "Sozlamalar", icon: Settings, badge: 0 },
             ].map((t) => (
@@ -1964,6 +2042,125 @@ const AdminPage = () => {
                       ))}
                   </TableBody>
                 </Table>
+              </div>
+            </div>
+          )}
+
+          {tab === "universities" && (
+            <div className="space-y-6">
+              {/* Yangi universitet yaratish */}
+              <div className="rounded-xl border border-border p-6">
+                <div className="flex items-center gap-2 mb-4">
+                  <Building2 className="h-5 w-5 text-primary" />
+                  <h3 className="font-semibold">Yangi universitet kabineti yaratish</h3>
+                </div>
+                <p className="text-xs text-muted-foreground mb-4">
+                  To'lovga qarab kvota va muddat ochiladi. Kvota = talabalar soni × tekshiruv/talaba.
+                  Masalan 100 talaba × 3 = 300 ta tekshiruv, 12 oy.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="text-xs text-muted-foreground">Universitet nomi *</label>
+                    <input className="w-full mt-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                      value={orgForm.name} onChange={(e) => setOrgForm({ ...orgForm, name: e.target.value })}
+                      placeholder="Termiz davlat universiteti" />
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted-foreground">Mas'ul shaxs F.I.O</label>
+                    <input className="w-full mt-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                      value={orgForm.person} onChange={(e) => setOrgForm({ ...orgForm, person: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted-foreground">Talabalar soni *</label>
+                    <input type="number" className="w-full mt-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                      value={orgForm.students} onChange={(e) => setOrgForm({ ...orgForm, students: e.target.value })}
+                      placeholder="100" />
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted-foreground">1 talabaga tekshiruv</label>
+                    <input type="number" className="w-full mt-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                      value={orgForm.checksPerStudent} onChange={(e) => setOrgForm({ ...orgForm, checksPerStudent: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted-foreground">Shartnoma narxi (so'm)</label>
+                    <input type="number" className="w-full mt-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                      value={orgForm.price} onChange={(e) => setOrgForm({ ...orgForm, price: e.target.value })}
+                      placeholder="4050000" />
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted-foreground">Muddat (oy)</label>
+                    <input type="number" className="w-full mt-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                      value={orgForm.months} onChange={(e) => setOrgForm({ ...orgForm, months: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted-foreground">Telefon</label>
+                    <input className="w-full mt-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                      value={orgForm.phone} onChange={(e) => setOrgForm({ ...orgForm, phone: e.target.value })}
+                      placeholder="+998..." />
+                  </div>
+                </div>
+                {/* Kvota preview */}
+                {orgForm.students && (
+                  <p className="mt-3 text-sm text-primary">
+                    → Kvota: <strong>{(parseInt(orgForm.students.replace(/\D/g, ""), 10) || 0) * (parseInt(orgForm.checksPerStudent.replace(/\D/g, ""), 10) || 3)}</strong> ta tekshiruv,
+                    {" "}{orgForm.months} oy amal qiladi
+                  </p>
+                )}
+                <Button onClick={createOrg} disabled={creatingOrg} className="mt-4 gap-2">
+                  {creatingOrg ? <Loader2 className="h-4 w-4 animate-spin" /> : <Building2 className="h-4 w-4" />}
+                  Universitet yaratish
+                </Button>
+              </div>
+
+              {/* Universitetlar ro'yxati */}
+              <div className="rounded-xl border border-border p-6">
+                <h3 className="font-semibold mb-4">Universitetlar ({orgs.length})</h3>
+                {orgs.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-muted-foreground">Hali universitet yo'q</p>
+                ) : (
+                  <div className="space-y-3">
+                    {orgs.map((o) => {
+                      const remaining = Math.max(0, o.check_quota - o.checks_used);
+                      const expired = o.expires_at && new Date(o.expires_at) <= new Date();
+                      return (
+                        <div key={o.id} className="rounded-lg border border-border p-4">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <p className="font-semibold">{o.name}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {o.student_count} talaba · {o.contact_phone || "—"} ·{" "}
+                                {expired ? <span className="text-destructive">muddati tugagan</span> : `${o.status}`}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-4 text-sm">
+                              <div className="text-center">
+                                <p className="font-bold text-primary">{o.check_quota}</p>
+                                <p className="text-[10px] text-muted-foreground">kvota</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="font-bold text-amber-600">{o.checks_used}</p>
+                                <p className="text-[10px] text-muted-foreground">ishlatildi</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="font-bold text-green-600">{remaining}</p>
+                                <p className="text-[10px] text-muted-foreground">qoldi</p>
+                              </div>
+                              <Button size="sm" variant="outline" onClick={() => setOrgAdmin(o.id)}>
+                                <UserPlus className="h-3 w-3 mr-1" />
+                                Mas'ul
+                              </Button>
+                            </div>
+                          </div>
+                          {o.expires_at && (
+                            <p className="mt-2 text-[11px] text-muted-foreground">
+                              Muddat: {new Date(o.expires_at).toLocaleDateString("uz-UZ")} · Narx: {o.price.toLocaleString("ru-RU")} so'm
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           )}
