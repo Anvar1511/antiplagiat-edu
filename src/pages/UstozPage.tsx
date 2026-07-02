@@ -42,8 +42,10 @@ const UstozPage = () => {
   }, []);
 
   const base = students * checksPer * BASE_PRICE_PER_CHECK;
+  // Oylik: 1 oy uchun, 20% chegirma
   const monthlyPrice = Math.round(base * 0.8);
-  const yearlyPrice = Math.round(base * 0.5);
+  // Yillik: 12 oy uchun, 50% chegirma (oyiga hisoblaganda oylikdan arzon)
+  const yearlyPrice = Math.round(base * 12 * 0.5);
   const price = period === "monthly" ? monthlyPrice : yearlyPrice;
   const totalLimit = useMemo(
     () => students * checksPer * (period === "yearly" ? 12 : 1),
@@ -101,7 +103,7 @@ const UstozPage = () => {
               <Sparkles className="h-3.5 w-3.5" />
               Ustozlar uchun maxsus tarif
             </div>
-            <h1 className="text-3xl font-bold md:text-4xl">Ustoz — kalkulyator tarif</h1>
+            <h1 className="text-3xl font-bold md:text-4xl">Ustozlar uchun tarif</h1>
             <p className="mt-2 text-muted-foreground">
               O'quvchilaringiz soni va har biriga necha marta tekshiruv kerakligini tanlang.
               Narx avtomatik hisoblanadi. Oylik obunada <strong>20%</strong>, yillikda esa
@@ -172,6 +174,9 @@ const UstozPage = () => {
                     <div className="text-sm font-semibold">Oylik — 30 kun</div>
                     <div className="mt-1 text-xs text-muted-foreground">20% chegirma</div>
                     <div className="mt-2 text-lg font-bold">{fmt(monthlyPrice)} so'm</div>
+                    <div className="mt-0.5 text-[11px] text-muted-foreground">
+                      oyiga {fmt(monthlyPrice)} so'm
+                    </div>
                   </button>
                   <button
                     onClick={() => setPeriod("yearly")}
@@ -184,6 +189,9 @@ const UstozPage = () => {
                     <div className="text-sm font-semibold">Yillik — 365 kun</div>
                     <div className="mt-1 text-xs text-muted-foreground">50% chegirma</div>
                     <div className="mt-2 text-lg font-bold">{fmt(yearlyPrice)} so'm</div>
+                    <div className="mt-0.5 text-[11px] text-success">
+                      oyiga atigi {fmt(Math.round(yearlyPrice / 12))} so'm
+                    </div>
                   </button>
                 </div>
               </div>
@@ -199,14 +207,27 @@ const UstozPage = () => {
                     <span className="text-muted-foreground">Asosiy narx (o'quvchi × tekshiruv × 13,500):</span>
                     <span className="font-medium">{fmt(base)} so'm</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">
-                      Chegirma ({period === "monthly" ? "20%" : "50%"}):
-                    </span>
-                    <span className="font-medium text-success">
-                      −{fmt(base - price)} so'm
-                    </span>
-                  </div>
+                  {period === "monthly" ? (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Chegirma (20%):</span>
+                      <span className="font-medium text-success">
+                        −{fmt(base - price)} so'm
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">12 oy uchun (× 12):</span>
+                        <span className="font-medium">{fmt(base * 12)} so'm</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Yillik chegirma (50%):</span>
+                        <span className="font-medium text-success">
+                          −{fmt(base * 12 - price)} so'm
+                        </span>
+                      </div>
+                    </>
+                  )}
                   <div className="flex justify-between border-t border-border pt-2 text-base">
                     <span className="font-semibold">To'lov summasi:</span>
                     <span className="font-bold text-primary">{fmt(price)} so'm</span>
