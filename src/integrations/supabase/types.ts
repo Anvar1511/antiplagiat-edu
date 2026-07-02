@@ -137,6 +137,63 @@ export type Database = {
         }
         Relationships: []
       }
+      commercial_offers: {
+        Row: {
+          checks_per_student: number
+          contact_email: string | null
+          contact_person: string
+          contact_phone: string | null
+          contact_position: string | null
+          created_at: string
+          docx_path: string | null
+          id: string
+          offer_number: string
+          pdf_path: string | null
+          price_per_check: number
+          students_count: number
+          total_price: number
+          university_name: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          checks_per_student?: number
+          contact_email?: string | null
+          contact_person: string
+          contact_phone?: string | null
+          contact_position?: string | null
+          created_at?: string
+          docx_path?: string | null
+          id?: string
+          offer_number: string
+          pdf_path?: string | null
+          price_per_check?: number
+          students_count: number
+          total_price: number
+          university_name: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          checks_per_student?: number
+          contact_email?: string | null
+          contact_person?: string
+          contact_phone?: string | null
+          contact_position?: string | null
+          created_at?: string
+          docx_path?: string | null
+          id?: string
+          offer_number?: string
+          pdf_path?: string | null
+          price_per_check?: number
+          students_count?: number
+          total_price?: number
+          university_name?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       document_fingerprints: {
         Row: {
           check_id: string | null
@@ -816,6 +873,7 @@ export type Database = {
         }[]
       }
       my_referral_stats: { Args: never; Returns: Json }
+      next_offer_number: { Args: never; Returns: string }
       referral_leaderboard: {
         Args: { _limit?: number }
         Returns: {
