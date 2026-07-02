@@ -67,7 +67,22 @@ const CommercialOfferPage = () => {
     totalPrice: totals.total,
   });
 
-  const persistAndNotify = async (offerNumber: string) => {
+  const blobToBase64 = (blob: Blob): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => {
+        const s = String(r.result || "");
+        const i = s.indexOf(",");
+        resolve(i >= 0 ? s.slice(i + 1) : s);
+      };
+      r.onerror = () => reject(r.error);
+      r.readAsDataURL(blob);
+    });
+
+  const persistAndNotify = async (
+    offerNumber: string,
+    file?: { blob: Blob; filename: string; mimeType: string },
+  ) => {
     if (!session?.user) return;
     await supabase.from("commercial_offers").insert({
       user_id: session.user.id,
@@ -98,6 +113,32 @@ const CommercialOfferPage = () => {
           (form.contact_position ? `\nLavozim: ${form.contact_position}` : ""),
       },
     });
+
+    // Fayl bilan Telegram admin botiga yuborish
+    if (file) {
+      try {
+        const contentBase64 = await blobToBase64(file.blob);
+        const caption =
+          `📄 <b>Tijorat taklifi</b> №${offerNumber}\n` +
+          `🏛 ${form.university_name.trim()}\n` +
+          `👤 ${form.contact_person.trim()}` +
+          (form.contact_position ? ` — ${form.contact_position}` : "") +
+          `\n📞 ${form.contact_phone.trim() || "—"}` +
+          (form.contact_email ? `\n✉️ ${form.contact_email.trim()}` : "") +
+          `\n👥 ${form.students_count} × ${form.checks_per_student} tekshiruv` +
+          `\n💰 ${fmtSum(totals.total)} so'm/yil`;
+        await supabase.functions.invoke("notify-offer-file", {
+          body: {
+            filename: file.filename,
+            mimeType: file.mimeType,
+            contentBase64,
+            caption,
+          },
+        });
+      } catch (e) {
+        console.warn("send offer file to bot failed:", e);
+      }
+    }
   };
 
   const handleGenerate = async (kind: "pdf" | "docx") => {
@@ -111,14 +152,21 @@ const CommercialOfferPage = () => {
       const offerNumber = String(numData);
 
       const input = buildInput(offerNumber);
+      let blob: Blob;
+      let filename: string;
+      let mimeType: string;
       if (kind === "pdf") {
-        const blob = generateOfferPDF(input);
-        downloadBlob(blob, `Tijorat_taklifi_${offerNumber}.pdf`);
+        blob = generateOfferPDF(input);
+        filename = `Tijorat_taklifi_${offerNumber}.pdf`;
+        mimeType = "application/pdf";
       } else {
-        const blob = await generateOfferDOCX(input);
-        downloadBlob(blob, `Tijorat_taklifi_${offerNumber}.docx`);
+        blob = await generateOfferDOCX(input);
+        filename = `Tijorat_taklifi_${offerNumber}.docx`;
+        mimeType =
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
       }
-      await persistAndNotify(offerNumber);
+      downloadBlob(blob, filename);
+      await persistAndNotify(offerNumber, { blob, filename, mimeType });
       toast.success("Tayyor! Fayl yuklab olindi.");
     } catch (e: any) {
       console.error(e);
