@@ -104,7 +104,7 @@ const PricingSection = () => {
               <div className="mb-2 inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary/15">
                 <Calculator className="h-5 w-5 text-primary" />
               </div>
-              <h3 className="text-lg font-semibold">Ustoz — kalkulyator tarif</h3>
+              <h3 className="text-lg font-semibold">Ustozlar uchun tarif</h3>
               <p className="mt-1 text-sm text-muted-foreground">
                 O'quvchi va tekshiruv sonini o'zingiz tanlaysiz
               </p>
@@ -136,7 +136,7 @@ const PricingSection = () => {
               ))}
             </ul>
             <Link to="/ustoz">
-              <Button className="w-full">Kalkulyatorni ochish</Button>
+              <Button className="w-full">Tarifni tanlash</Button>
             </Link>
           </motion.div>
         </div>
