@@ -1127,6 +1127,10 @@ export const generateDetailedReport = async (
     }
 
     // ─── Yakuniy umumiy hisobot xulosasi ────────────────
+    // MUHIM: XULOSA cover bilan AYNAN bir xil raqamlarni ko'rsatadi.
+    // Ikki alohida juftlik (har biri 100%): Plagiat↔Originallik va
+    // AI↔Inson. Avval 4 kategoriyali (plag/ai/sus/ok) hisob bor edi —
+    // u cover bilan mos kelmasdi va foydalanuvchini chalg'itardi.
     newPage();
     doc.setFont("helvetica", "bold");
     doc.setFontSize(14);
@@ -1134,45 +1138,58 @@ export const generateDetailedReport = async (
     doc.text("XULOSA — TEKSHIRUV YAKUNI", MX, y + 5);
     y += 12;
 
-    let plagCnt = 0, aiCnt = 0, susCnt = 0, okCnt = 0;
-    for (const p of paragraphs) {
-      for (const s of p.sentences) {
-        if (s.category === "plag") plagCnt++;
-        else if (s.category === "ai") aiCnt++;
-        else if (s.category === "sus") susCnt++;
-        else okCnt++;
-      }
-    }
-    const total = plagCnt + aiCnt + susCnt + okCnt || 1;
-    const pct = (n: number) => ((n / total) * 100).toFixed(1) + "%";
+    const totalSent = paragraphs.reduce((s, p) => s + p.sentences.length, 0) || 1;
+    const plagP = Math.max(0, Math.min(100, data.plagiarismPercent));
+    const origP = Math.max(0, Math.min(100, 100 - plagP));
+    const aiP = Math.max(0, Math.min(100, data.aiPercent));
+    const humanP = Math.max(0, Math.min(100, 100 - aiP));
+    const estSent = (p: number) => Math.round((p / 100) * totalSent);
 
-    const summaryItems: Array<[string, string, string, [number, number, number]]> = [
-      ["Aniq ko'chirma jumlalar", `${plagCnt}`, pct(plagCnt), RED_TEXT],
-      ["AI tomonidan yozilgan", `${aiCnt}`, pct(aiCnt), YEL_TEXT],
-      ["Shubxali", `${susCnt}`, pct(susCnt), SUS_TEXT],
-      ["Original", `${okCnt}`, pct(okCnt), GREEN],
-    ];
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    for (const [label, count, pctTxt, color] of summaryItems) {
-      doc.setFillColor(250, 251, 253);
-      doc.rect(MX, y, CW, 11, "F");
-      doc.setTextColor(...TEXT);
-      doc.text(label, MX + 4, y + 7);
+    const drawPair = (
+      title: string,
+      rows: Array<[string, number, [number, number, number]]>,
+    ) => {
       doc.setFont("helvetica", "bold");
-      doc.setTextColor(...color);
-      doc.text(count + " ta jumla", MX + CW * 0.55, y + 7);
-      doc.text(pctTxt, W - MX - 4, y + 7, { align: "right" });
-      doc.setFont("helvetica", "normal");
-      y += 13;
-    }
-    y += 4;
+      doc.setFontSize(9);
+      doc.setTextColor(...MUTED);
+      doc.text(title, MX, y);
+      y += 4;
+      for (const [label, pctVal, color] of rows) {
+        doc.setFillColor(250, 251, 253);
+        doc.rect(MX, y, CW, 11, "F");
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        doc.setTextColor(...TEXT);
+        doc.text(label, MX + 4, y + 7);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(...color);
+        doc.text(`~${estSent(pctVal)} ta jumla`, MX + CW * 0.55, y + 7);
+        doc.text(`${pctVal.toFixed(2)}%`, W - MX - 4, y + 7, { align: "right" });
+        y += 13;
+      }
+      y += 5;
+    };
+
+    // 1-juftlik: Plagiat tekshiruvi
+    drawPair("PLAGIAT TEKSHIRUVI", [
+      ["Plagiat (manbadan ko'chirma)", plagP, RED_TEXT],
+      ["Originallik (mustaqil yozilgan)", origP, GREEN],
+    ]);
+    // 2-juftlik: AI tekshiruvi (alohida)
+    drawPair("AI TEKSHIRUVI (plagiat'dan alohida)", [
+      ["AI tomonidan yozilgan", aiP, YEL_TEXT],
+      ["Inson qoli bilan yozilgan", humanP, NAVY],
+    ]);
+
     doc.setFontSize(8);
     doc.setTextColor(...MUTED);
-    doc.text(
-      `Jami: ${total} ta jumla tahlil qilindi. Hujjat to'liq ko'rib chiqildi.`,
-      MX, y + 4,
-    );
+    const noteLines = doc.splitTextToSize(
+      `Jami ${totalSent} ta jumla to'liq tahlil qilindi. Har juftlik alohida o'lchov: ` +
+      `Plagiat + Originallik = 100%, AI + Inson qoli = 100%. Bu raqamlar hisobot ` +
+      `muqovasidagi ko'rsatkichlar bilan aynan bir xil.`,
+      CW,
+    ) as string[];
+    doc.text(noteLines, MX, y + 2);
   }
 
   const filename = `hisobot-${data.reportId}.pdf`;
