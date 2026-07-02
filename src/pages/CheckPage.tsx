@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
+import CheckingProgress from "@/components/CheckingProgress";
 import { supabase } from "@/integrations/supabase/client";
 import { useTestMode } from "@/hooks/useTestMode";
 import { useAuth } from "@/contexts/AuthContext";
@@ -136,6 +137,9 @@ const CheckPage = () => {
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [checking, setChecking] = useState(false);
+  // Tekshiruv tugagach natija state'i shu yerga yoziladi — premium progress
+  // overlay 100% ga yetkazib, keyin /results ga o'tadi.
+  const [resultState, setResultState] = useState<Record<string, unknown> | null>(null);
   const [receiptVerified, setReceiptVerified] = useState(false);
   const [paidChecks, setPaidChecks] = useState<number>(0);
   const [bonusBalance, setBonusBalance] = useState<number>(0);
@@ -868,8 +872,9 @@ const CheckPage = () => {
       setReceipt(null);
       setReceiptPreview(null);
 
-      navigate("/results", {
-        state: {
+      // Natijani saqlaymiz — progress overlay 100% ga yetkazib, /results ga o'tadi.
+      // (navigate to'g'ridan-to'g'ri emas — chiroyli yakuniy animatsiya uchun)
+      setResultState({
           fileName: sourceFileName,
           docType,
           authorName: authorName.trim() || undefined,
@@ -895,7 +900,6 @@ const CheckPage = () => {
           aiSentenceScores: data.aiSentenceScores,
           citationAnalysis: data.citationAnalysis,
           translationPlagiarism: data.translationPlagiarism,
-        },
       });
     } catch (e) {
       console.error("Check error:", e);
@@ -914,6 +918,19 @@ const CheckPage = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
+      {/* Premium tekshiruv jarayoni overlay'i */}
+      <AnimatePresence>
+        {(checking || resultState) && (
+          <CheckingProgress
+            fileName={inputMode === "text" ? "Qo'yilgan matn" : file?.name}
+            docTypeLabel={docTypes.find((d) => d.id === docType)?.label}
+            ready={!!resultState}
+            onComplete={() => {
+              if (resultState) navigate("/results", { state: resultState });
+            }}
+          />
+        )}
+      </AnimatePresence>
       <SEO
         title="Plagiat va AI tekshirish — fayl yuklang | antiplagiat-edu.uz"
         description="PDF yoki DOCX faylni yuklang va 2 daqiqada plagiat foizi, AI matn aniqlash hamda rasmiy QR-sertifikatni oling."

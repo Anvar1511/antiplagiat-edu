@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileCheck, Download, CheckCircle, ArrowLeft, Award, Send, FileText, Loader2, Wand2, Sparkles, RotateCcw, Check, Copy, ExternalLink, Share2, AlertTriangle } from "lucide-react";
+import { FileCheck, Download, CheckCircle, ArrowLeft, Award, Send, FileText, Loader2, Wand2, Sparkles, RotateCcw, Check, Copy, ExternalLink, Share2, AlertTriangle, ShieldCheck, Brain, Globe, Layers, Hash, Sigma, ScanText, User, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import ScoreRing from "@/components/ScoreRing";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { generateCertificate, getDocTypeLabel, extractTopicFromFileName } from "@/lib/generateCertificate";
@@ -237,6 +238,14 @@ const ResultsPage = () => {
   };
 
   const risk = getRiskLevel(originalityPercent);
+
+  const humanPercent = Math.max(0, 100 - aiPercent);
+  const verdict =
+    originalityPercent >= 70
+      ? { label: "Tekshiruvdan o'tdi", icon: ShieldCheck, cls: "border-success/30 bg-success/10 text-success" }
+      : originalityPercent >= 50
+        ? { label: "Ko'rib chiqish tavsiya etiladi", icon: AlertTriangle, cls: "border-warning/30 bg-warning/10 text-warning" }
+        : { label: "Yuqori plagiat darajasi", icon: AlertTriangle, cls: "border-destructive/30 bg-destructive/10 text-destructive" };
 
   const handleGenerateCert = async () => {
     if (!authorName.trim()) return;
@@ -699,57 +708,128 @@ const ResultsPage = () => {
       <main className="flex-1 py-12">
         <div className="container max-w-3xl">
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-            {/* Sodda HEADER */}
-            <div className="mb-8 text-center">
-              <div className="mb-3 inline-flex rounded-full bg-success/10 p-3">
-                <FileCheck className="h-8 w-8 text-success" />
+            {/* ══ AKADEMIK HISOBOT SARLAVHASI ══ */}
+            <div className="mb-6 overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-slate-50 to-blue-50/40 dark:from-slate-900 dark:to-blue-950/20">
+              <div className="h-1 w-full bg-gradient-to-r from-blue-500 via-indigo-500 to-sky-400" />
+              <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                    <FileCheck className="h-6 w-6 text-primary" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Tekshiruv hisoboti</p>
+                    <h1 className="truncate text-lg font-bold sm:text-xl">{topic || state?.fileName || "Hujjat"}</h1>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      {authorName && <span className="inline-flex items-center gap-1"><User className="h-3 w-3" />{authorName}</span>}
+                      <span className="inline-flex items-center gap-1"><FileText className="h-3 w-3" />{docTypeLabel}</span>
+                      <span className="inline-flex items-center gap-1"><Calendar className="h-3 w-3" />{new Date().toLocaleDateString("uz-UZ")}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className={`inline-flex shrink-0 items-center gap-2 self-start rounded-xl border px-3.5 py-2 text-sm font-semibold sm:self-center ${verdict.cls}`}>
+                  <verdict.icon className="h-4 w-4" />
+                  {verdict.label}
+                </div>
               </div>
-              <h1 className="mb-1 text-2xl font-bold">Tekshiruv yakunlandi</h1>
-              <p className="text-sm text-muted-foreground">{state?.fileName || "document.docx"}</p>
-              <p className="text-xs text-muted-foreground mt-1">{docTypeLabel} · {wordCount.toLocaleString("ru-RU")} so'z</p>
             </div>
 
-            {/* ASOSIY NATIJALAR — 2 ta alohida juftlik */}
-            <div className="mb-6 grid gap-4 sm:grid-cols-2">
+            {/* ══ ASOSIY KO'RSATKICHLAR — progress ringlar ══ */}
+            <div className="mb-6 grid gap-4 lg:grid-cols-2">
+              {/* Plagiat ↔ Originallik */}
               <div className="rounded-2xl border border-border bg-card p-5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">📄 Plagiat tekshiruvi</p>
-                <div className="flex items-end justify-between gap-2">
-                  <div>
-                    <p className="text-xs text-muted-foreground">Plagiat</p>
-                    <p className="text-3xl font-bold text-destructive">{plagiarismPercent}%</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-muted-foreground">Originallik</p>
-                    <p className="text-3xl font-bold text-primary">{originalityPercent}%</p>
+                <div className="mb-4 flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10"><Layers className="h-4 w-4 text-primary" /></div>
+                  <p className="text-sm font-semibold">Plagiat tekshiruvi</p>
+                </div>
+                <div className="flex items-center gap-5">
+                  <ScoreRing
+                    value={originalityPercent}
+                    gradientId="ringOrig"
+                    from="#22c55e" to="#0ea5e9"
+                    caption="Originallik"
+                    valueClassName="text-emerald-600 dark:text-emerald-400"
+                  />
+                  <div className="flex-1 space-y-2.5">
+                    <div className="flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-2 dark:bg-emerald-500/10">
+                      <span className="text-xs text-muted-foreground">Originallik</span>
+                      <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{originalityPercent}%</span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg bg-red-50 px-3 py-2 dark:bg-red-500/10">
+                      <span className="text-xs text-muted-foreground">Plagiat</span>
+                      <span className="text-sm font-bold text-red-600 dark:text-red-400">{plagiarismPercent}%</span>
+                    </div>
+                    {(state?.sc1 != null || state?.sc2 != null) && (
+                      <div className="flex gap-2 pt-0.5">
+                        <div className="flex-1 rounded-lg bg-muted/40 px-2 py-1.5 text-center">
+                          <p className="text-[10px] text-muted-foreground">SC1</p>
+                          <p className="text-xs font-bold">{(state?.sc1 ?? 0).toFixed(1)}%</p>
+                        </div>
+                        <div className="flex-1 rounded-lg bg-muted/40 px-2 py-1.5 text-center">
+                          <p className="text-[10px] text-muted-foreground">SC2</p>
+                          <p className="text-xs font-bold">{(state?.sc2 ?? 0).toFixed(1)}%</p>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
-                {/* SC1/SC2 koeffitsiyentlar (StrikePlagiarism uslubi) */}
-                {(state?.sc1 != null || state?.sc2 != null) && (
-                  <div className="mt-3 flex gap-2 border-t border-border pt-3">
-                    <div className="flex-1 rounded-lg bg-muted/40 px-2 py-1.5 text-center">
-                      <p className="text-[10px] text-muted-foreground">SC1 (5+ so'z)</p>
-                      <p className="text-sm font-bold">{(state?.sc1 ?? 0).toFixed(1)}%</p>
-                    </div>
-                    <div className="flex-1 rounded-lg bg-muted/40 px-2 py-1.5 text-center">
-                      <p className="text-[10px] text-muted-foreground">SC2 (25+ so'z)</p>
-                      <p className="text-sm font-bold">{(state?.sc2 ?? 0).toFixed(1)}%</p>
-                    </div>
-                  </div>
-                )}
               </div>
+
+              {/* AI ↔ Inson */}
               <div className="rounded-2xl border border-border bg-card p-5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">🤖 AI tekshiruvi (alohida)</p>
-                <div className="flex items-end justify-between gap-2">
-                  <div>
-                    <p className="text-xs text-muted-foreground">AI yozgan</p>
-                    <p className="text-3xl font-bold text-amber-600 dark:text-amber-400">{aiPercent}%</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-muted-foreground">Inson qoli</p>
-                    <p className="text-3xl font-bold text-blue-600 dark:text-blue-400">{Math.max(0, 100 - aiPercent)}%</p>
+                <div className="mb-4 flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10"><Brain className="h-4 w-4 text-amber-600 dark:text-amber-400" /></div>
+                  <p className="text-sm font-semibold">AI tekshiruvi <span className="font-normal text-muted-foreground">(alohida)</span></p>
+                </div>
+                <div className="flex items-center gap-5">
+                  <ScoreRing
+                    value={humanPercent}
+                    gradientId="ringHuman"
+                    from="#6366f1" to="#38bdf8"
+                    caption="Inson qoli"
+                    valueClassName="text-blue-600 dark:text-blue-400"
+                  />
+                  <div className="flex-1 space-y-2.5">
+                    <div className="flex items-center justify-between rounded-lg bg-blue-50 px-3 py-2 dark:bg-blue-500/10">
+                      <span className="text-xs text-muted-foreground">Inson qoli</span>
+                      <span className="text-sm font-bold text-blue-600 dark:text-blue-400">{humanPercent}%</span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg bg-amber-50 px-3 py-2 dark:bg-amber-500/10">
+                      <span className="text-xs text-muted-foreground">AI yozgan</span>
+                      <span className="text-sm font-bold text-amber-600 dark:text-amber-400">{aiPercent}%</span>
+                    </div>
+                    <p className="pt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                      AI foizi plagiat foiziga <strong>qo'shilmaydi</strong> — bu mustaqil ko'rsatkich.
+                    </p>
                   </div>
                 </div>
-                {/* ⭐ Ishonch zonasi — vizual bar va talqin */}
+              </div>
+            </div>
+
+            {/* ══ TEKSHIRUV STATISTIKASI ══ */}
+            <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                { icon: Hash, label: "So'zlar", value: wordCount.toLocaleString("ru-RU") },
+                { icon: ScanText, label: "Jumlalar", value: (sentencesAnalyzed || 0).toLocaleString("ru-RU") },
+                { icon: Globe, label: "Manbalar", value: (sourcesChecked || 0).toLocaleString("ru-RU") },
+                { icon: Sigma, label: "Modullar", value: (databasesUsed.length || 19).toString() },
+              ].map((s, i) => (
+                <div key={i} className="rounded-xl border border-border bg-card p-3.5">
+                  <div className="mb-1.5 flex h-7 w-7 items-center justify-center rounded-lg bg-muted">
+                    <s.icon className="h-3.5 w-3.5 text-muted-foreground" />
+                  </div>
+                  <p className="text-lg font-bold tabular-nums">{s.value}</p>
+                  <p className="text-[11px] text-muted-foreground">{s.label}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* ══ AI ISHONCH ZONASI ══ */}
+            <div className="mb-6 rounded-2xl border border-border bg-card p-5">
+              <div className="mb-3 flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500/10"><Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" /></div>
+                <p className="text-sm font-semibold">AI ishonch darajasi</p>
+              </div>
+              {/* ⭐ Ishonch zonasi — vizual bar va talqin */}
                 {(() => {
                   const zones = [
                     { label: "Inson", range: "0–20%", meaning: "Deyarli aniq inson tomonidan yozilgan", bg: "bg-green-500", textCls: "text-green-700 dark:text-green-300", bgLight: "bg-green-50 dark:bg-green-500/10" },
@@ -792,7 +872,6 @@ const ResultsPage = () => {
                     </div>
                   );
                 })()}
-              </div>
             </div>
 
             {/* ASOSIY HARAKATLAR — 2 ta tugma */}
