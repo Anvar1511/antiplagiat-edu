@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import SEO from "@/components/SEO";
 
 const OrganizationPage = () => {
   const [loading, setLoading] = useState(false);
@@ -50,6 +51,11 @@ const OrganizationPage = () => {
 
   return (
     <main className="container max-w-2xl py-12">
+      <SEO
+        title="Universitet va tashkilotlar uchun antiplagiat — antiplagiat-edu.uz"
+        description="OTM, universitet va o'quv markazlari uchun korporativ antiplagiat va AI matn tekshirish. Cheksiz hisoblar, ulgurji tariflar, hisobotlar va shartnoma asosida ishlash."
+        path="/organization"
+      />
       <Link
         to="/"
         className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
