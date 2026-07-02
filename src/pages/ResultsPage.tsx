@@ -45,6 +45,8 @@ const ResultsPage = () => {
     historyId?: string;
     originalityPercent?: number;
     plagiarismPercent?: number;
+    sc1?: number;
+    sc2?: number;
     aiPercent?: number;
     summary?: string;
     wordCount?: number;
@@ -171,6 +173,8 @@ const ResultsPage = () => {
           reportId: state.historyId!,
           originalityPercent,
           plagiarismPercent,
+          sc1: state?.sc1,
+          sc2: state?.sc2,
           aiPercent,
           citationPercent: state?.citationAnalysis?.percent,
           citationCount:
@@ -438,6 +442,8 @@ const ResultsPage = () => {
         reportId,
         originalityPercent,
         plagiarismPercent,
+        sc1: state?.sc1,
+        sc2: state?.sc2,
         aiPercent,
         citationPercent: state?.citationAnalysis?.percent,
         citationCount:
@@ -704,6 +710,19 @@ const ResultsPage = () => {
                     <p className="text-3xl font-bold text-primary">{originalityPercent}%</p>
                   </div>
                 </div>
+                {/* SC1/SC2 koeffitsiyentlar (StrikePlagiarism uslubi) */}
+                {(state?.sc1 != null || state?.sc2 != null) && (
+                  <div className="mt-3 flex gap-2 border-t border-border pt-3">
+                    <div className="flex-1 rounded-lg bg-muted/40 px-2 py-1.5 text-center">
+                      <p className="text-[10px] text-muted-foreground">SC1 (5+ so'z)</p>
+                      <p className="text-sm font-bold">{(state?.sc1 ?? 0).toFixed(1)}%</p>
+                    </div>
+                    <div className="flex-1 rounded-lg bg-muted/40 px-2 py-1.5 text-center">
+                      <p className="text-[10px] text-muted-foreground">SC2 (25+ so'z)</p>
+                      <p className="text-sm font-bold">{(state?.sc2 ?? 0).toFixed(1)}%</p>
+                    </div>
+                  </div>
+                )}
               </div>
               <div className="rounded-2xl border border-border bg-card p-5">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">🤖 AI tekshiruvi (alohida)</p>

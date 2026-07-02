@@ -14,6 +14,8 @@ export interface DetailedReportData {
   reportId: string;
   originalityPercent: number;
   plagiarismPercent: number;
+  sc1?: number;  // StrikePlagiarism-uslubidagi 5-so'zli o'xshashlik koeffitsiyenti
+  sc2?: number;  // 25-so'zli aniq ko'chirma koeffitsiyenti
   aiPercent: number;
   citationPercent?: number;  // iqtibos keltirishlar ulushi (detectCitations'dan)
   citationCount?: number;    // topilgan iqtiboslar soni (quoted + refs + apa)
@@ -411,6 +413,47 @@ export const generateDetailedReport = async (
   drawKpi(MX + kpiW * 2, kpiW, "AI YOZGAN", `${data.aiPercent.toFixed(2)}%`, ORANGE);
   drawKpi(MX + kpiW * 3, kpiW, "INSON QOLI", `${humanPct.toFixed(2)}%`, NAVY);
   y += kpiH + 6;
+
+  // ─── SC1 / SC2 KOEFFITSIYENTLAR (StrikePlagiarism uslubi) ───
+  // Universitetlar bu formatga o'rgangan — hisobot ularga tanish ko'rinadi.
+  if (data.sc1 != null || data.sc2 != null) {
+    const sc1 = Number(data.sc1 ?? 0);
+    const sc2 = Number(data.sc2 ?? 0);
+    const boxH = 13;
+    const boxW = (CW - 4) / 2;
+    // SC1 quti
+    doc.setFillColor(248, 249, 251);
+    doc.setDrawColor(...BORDER);
+    doc.setLineWidth(0.2);
+    doc.roundedRect(MX, y, boxW, boxH, 1.5, 1.5, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.setTextColor(...MUTED);
+    doc.text("O'XSHASHLIK KOEFFITSIYENTI 1 (SC1)", MX + 3, y + 4);
+    doc.setFontSize(13);
+    doc.setTextColor(...NAVY_DARK);
+    doc.text(`${sc1.toFixed(1)}%`, MX + 3, y + 10.5);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6);
+    doc.setTextColor(...MUTED);
+    doc.text("5+ so'zli mos iboralar ulushi", MX + 28, y + 10.5);
+    // SC2 quti
+    const sc2X = MX + boxW + 4;
+    doc.setFillColor(248, 249, 251);
+    doc.roundedRect(sc2X, y, boxW, boxH, 1.5, 1.5, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.setTextColor(...MUTED);
+    doc.text("O'XSHASHLIK KOEFFITSIYENTI 2 (SC2)", sc2X + 3, y + 4);
+    doc.setFontSize(13);
+    doc.setTextColor(...(sc2 >= 5 ? RED_TEXT : NAVY_DARK));
+    doc.text(`${sc2.toFixed(1)}%`, sc2X + 3, y + 10.5);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6);
+    doc.setTextColor(...MUTED);
+    doc.text("25+ so'zli aniq ko'chirma", sc2X + 28, y + 10.5);
+    y += boxH + 6;
+  }
 
   // ─── AI ISHONCH ZONASI — vizual baholash ─────────────────────
   // Foydalanuvchi AI ballini xulosa sifatida emas, ishonch zonasi
