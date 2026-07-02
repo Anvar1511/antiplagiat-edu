@@ -523,7 +523,8 @@ const HistoryPage = () => {
                 )}
               </div>
 
-              {/* Humanizer obuna banneri */}
+              {/* Humanizer obuna banneri — vaqtincha yashirilgan */}
+              {false && (
               <div className={`mb-6 rounded-2xl border-2 p-5 ${humActive ? "border-purple-400/50 bg-purple-500/5" : "border-border bg-secondary/30"}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3">
@@ -567,6 +568,7 @@ const HistoryPage = () => {
                   </Link>
                 )}
               </div>
+              )}
 
               {/* ── Bonus va Referal ── */}
               <div className="mb-6 rounded-2xl border-2 border-amber-400/50 bg-gradient-to-br from-amber-50 to-orange-50 p-5 dark:from-amber-500/10 dark:to-orange-500/10">
@@ -611,6 +613,7 @@ const HistoryPage = () => {
                     🔍 1 ta tekshiruv
                     <div className="text-xs text-muted-foreground">−27,000 so'm</div>
                   </button>
+                  {/* Humanize bonus tugmasi — vaqtincha yashirilgan
                   <button
                     disabled={bonusBalance < 5000 || spending}
                     onClick={() => spendBonus("humanize")}
@@ -619,6 +622,7 @@ const HistoryPage = () => {
                     🪄 1 ta humanize
                     <div className="text-xs text-muted-foreground">−5,000 so'm</div>
                   </button>
+                  */}
                 </div>
 
                 {/* Referal havola */}
@@ -740,6 +744,7 @@ const HistoryPage = () => {
                 >
                   Tekshiruvlar ({visibleChecks.length})
                 </button>
+                {/* Humanize tab — vaqtincha yashirilgan
                 <button
                   onClick={() => setSection("humanize")}
                   className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
@@ -748,6 +753,7 @@ const HistoryPage = () => {
                 >
                   Humanize ({humanizes.length})
                 </button>
+                */}
               </div>
 
               {section === "checks" && (
