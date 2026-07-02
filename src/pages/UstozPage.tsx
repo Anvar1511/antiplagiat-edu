@@ -106,7 +106,7 @@ const UstozPage = () => {
             <h1 className="text-3xl font-bold md:text-4xl">Ustozlar uchun tarif</h1>
             <p className="mt-2 text-muted-foreground">
               O'quvchilaringiz soni va har biriga necha marta tekshiruv kerakligini tanlang.
-              Narx avtomatik hisoblanadi. Oylik obunada <strong>20%</strong>, yillikda esa
+              Narx avtomatik hisoblanadi. Oylik obunada <strong>30%</strong>, yillikda esa
               <strong> 50%</strong> chegirma.
             </p>
 
