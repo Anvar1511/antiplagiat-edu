@@ -42,6 +42,14 @@ export interface DetailedReportData {
   // Server bergan har-bir-jumla AI bahosi (gpt-4o-mini klassifikator).
   // Mavjud bo'lsa, har bir jumla shu asosda ranglashtiriladi.
   aiSentenceScores?: Array<{ text: string; score: number }>;
+  // Bosqich 2: tarjima plagiati misollari
+  translationPlagiarism?: Array<{
+    original: string;
+    translated: string;
+    match: number;
+    source: string;
+    targetLang: "ru" | "en";
+  }>;
 }
 
 const TEXT: [number, number, number] = [25, 30, 38];
@@ -1051,6 +1059,72 @@ export const generateDetailedReport = async (
       }
     }
     y += LH;
+
+    // ─── TARJIMA PLAGIATI (Bosqich 2) — cross-language ─────────
+    const translations = data.translationPlagiarism || [];
+    if (translations.length > 0) {
+      newPage();
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.setTextColor(...NAVY_DARK);
+      doc.text("TARJIMA PLAGIATI", MX, y + 5);
+      y += 8;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(...MUTED);
+      const introLines = doc.splitTextToSize(
+        "Quyidagi jumlalar boshqa tildagi (rus yoki ingliz) manbadan tarjima qilib olingan ehtimoli yuqori. " +
+        "Oddiy plagiat tekshiruvi bunday ko'chirmani topa olmaydi — cross-language moduli aniqladi.",
+        CW,
+      ) as string[];
+      doc.text(introLines, MX, y + 4);
+      y += introLines.length * 3.6 + 4;
+
+      for (let i = 0; i < translations.length; i++) {
+        const tm = translations[i];
+        ensureSpace(26);
+        // Karta
+        doc.setDrawColor(147, 112, 219);
+        doc.setLineWidth(0.3);
+        doc.setFillColor(250, 248, 255);
+        const cardTop = y;
+        // Header
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(7.5);
+        doc.setTextColor(120, 60, 180);
+        doc.text(
+          `#${i + 1}  ${tm.match}% moslik  ·  ${tm.targetLang === "ru" ? "rus manbadan" : "ingliz manbadan"}`,
+          MX + 2, y + 4,
+        );
+        y += 6;
+        // Asl jumla
+        doc.setFont("helvetica", "italic");
+        doc.setFontSize(7.5);
+        doc.setTextColor(...TEXT);
+        const origLines = doc.splitTextToSize(sanitize(`"${tm.original}"`), CW - 4) as string[];
+        doc.text(origLines.slice(0, 3), MX + 2, y);
+        y += Math.min(3, origLines.length) * 3.4 + 1;
+        // Manba tarjimasi
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(6.8);
+        doc.setTextColor(...MUTED);
+        const trLines = doc.splitTextToSize(sanitize(`Manba tarjimasi: "${tm.translated}"`), CW - 4) as string[];
+        doc.text(trLines.slice(0, 2), MX + 2, y);
+        y += Math.min(2, trLines.length) * 3 + 1;
+        if (tm.source) {
+          doc.setTextColor(147, 112, 219);
+          doc.setFontSize(6.2);
+          doc.text(sanitize(`Manba: ${tm.source}`).slice(0, 100), MX + 2, y);
+          y += 3;
+        }
+        // Karta ramkasi
+        doc.setDrawColor(147, 112, 219);
+        doc.setLineWidth(0.2);
+        doc.line(MX, cardTop - 1, MX, y);
+        y += 3;
+      }
+      y += 4;
+    }
 
     // ─── Yakuniy umumiy hisobot xulosasi ────────────────
     newPage();
