@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Check, GraduationCap, Sparkles, Crown, Building2, Wand2 } from "lucide-react";
+import { Check, GraduationCap, Sparkles, Building2, Wand2, Calculator } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 
@@ -12,23 +12,13 @@ const studentFeatures = [
   "Barcha hujjat turlari uchun",
 ];
 
-const teacherFeatures = [
-  "Cheksiz tekshiruv (kuniga 10 tagacha)",
-  "Plagiat + AI aniqlash",
-  "Batafsil manbalar ro'yxati",
+const ustozFeatures = [
+  "O'quvchi soni × tekshiruvlar soni bo'yicha hisoblanadi",
+  "Oylikda 20% chegirma, yillikda 50% chegirma",
   "Har bir tekshiruv uchun BEPUL sertifikat",
-  "30 kun davomida amal qiladi",
-  "Hamma hujjat turlari uchun",
-  "Birinchi navbatdagi qo'llab-quvvatlash",
-];
-
-const yearlyFeatures = [
-  "Cheksiz tekshiruv (kuniga 10 tagacha)",
   "Plagiat + AI aniqlash",
-  "Har bir tekshiruv uchun BEPUL sertifikat",
-  "365 kun davomida amal qiladi",
-  "VIP qo'llab-quvvatlash (24/7)",
-  "Yangi imkoniyatlarga birinchi kirish",
+  "Barcha hujjat turlari uchun",
+  "To'lov faqat Payme orqali",
 ];
 
 const humanizerSingleFeatures = [
