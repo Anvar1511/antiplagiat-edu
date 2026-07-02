@@ -603,7 +603,7 @@ const HistoryPage = () => {
                 </div>
 
                 {/* Sarflash tugmalari */}
-                <div className="mb-4 grid grid-cols-2 gap-2">
+                <div className="mb-4 grid grid-cols-1 gap-2">
                   <button
                     disabled={bonusBalance < 27000 || spending}
                     onClick={() => spendBonus("check")}
