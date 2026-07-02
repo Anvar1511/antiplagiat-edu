@@ -30,15 +30,17 @@ const OrganizationPage = () => {
       return;
     }
     setLoading(true);
-    const { error } = await supabase.from("organization_inquiries").insert({
-      organization_name: form.organization_name.trim(),
-      contact_name: form.contact_name.trim() || null,
-      phone: form.phone.trim(),
-      email: form.email.trim() || null,
-      message: form.message.trim() || null,
+    const { data, error } = await supabase.functions.invoke("notify-org-inquiry", {
+      body: {
+        organization_name: form.organization_name.trim(),
+        contact_name: form.contact_name.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim(),
+        message: form.message.trim(),
+      },
     });
     setLoading(false);
-    if (error) {
+    if (error || (data as { error?: string })?.error) {
       toast.error("Xatolik yuz berdi, qaytadan urinib ko'ring");
       return;
     }
