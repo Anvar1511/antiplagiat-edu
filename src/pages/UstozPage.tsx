@@ -10,7 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
-const BASE_PRICE_PER_CHECK = 13500; // so'm
+const BASE_PRICE_PER_CHECK = 27000; // so'm (1 martalik tekshiruv narxi)
 
 const UstozPage = () => {
   const { user, loading: authLoading } = useAuth();
@@ -42,8 +42,8 @@ const UstozPage = () => {
   }, []);
 
   const base = students * checksPer * BASE_PRICE_PER_CHECK;
-  // Oylik: 1 oy uchun, 20% chegirma
-  const monthlyPrice = Math.round(base * 0.8);
+  // Oylik: 1 oy uchun, 30% chegirma
+  const monthlyPrice = Math.round(base * 0.7);
   // Yillik: 12 oy uchun, 50% chegirma (oyiga hisoblaganda oylikdan arzon)
   const yearlyPrice = Math.round(base * 12 * 0.5);
   const price = period === "monthly" ? monthlyPrice : yearlyPrice;
@@ -172,7 +172,7 @@ const UstozPage = () => {
                     }`}
                   >
                     <div className="text-sm font-semibold">Oylik — 30 kun</div>
-                    <div className="mt-1 text-xs text-muted-foreground">20% chegirma</div>
+                    <div className="mt-1 text-xs text-muted-foreground">30% chegirma</div>
                     <div className="mt-2 text-lg font-bold">{fmt(monthlyPrice)} so'm</div>
                     <div className="mt-0.5 text-[11px] text-muted-foreground">
                       oyiga {fmt(monthlyPrice)} so'm
@@ -204,12 +204,12 @@ const UstozPage = () => {
                 </div>
                 <div className="mt-3 space-y-1.5 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Asosiy narx (o'quvchi × tekshiruv × 13,500):</span>
+                    <span className="text-muted-foreground">Asosiy narx (o'quvchi × tekshiruv × 27,000):</span>
                     <span className="font-medium">{fmt(base)} so'm</span>
                   </div>
                   {period === "monthly" ? (
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Chegirma (20%):</span>
+                      <span className="text-muted-foreground">Chegirma (30%):</span>
                       <span className="font-medium text-success">
                         −{fmt(base - price)} so'm
                       </span>
