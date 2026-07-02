@@ -7,6 +7,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+// Supabase types haven't regenerated for new RPCs/tables yet — use loose typing here.
+const sb = supabase as unknown as {
+  rpc: (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>;
+  from: (table: string) => any;
+};
 import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -77,8 +82,8 @@ const UniversityPage = () => {
     if (!user) return;
     setLoading(true);
     try {
-      const { data } = await supabase.rpc("my_organizations");
-      const list = (data as OrgSummary[]) || [];
+      const { data } = await sb.rpc("my_organizations");
+      const list = (data as unknown as OrgSummary[]) || [];
       setOrgs(list);
       if (list.length > 0 && !selectedOrg) setSelectedOrg(list[0].org_id);
     } catch (e) {
@@ -91,23 +96,23 @@ const UniversityPage = () => {
   const loadDashboard = useCallback(async (orgId: string) => {
     try {
       const [dashRes, checksRes, membersRes] = await Promise.all([
-        supabase.rpc("org_dashboard", { _org_id: orgId }),
-        supabase
+        sb.rpc("org_dashboard", { _org_id: orgId }),
+        sb
           .from("check_history")
           .select("id, file_name, doc_type, originality_percent, ai_percent, created_at, user_id")
           .eq("org_id", orgId)
           .order("created_at", { ascending: false })
           .limit(500),
-        supabase
+        sb
           .from("organization_members")
           .select("id, user_id, role, phone, full_name")
           .eq("org_id", orgId),
       ]);
-      if (dashRes.data && (dashRes.data as OrgDashboard).ok) {
-        setDashboard(dashRes.data as OrgDashboard);
+      if (dashRes.data && (dashRes.data as unknown as OrgDashboard).ok) {
+        setDashboard(dashRes.data as unknown as OrgDashboard);
       }
-      setChecks((checksRes.data as OrgCheck[]) || []);
-      const mem = (membersRes.data as OrgMember[]) || [];
+      setChecks(((checksRes.data as unknown) as OrgCheck[]) || []);
+      const mem = ((membersRes.data as unknown) as OrgMember[]) || [];
       setMembers(mem);
       // user_id → telefon xaritasi (tekshiruvchini ko'rsatish uchun)
       const map: Record<string, string> = {};
@@ -128,7 +133,7 @@ const UniversityPage = () => {
     }
     setAddingMember(true);
     try {
-      const { data, error } = await supabase.rpc("add_organization_member", {
+      const { data, error } = await sb.rpc("add_organization_member", {
         _org_id: selectedOrg,
         _phone: newMemberPhone,
         _role: "staff",
