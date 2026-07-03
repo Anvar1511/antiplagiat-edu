@@ -119,7 +119,7 @@ const CheckingProgress = ({ fileName, docTypeLabel, ready, onComplete }: Props) 
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto p-3 sm:items-center"
       style={{
         background:
           "radial-gradient(1200px 600px at 50% -10%, rgba(37,99,235,0.10), transparent), rgba(248,250,252,0.86)",
@@ -134,14 +134,14 @@ const CheckingProgress = ({ fileName, docTypeLabel, ready, onComplete }: Props) 
         initial={{ opacity: 0, y: 24, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ type: "spring", stiffness: 220, damping: 26 }}
-        className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-2xl dark:border-white/10 dark:bg-slate-900/95"
+        className="relative my-auto max-h-[94dvh] w-full max-w-md overflow-y-auto overflow-x-hidden rounded-2xl border border-slate-200/80 bg-white/95 shadow-2xl dark:border-white/10 dark:bg-slate-900/95"
       >
         {/* Yuqori aksent chiziq */}
-        <div className="h-1 w-full bg-gradient-to-r from-blue-500 via-indigo-500 to-sky-400" />
+        <div className="sticky top-0 z-10 h-1 w-full bg-gradient-to-r from-blue-500 via-indigo-500 to-sky-400" />
 
-        <div className="px-6 pb-6 pt-7 sm:px-8">
+        <div className="px-5 pb-5 pt-5">
           {/* Sarlavha */}
-          <div className="mb-6 flex items-center justify-center gap-2 text-center">
+          <div className="mb-4 flex items-center justify-center gap-2 text-center">
             <div className="flex h-7 items-center gap-1.5 rounded-full bg-blue-50 px-3 text-[11px] font-semibold uppercase tracking-wide text-blue-600 dark:bg-blue-500/10 dark:text-blue-300">
               <span className="relative flex h-1.5 w-1.5">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-500 opacity-75" />
@@ -152,9 +152,9 @@ const CheckingProgress = ({ fileName, docTypeLabel, ready, onComplete }: Props) 
           </div>
 
           {/* Progress ring + markaz ikonka */}
-          <div className="mb-6 flex flex-col items-center">
-            <div className="relative h-36 w-36">
-              <svg className="h-36 w-36 -rotate-90" viewBox="0 0 128 128">
+          <div className="mb-4 flex flex-col items-center">
+            <div className="relative h-28 w-28">
+              <svg className="h-28 w-28 -rotate-90" viewBox="0 0 128 128">
                 <circle cx="64" cy="64" r={RING_R} fill="none" strokeWidth="9" className="stroke-slate-100 dark:stroke-white/5" />
                 <circle
                   cx="64" cy="64" r={RING_R} fill="none" strokeWidth="9" strokeLinecap="round"
@@ -189,7 +189,7 @@ const CheckingProgress = ({ fileName, docTypeLabel, ready, onComplete }: Props) 
             </div>
 
             {/* Faol bosqich matni */}
-            <div className="mt-5 h-12 text-center">
+            <div className="mt-4 h-11 text-center">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={finished ? "done-label" : stageIdx}
@@ -210,7 +210,7 @@ const CheckingProgress = ({ fileName, docTypeLabel, ready, onComplete }: Props) 
           </div>
 
           {/* Bosqichlar ro'yxati */}
-          <div className="mb-5 space-y-1.5">
+          <div className="mb-4 space-y-1">
             {STAGES.map((s, i) => {
               const done = i < stageIdx || finished;
               const active = i === stageIdx && !finished;
@@ -218,7 +218,7 @@ const CheckingProgress = ({ fileName, docTypeLabel, ready, onComplete }: Props) 
               return (
                 <div
                   key={i}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2 transition-colors ${
+                  className={`flex items-center gap-3 rounded-lg px-2.5 py-1.5 transition-colors ${
                     active
                       ? "bg-blue-50 dark:bg-blue-500/10"
                       : "bg-transparent"

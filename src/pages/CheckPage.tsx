@@ -151,6 +151,9 @@ const CheckPage = () => {
   const [dailyCheckCount, setDailyCheckCount] = useState<number>(0);
   const [dailyCheckDate, setDailyCheckDate] = useState<string | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
+  // Universitet kabineti — foydalanuvchi a'zo bo'lgan tashkilot kvotasi
+  const [orgRemaining, setOrgRemaining] = useState<number>(0);
+  const [orgName, setOrgName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const receiptInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -280,6 +283,42 @@ const CheckPage = () => {
     return () => window.removeEventListener("focus", onFocus);
   }, [user]);
 
+  // Universitet kabineti kvotasini yuklaymiz — a'zo bo'lsa, kvotadan tekshiradi
+  useEffect(() => {
+    if (!user) { setOrgRemaining(0); setOrgName(null); return; }
+    (async () => {
+      try {
+        const { data } = await supabase.rpc("my_organizations");
+        const list = (data as Array<{ name: string; status: string; check_quota: number; checks_used: number; expires_at: string | null }>) || [];
+        let best = 0; let bestName: string | null = null;
+        for (const o of list) {
+          const active = o.status === "active" && (!o.expires_at || new Date(o.expires_at).getTime() > Date.now());
+          const remaining = Math.max(0, (o.check_quota ?? 0) - (o.checks_used ?? 0));
+          if (active && remaining > best) { best = remaining; bestName = o.name; }
+        }
+        setOrgRemaining(best);
+        setOrgName(bestName);
+      } catch (e) {
+        console.warn("my_organizations load failed (non-fatal):", e);
+      }
+    })();
+    const onFocus = () => { /* refresh org quota on return */
+      supabase.rpc("my_organizations").then(({ data }) => {
+        const list = (data as Array<{ name: string; status: string; check_quota: number; checks_used: number; expires_at: string | null }>) || [];
+        let best = 0; let bestName: string | null = null;
+        for (const o of list) {
+          const active = o.status === "active" && (!o.expires_at || new Date(o.expires_at).getTime() > Date.now());
+          const remaining = Math.max(0, (o.check_quota ?? 0) - (o.checks_used ?? 0));
+          if (active && remaining > best) { best = remaining; bestName = o.name; }
+        }
+        setOrgRemaining(best);
+        setOrgName(bestName);
+      });
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [user]);
+
   // Load Payme MERCHANT_ID + sandbox toggle from app_settings
   useEffect(() => {
     supabase
@@ -314,9 +353,12 @@ const CheckPage = () => {
   const dailyRemaining = Math.max(0, TEACHER_DAILY_LIMIT - dailyUsedToday);
   const subscriptionAvailable = subscriptionActive && dailyRemaining > 0;
 
-  // Only admins (testMode), users with paid credits, or active subscribers can start without payment.
-  const canStartImmediately = testMode || hasPaidCredit || subscriptionAvailable;
-  const subscriptionLimitBlocked = !testMode && subscriptionActive && dailyRemaining === 0 && !hasPaidCredit;
+  // Universitet a'zosi bo'lib, tashkilot kvotasi qolgan bo'lsa — kvotadan tekshiradi.
+  const hasOrgQuota = orgRemaining > 0;
+  // Admins (testMode), paid credits, active subscribers YOKI universitet kvotasi
+  // bo'lganlar to'lovsiz boshlay oladi.
+  const canStartImmediately = testMode || hasPaidCredit || subscriptionAvailable || hasOrgQuota;
+  const subscriptionLimitBlocked = !testMode && subscriptionActive && dailyRemaining === 0 && !hasPaidCredit && !hasOrgQuota;
 
   const isAcceptedFile = (name: string) =>
     ACCEPTED_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext));
@@ -710,7 +752,7 @@ const CheckPage = () => {
       // bypassable by calling the function directly. We just do a quick
       // pre-flight UX check and let the server be the source of truth.
       const hasAccess =
-        receiptVerified || testMode || hasPaidCredit || subscriptionAvailable;
+        receiptVerified || testMode || hasPaidCredit || subscriptionAvailable || hasOrgQuota;
       if (!hasAccess) {
         toast({
           title: subscriptionActive ? "Kunlik limit tugagan" : "Tekshiruv mavjud emas",
@@ -1167,10 +1209,18 @@ const CheckPage = () => {
                   {subscriptionLimitBlocked
                     ? "Bugungi limit tugagan"
                     : canStartImmediately
-                    ? (checking ? "Tekshirilmoqda..." : subscriptionAvailable ? `${subscriptionLabel} tarifi bilan tekshirish` : "Tekshirishni boshlash")
+                    ? (checking ? "Tekshirilmoqda..."
+                        : subscriptionAvailable ? `${subscriptionLabel} tarifi bilan tekshirish`
+                        : (hasOrgQuota && !hasPaidCredit) ? "Universitet kvotasidan tekshirish"
+                        : "Tekshirishni boshlash")
                     : "To'lovga o'tish"}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
+                {!testMode && hasOrgQuota && !hasPaidCredit && !subscriptionAvailable && (
+                  <p className="mt-3 text-center text-xs text-primary">
+                    🏛 {orgName ? `"${orgName}"` : "Universitet"} kvotasidan tekshirasiz · {orgRemaining} ta tekshiruv qoldi
+                  </p>
+                )}
                 {!testMode && hasPaidCredit && (
                   <p className="mt-3 text-center text-xs text-success">
                     ✅ Sizda {paidChecks} ta to'langan tekshiruv mavjud
