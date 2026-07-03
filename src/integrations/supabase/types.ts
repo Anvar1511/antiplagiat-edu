@@ -102,6 +102,7 @@ export type Database = {
           file_name: string
           hidden_at: string | null
           id: string
+          org_id: string | null
           originality_percent: number | null
           price: number
           report_url: string | null
@@ -116,6 +117,7 @@ export type Database = {
           file_name: string
           hidden_at?: string | null
           id?: string
+          org_id?: string | null
           originality_percent?: number | null
           price?: number
           report_url?: string | null
@@ -130,6 +132,7 @@ export type Database = {
           file_name?: string
           hidden_at?: string | null
           id?: string
+          org_id?: string | null
           originality_percent?: number | null
           price?: number
           report_url?: string | null
@@ -383,6 +386,119 @@ export type Database = {
           organization_name?: string
           phone?: string
           status?: string
+        }
+        Relationships: []
+      }
+      organization_members: {
+        Row: {
+          added_by: string | null
+          created_at: string
+          full_name: string | null
+          id: string
+          org_id: string
+          phone: string | null
+          role: string
+          user_id: string
+        }
+        Insert: {
+          added_by?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          org_id: string
+          phone?: string | null
+          role?: string
+          user_id: string
+        }
+        Update: {
+          added_by?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          org_id?: string
+          phone?: string | null
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_members_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizations: {
+        Row: {
+          address: string | null
+          bank_account: string | null
+          check_quota: number
+          checks_per_student: number
+          checks_used: number
+          contact_person: string | null
+          contact_phone: string | null
+          created_at: string
+          created_by: string | null
+          expires_at: string | null
+          id: string
+          inn: string | null
+          mfo: string | null
+          name: string
+          notes: string | null
+          price: number
+          short_name: string | null
+          starts_at: string
+          status: string
+          student_count: number
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          bank_account?: string | null
+          check_quota?: number
+          checks_per_student?: number
+          checks_used?: number
+          contact_person?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          id?: string
+          inn?: string | null
+          mfo?: string | null
+          name: string
+          notes?: string | null
+          price?: number
+          short_name?: string | null
+          starts_at?: string
+          status?: string
+          student_count?: number
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          bank_account?: string | null
+          check_quota?: number
+          checks_per_student?: number
+          checks_used?: number
+          contact_person?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          id?: string
+          inn?: string | null
+          mfo?: string | null
+          name?: string
+          notes?: string | null
+          price?: number
+          short_name?: string | null
+          starts_at?: string
+          status?: string
+          student_count?: number
+          updated_at?: string
         }
         Relationships: []
       }
@@ -896,6 +1012,15 @@ export type Database = {
         Args: { _amount_tiyin: number; _user_id: string }
         Returns: number
       }
+      add_organization_member: {
+        Args: {
+          _full_name?: string
+          _org_id: string
+          _phone: string
+          _role?: string
+        }
+        Returns: Json
+      }
       admin_complete_pro_order: {
         Args: {
           _admin_note?: string
@@ -930,9 +1055,24 @@ export type Database = {
         Args: { _daily_limit?: number; _user_id: string; _word_count: number }
         Returns: string
       }
+      consume_org_check: { Args: { _user_id: string }; Returns: string }
       consume_subscription_check: {
         Args: { _daily_limit: number; _user_id: string }
         Returns: boolean
+      }
+      create_organization: {
+        Args: {
+          _checks_per_student?: number
+          _contact_person?: string
+          _contact_phone?: string
+          _inn?: string
+          _months?: number
+          _name: string
+          _price?: number
+          _short_name?: string
+          _student_count: number
+        }
+        Returns: Json
       }
       create_professional_order: {
         Args: {
@@ -992,6 +1132,18 @@ export type Database = {
         }
         Returns: number
       }
+      my_organizations: {
+        Args: never
+        Returns: {
+          check_quota: number
+          checks_used: number
+          expires_at: string
+          name: string
+          org_id: string
+          role: string
+          status: string
+        }[]
+      }
       my_recent_bonus: {
         Args: { _limit?: number }
         Returns: {
@@ -1003,6 +1155,7 @@ export type Database = {
       }
       my_referral_stats: { Args: never; Returns: Json }
       next_offer_number: { Args: never; Returns: string }
+      org_dashboard: { Args: { _org_id: string }; Returns: Json }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
@@ -1024,6 +1177,7 @@ export type Database = {
         Args: { _mode: string; _user_id: string }
         Returns: undefined
       }
+      refund_org_check: { Args: { _org_id: string }; Returns: undefined }
       reject_pending_receipt: {
         Args: { _admin_note?: string; _attempt_id: string }
         Returns: undefined
