@@ -195,103 +195,10 @@ const PricingSection = () => {
             </Link>
           </div>
           <p className="mt-6 text-center text-sm text-muted-foreground">
-            To'lov Payme yoki Click orqali — tez va xavfsiz
+            To'lov Payme orqali — tez va xavfsiz
           </p>
         </motion.div>
 
-        {/* Humanizer Plans — vaqtincha yashirilgan (kerak bo'lsa ochamiz) */}
-        {false && (
-        <>
-        <div className="mt-20 mb-10 text-center">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-            <Wand2 className="h-3.5 w-3.5" />
-            YANGI: AI Humanizer
-          </div>
-          <h2 className="mb-3 text-3xl font-bold md:text-4xl">
-            AI matnni inson yozganga aylantiring
-          </h2>
-          <p className="mx-auto max-w-2xl text-muted-foreground">
-            ChatGPT, Gemini, Claude yozgan matnni tabiiy va aniqlanmaydigan qilamiz.
-            Mazmun saqlanadi — faqat uslub o'zgaradi.
-          </p>
-        </div>
-
-        <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-2">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="relative flex flex-col rounded-2xl border border-border bg-card p-8"
-          >
-            <div className="mb-6 text-center">
-              <div className="mb-2 inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                <Wand2 className="h-5 w-5 text-primary" />
-              </div>
-              <h3 className="text-lg font-semibold">Humanizer — so'z bo'yicha</h3>
-              <p className="mt-1 text-sm text-muted-foreground">Faqat kerakli miqdorda to'lov</p>
-              <div className="mt-4">
-                <span className="text-4xl font-bold">5,000</span>
-                <span className="text-muted-foreground"> so'm / 1,000 so'z</span>
-              </div>
-              <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-success/10 px-3 py-1 text-xs font-semibold text-success">
-                Misol: 3,000 so'z = 15,000 so'm
-              </div>
-            </div>
-            <ul className="mb-6 flex-1 space-y-3">
-              {humanizerSingleFeatures.map((f) => (
-                <li key={f} className="flex items-center gap-2 text-sm">
-                  <Check className="h-4 w-4 text-success" />
-                  {f}
-                </li>
-              ))}
-            </ul>
-            <Link to="/humanize">
-              <Button variant="outline" className="w-full">
-                Humanizer'ga o'tish
-              </Button>
-            </Link>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.1 }}
-            className="relative flex flex-col rounded-2xl border-2 border-primary bg-primary/[0.03] p-8 shadow-lg shadow-primary/10"
-          >
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-primary px-3 py-0.5 text-xs font-medium text-primary-foreground">
-              ⭐ Foydali
-            </div>
-            <div className="mb-6 text-center">
-              <div className="mb-2 inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary/15">
-                <Sparkles className="h-5 w-5 text-primary" />
-              </div>
-              <h3 className="text-lg font-semibold">Humanizer Ustoz — oylik</h3>
-              <p className="mt-1 text-sm text-muted-foreground">Kuniga 10 marta humanize</p>
-              <div className="mt-4 flex items-baseline justify-center gap-2">
-                <span className="text-lg text-muted-foreground line-through">297,000</span>
-                <span className="text-4xl font-bold text-primary">197,000</span>
-                <span className="text-muted-foreground"> UZS / oy</span>
-              </div>
-              <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-destructive/10 px-3 py-1 text-xs font-semibold text-destructive">
-                🔥 29× arzon — 1 humanize atigi ~657 so'm
-              </div>
-            </div>
-            <ul className="mb-6 flex-1 space-y-3">
-              {humanizerProFeatures.map((f) => (
-                <li key={f} className="flex items-center gap-2 text-sm">
-                  <Check className="h-4 w-4 text-success" />
-                  {f}
-                </li>
-              ))}
-            </ul>
-            <Link to="/check?plan=humanize-monthly">
-              <Button className="w-full">Humanizer Ustoz — 197,000 so'm</Button>
-            </Link>
-          </motion.div>
-        </div>
-        </>
-        )}
       </div>
     </section>
   );

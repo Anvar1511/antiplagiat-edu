@@ -9,6 +9,8 @@ import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
 import {
   downloadBlob,
   generateOfferDOCX,
@@ -178,7 +180,9 @@ const CommercialOfferPage = () => {
 
   if (!authLoading && !session) {
     return (
-      <main className="container max-w-xl py-16 text-center">
+      <div className="flex min-h-screen flex-col">
+      <Navbar />
+      <main className="container max-w-xl flex-1 py-16 text-center">
         <GraduationCap className="mx-auto h-12 w-12 text-primary" />
         <h1 className="mt-4 text-2xl font-bold">Tijorat taklifini yaratish</h1>
         <p className="mt-2 text-muted-foreground">
@@ -188,11 +192,15 @@ const CommercialOfferPage = () => {
           Kirish
         </Button>
       </main>
+      <Footer />
+      </div>
     );
   }
 
   return (
-    <main className="container max-w-4xl py-10">
+    <div className="flex min-h-screen flex-col">
+    <Navbar />
+    <main className="container max-w-4xl flex-1 py-10">
       <Link
         to="/"
         className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
@@ -391,6 +399,8 @@ const CommercialOfferPage = () => {
         </div>
       </motion.div>
     </main>
+    <Footer />
+    </div>
   );
 };
 

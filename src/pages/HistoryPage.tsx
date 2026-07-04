@@ -250,6 +250,7 @@ const HistoryPage = () => {
     if (!effectiveUserId) return;
     (async () => {
       const uid = effectiveUserId;
+      try {
       const [checksRes, paymeRes, receiptsRes, profileRes, humanizeRes] = await Promise.all([
         supabase.from("check_history").select("*").eq("user_id", uid).order("created_at", { ascending: false }),
         supabase.from("payme_transactions").select("id, amount, created_at, state").eq("user_id", uid).order("created_at", { ascending: false }),
@@ -284,7 +285,13 @@ const HistoryPage = () => {
           (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
         ),
       );
-      setLoading(false);
+      } catch (e) {
+        // Tarmoq/RLS xatosi — abadiy spinner o'rniga bo'sh holat ko'rsatamiz
+        console.error("history load failed:", e);
+        toast.error("Ma'lumotlarni yuklab bo'lmadi. Sahifani yangilab ko'ring.");
+      } finally {
+        setLoading(false);
+      }
 
       // Referal kodi, statistikasi va leaderboard — faqat o'z hisobida ko'rsatamiz
       if (!isAdminViewing) {
@@ -522,52 +529,6 @@ const HistoryPage = () => {
                 )}
               </div>
 
-              {/* Humanizer obuna banneri — vaqtincha yashirilgan */}
-              {false && (
-              <div className={`mb-6 rounded-2xl border-2 p-5 ${humActive ? "border-purple-400/50 bg-purple-500/5" : "border-border bg-secondary/30"}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500/10">
-                      <Wand2 className="h-5 w-5 text-purple-600" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold">
-                        AI Humanizer —{" "}
-                        {humActive
-                          ? <span className="text-purple-600">oylik obuna faol</span>
-                          : humCredits > 0
-                            ? <span className="text-purple-600">{humCredits} ta kredit</span>
-                            : <span className="text-muted-foreground">obuna yo'q</span>}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {humActive
-                          ? `Amal qiladi: ${new Date(humExpires!).toLocaleDateString("uz-UZ")}`
-                          : `Jami humanize: ${stats.totalHumanizes} ta · ${stats.totalHumWords.toLocaleString()} so'z`}
-                      </p>
-                    </div>
-                  </div>
-                  {humActive && (
-                    <div className="text-right">
-                      <p className="text-2xl font-bold text-purple-600">
-                        {Math.max(0, humDailyLimit - dailyHumUsed)}
-                        <span className="text-sm text-muted-foreground">/{humDailyLimit}</span>
-                      </p>
-                      <p className="text-[10px] text-muted-foreground">Bugun qoldi</p>
-                    </div>
-                  )}
-                </div>
-                {humActive && (
-                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-purple-500/10">
-                    <div className="h-full bg-purple-500" style={{ width: `${humDailyLimit ? (dailyHumUsed / humDailyLimit) * 100 : 0}%` }} />
-                  </div>
-                )}
-                {!humActive && (
-                  <Link to="/humanize" className="mt-3 inline-block text-xs font-medium text-purple-600 hover:underline">
-                    Humanizer'ga o'tish →
-                  </Link>
-                )}
-              </div>
-              )}
 
               {/* ── Bonus va Referal ── */}
               <div className="mb-6 rounded-2xl border-2 border-amber-400/50 bg-gradient-to-br from-amber-50 to-orange-50 p-5 dark:from-amber-500/10 dark:to-orange-500/10">
@@ -759,7 +720,17 @@ const HistoryPage = () => {
                 visibleChecks.length === 0 ? (
                   <div className="rounded-xl border border-border p-12 text-center">
                     <Clock className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
-                    <p className="text-muted-foreground">Hali tekshiruvlar yo'q</p>
+                    <p className="mb-1 font-medium">Hali tekshiruvlar yo'q</p>
+                    <p className="mb-5 text-sm text-muted-foreground">
+                      Birinchi ishingizni tekshiring — natija, sertifikat va hisobot shu yerda saqlanadi.
+                    </p>
+                    <Link
+                      to="/check"
+                      className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90"
+                    >
+                      <FileText className="h-4 w-4" />
+                      Birinchi tekshiruvni boshlash
+                    </Link>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -768,7 +739,7 @@ const HistoryPage = () => {
                         key={c.id}
                         initial={{ opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="flex items-center justify-between rounded-xl border border-border p-4 transition-colors hover:border-primary/50"
+                        className="flex flex-col gap-3 rounded-xl border border-border p-4 transition-colors hover:border-primary/50 lg:flex-row lg:items-center lg:justify-between"
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           <FileText className="h-5 w-5 shrink-0 text-primary" />
@@ -779,7 +750,7 @@ const HistoryPage = () => {
                             </p>
                           </div>
                         </div>
-                        <div className="flex shrink-0 items-center gap-4">
+                        <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:gap-3">
                           {c.originality_percent !== null && (
                             <div className="text-right">
                               <p className="text-sm font-semibold text-primary">{c.originality_percent}%</p>

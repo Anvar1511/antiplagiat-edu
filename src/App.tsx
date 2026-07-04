@@ -20,6 +20,9 @@ import InvitePage from "./pages/InvitePage.tsx";
 import UstozPage from "./pages/UstozPage.tsx";
 import CommercialOfferPage from "./pages/CommercialOfferPage.tsx";
 import UniversityPage from "./pages/UniversityPage.tsx";
+import PrivacyPage from "./pages/PrivacyPage.tsx";
+import OfertaPage from "./pages/OfertaPage.tsx";
+import AboutPage from "./pages/AboutPage.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -48,6 +51,9 @@ const App = () => (
               <Route path="/invite" element={<InvitePage />} />
               <Route path="/ustoz" element={<UstozPage />} />
               <Route path="/tijorat-taklifi" element={<CommercialOfferPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/oferta" element={<OfertaPage />} />
+              <Route path="/about" element={<AboutPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </AuthProvider>

@@ -112,7 +112,7 @@ const LoginPage = () => {
       const m = String((error as { message: string }).message);
       if (m && m.toLowerCase() !== "edge function returned a non-2xx status code") return m;
     }
-    return "Tasdiqlashda xatolik (F12 → Console'da batafsil)";
+    return "Tasdiqlashda xatolik. Kodni tekshirib qayta urining yoki yangi kod so'rang.";
   };
   const { toast } = useToast();
   const [phone, setPhone] = useState("+998");
@@ -287,7 +287,7 @@ const LoginPage = () => {
       return;
     }
     await applyPendingReferral();
-    toast({ title: "✅ Parol yangilandi", description: "Tizimga kirdingiz" });
+    toast({ title: "Parol yangilandi", description: "Tizimga kirdingiz" });
     navigate(redirectTo);
   };
 
@@ -342,7 +342,7 @@ const LoginPage = () => {
       >
         {pendingRef && (
           <div className="mb-4 flex items-start gap-3 rounded-xl border-2 border-amber-400/50 bg-gradient-to-br from-amber-50 to-orange-50 p-4 dark:from-amber-500/10 dark:to-orange-500/10">
-            <div className="text-2xl">🎁</div>
+            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-base">🎁</div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">Sizni do'stingiz taklif qildi!</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
@@ -420,7 +420,7 @@ const LoginPage = () => {
                 disabled={loading}
                 className="w-full text-center text-sm font-medium text-primary hover:underline disabled:opacity-50"
               >
-                🔑 Parolni unutdingizmi?
+                Parolni unutdingizmi?
               </button>
               <button
                 onClick={() => { setMode("phone"); setPassword(""); }}
@@ -452,6 +452,8 @@ const LoginPage = () => {
                     placeholder="00000"
                     className="pl-10 tracking-widest"
                     maxLength={5}
+                    autoFocus
+                    autoComplete="one-time-code"
                   />
                 </div>
               </div>

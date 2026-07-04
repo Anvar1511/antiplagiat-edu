@@ -953,6 +953,25 @@ const ResultsPage = () => {
               />
             )}
 
+            {/* Professional xizmat — originallik past bo'lganda kontekstli taklif */}
+            {originalityPercent < 70 && (
+              <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-5 sm:flex-row sm:items-center">
+                <div className="flex-1">
+                  <p className="font-semibold">Professional yordam kerakmi?</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    Mutaxassislarimiz ishingiz originalligini kerakli darajagacha
+                    (80% / 90% / 95%) ko'tarib beradi — ma'no va ilmiy mazmun saqlanadi.
+                  </p>
+                </div>
+                <Link to={`/professional${state?.historyId ? `?check=${state.historyId}` : ""}`} className="shrink-0">
+                  <Button variant="outline" className="gap-2 border-primary/40 text-primary hover:bg-primary/10">
+                    <Wand2 className="h-4 w-4" />
+                    Xizmatni ko'rish
+                  </Button>
+                </Link>
+              </div>
+            )}
+
             {(
               <div id="cert-section" className={`mb-6 scroll-mt-20 rounded-xl border-2 p-6 ${originalityPercent >= 70 ? "border-success/30 bg-success/5" : "border-warning/30 bg-warning/5"}`}>
                 <Award className={`mx-auto mb-2 h-8 w-8 ${originalityPercent >= 70 ? "text-success" : "text-warning"}`} />

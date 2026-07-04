@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, FileCheck, Sparkles, Bot } from "lucide-react";
+import { ArrowRight, FileCheck, ShieldCheck, Database, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const HeroSection = () => {
@@ -14,53 +14,54 @@ const HeroSection = () => {
           transition={{ duration: 0.6 }}
           className="mx-auto max-w-3xl text-center"
         >
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-success/30 bg-success/10 px-4 py-1.5 text-sm font-medium text-success">
-            <Bot className="h-4 w-4" />
-            YANGILIK: ChatGPT, Gemini, Claude matnlarini 99% aniqlik bilan fosh qilamiz
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 text-sm font-medium text-primary">
+            <ShieldCheck className="h-4 w-4" />
+            Plagiat + AI aniqlash + QR-tasdiqli sertifikat — bitta tekshiruvda
           </div>
 
-          <h1 className="mb-6 text-4xl font-extrabold leading-tight tracking-tight md:text-6xl">
-            Plagiat va <span className="text-gradient">sun'iy intellekt</span> yozgan matnni{" "}
-            soniyalarda aniqlaymiz — <span className="text-success">SERTIFIKAT mutlaqo BEPUL</span>
+          <h1 className="mb-6 text-4xl leading-tight tracking-tight md:text-6xl">
+            Ilmiy ishingizni{" "}
+            <span className="text-gradient">xalqaro standartda</span> tekshiring
           </h1>
 
           <p className="mb-4 text-lg text-muted-foreground md:text-xl">
-            O'zbekistondagi <strong className="text-foreground">yagona platforma</strong>, qaysiki{" "}
-            <strong className="text-primary">ChatGPT, Gemini, Claude va DeepSeek</strong> tomonidan yozilgan
-            har bir jumlani topib beradi. Plagiat tekshiruvi esa shunchaki bonus.
+            Kurs ishi, BMI, dissertatsiya va maqolalar 19 modul bo'yicha tahlil
+            qilinadi: plagiat, parafraza, tarjima ko'chirmasi va{" "}
+            <strong className="text-foreground">AI (ChatGPT, Gemini, Claude)</strong>{" "}
+            yozgan matn — hammasi bitta hisobotda.
           </p>
           <p className="mb-10 text-base text-muted-foreground">
-            Atigi <strong className="text-foreground">27 000 so'm</strong> — AI + plagiat tekshiruvi,
-            QR-kodli rasmiy <strong className="text-success">sertifikat esa sovg'a! 🎁</strong>
+            Narxi <strong className="text-foreground">27 000 so'm</strong> — batafsil PDF hisobot va
+            QR kod orqali tasdiqlanadigan rasmiy sertifikat narxga kiradi.
           </p>
 
           <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Link to="/check">
               <Button size="lg" className="gap-2 px-8 text-base">
-                <Bot className="h-5 w-5" />
-                Hoziroq tekshirib ko'ring
+                <FileCheck className="h-5 w-5" />
+                Tekshirishni boshlash
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
-            <a href="#pricing">
+            <a href="#how-it-works">
               <Button variant="outline" size="lg" className="text-base">
                 Qanday ishlaydi?
               </Button>
             </a>
           </div>
 
-          <div className="mt-12 flex items-center justify-center gap-8 text-sm text-muted-foreground">
+          <div className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm text-muted-foreground">
             <div className="flex items-center gap-2">
-              <Bot className="h-3.5 w-3.5 text-primary" />
-              ChatGPT/Gemini/Claude
+              <Database className="h-3.5 w-3.5 text-primary" />
+              1+ mlrd hujjat bazasi
             </div>
             <div className="flex items-center gap-2">
-              <div className="h-2 w-2 rounded-full bg-success" />
-              99% AI aniqlik
+              <Bot className="h-3.5 w-3.5 text-primary" />
+              AI matn tahlili
             </div>
             <div className="flex items-center gap-2">
               <FileCheck className="h-3.5 w-3.5 text-success" />
-              Sertifikat bepul
+              QR-tasdiqli sertifikat
             </div>
           </div>
         </motion.div>

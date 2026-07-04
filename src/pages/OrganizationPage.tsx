@@ -9,6 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import SEO from "@/components/SEO";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
 
 const OrganizationPage = () => {
   const [loading, setLoading] = useState(false);
@@ -50,7 +52,9 @@ const OrganizationPage = () => {
   };
 
   return (
-    <main className="container max-w-2xl py-12">
+    <div className="flex min-h-screen flex-col">
+    <Navbar />
+    <main className="container max-w-2xl flex-1 py-12">
       <SEO
         title="Universitet va tashkilotlar uchun antiplagiat — antiplagiat-edu.uz"
         description="OTM, universitet va o'quv markazlari uchun korporativ antiplagiat va AI matn tekshirish. Cheksiz hisoblar, ulgurji tariflar, hisobotlar va shartnoma asosida ishlash."
@@ -176,6 +180,8 @@ const OrganizationPage = () => {
         )}
       </motion.div>
     </main>
+    <Footer />
+    </div>
   );
 };
 

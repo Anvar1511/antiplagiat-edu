@@ -298,12 +298,23 @@ const UniversityPage = () => {
                 <li className="flex gap-2"><ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" /> Chakana narxdan 50% chegirma (13,500 so'm/tekshiruv)</li>
               </ul>
             </div>
-            <a href="https://t.me/antiplagiat_supportbot" target="_blank" rel="noopener noreferrer">
-              <Button size="lg" className="gap-2">
-                Shartnoma uchun bog'lanish
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </a>
+            <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <Link to="/organization">
+                <Button size="lg" className="gap-2">
+                  Ariza qoldirish
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+              <a href="https://t.me/antiplagiat_supportbot" target="_blank" rel="noopener noreferrer">
+                <Button size="lg" variant="outline" className="gap-2">
+                  Telegram orqali bog'lanish
+                </Button>
+              </a>
+            </div>
+            <p className="mt-4 text-xs text-muted-foreground">
+              Rasmiy tijorat taklifi (PDF/DOCX) kerakmi?{" "}
+              <Link to="/tijorat-taklifi" className="text-primary hover:underline">Shu yerda tayyorlang</Link>
+            </p>
           </div>
         </main>
         <Footer />
