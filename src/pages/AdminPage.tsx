@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck, ExternalLink, Eye, Crown, Sparkles, X, Wand2, ReceiptText, CheckCircle2, XCircle, MessageSquare, Trash2, Building2, UserPlus } from "lucide-react";
+import { Loader2, Users, FileCheck, DollarSign, Settings, Ban, ShieldCheck, ExternalLink, Eye, Crown, Sparkles, X, Wand2, ReceiptText, CheckCircle2, XCircle, MessageSquare, Trash2, Building2, UserPlus, Wallet, TrendingUp } from "lucide-react";
+import {
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid,
+  Tooltip as RechartsTooltip, Legend,
+} from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -124,6 +128,16 @@ const AdminPage = () => {
   const [receiptImageUrls, setReceiptImageUrls] = useState<Record<string, string>>({});
   const [receiptStatusFilter, setReceiptStatusFilter] = useState<"pending_admin" | "rejected" | "approved" | "all">("pending_admin");
   const [tab, setTab] = useState<"stats" | "checks" | "users" | "receipts" | "sms" | "history" | "bonuses" | "pro" | "universities" | "settings">("stats");
+  // Moliya — server tomonda ANIQ hisoblangan daromad (admin_finance_stats RPC)
+  const [finance, setFinance] = useState<{
+    payme_total: number; receipts_total: number; org_total: number;
+    payme_month: number; receipts_month: number; org_month: number;
+    payme_today: number; receipts_today: number;
+    payme_count: number; receipts_count: number; org_count: number;
+    users_total: number; users_month: number;
+    checks_total: number; checks_month: number; checks_today: number;
+    monthly: Array<{ month: string; payme: number; receipts: number; orgs: number; total: number }>;
+  } | null>(null);
   // Universitetlar (Bosqich 3)
   const [orgs, setOrgs] = useState<Array<{
     id: string; name: string; student_count: number; check_quota: number;
@@ -394,6 +408,24 @@ const AdminPage = () => {
     if (isAdmin && tab === "universities") loadOrgs();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin, tab]);
+
+  // Moliya statistikasi — server tomonda aniq hisob (limitsiz)
+  useEffect(() => {
+    if (!isAdmin) return;
+    (async () => {
+      try {
+        const { data, error } = await (supabase.rpc as any)("admin_finance_stats");
+        if (!error && data && (data as { ok?: boolean }).ok) {
+          setFinance(data as typeof finance);
+        } else if (error) {
+          console.warn("admin_finance_stats yuklanmadi (migratsiya kutilmoqda?):", error);
+        }
+      } catch (e) {
+        console.warn("admin_finance_stats exception:", e);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin]);
 
   const createOrg = async () => {
     const students = parseInt(orgForm.students.replace(/\D/g, ""), 10);
@@ -1113,6 +1145,100 @@ const AdminPage = () => {
                     <p className="text-xs text-amber-800/70 dark:text-amber-300/70">Bosing → Cheklar bo'limi</p>
                   </div>
                 </button>
+              )}
+
+              {/* ══ MOLIYA — shu kunga qadar (server tomonda aniq hisob) ══ */}
+              {finance ? (() => {
+                const grandTotal = finance.payme_total + finance.receipts_total + finance.org_total;
+                const monthTotal = finance.payme_month + finance.receipts_month + finance.org_month;
+                const todayTotal = finance.payme_today + finance.receipts_today;
+                const fmt = (n: number) => n.toLocaleString("ru-RU");
+                return (
+                  <div className="space-y-4">
+                    {/* Katta hero — jami daromad */}
+                    <div className="overflow-hidden rounded-2xl border-2 border-emerald-500/30 bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-500/10 dark:to-teal-500/10">
+                      <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                        <div>
+                          <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                            <Wallet className="h-4 w-4" />
+                            Jami daromad — shu kunga qadar
+                          </div>
+                          <p className="text-3xl font-bold tabular-nums text-emerald-800 dark:text-emerald-200 sm:text-4xl">
+                            {fmt(grandTotal)} <span className="text-lg font-semibold">so'm</span>
+                          </p>
+                          <p className="mt-1 text-xs text-emerald-800/70 dark:text-emerald-300/70">
+                            Bugun: <strong>{fmt(todayTotal)}</strong> so'm · Shu oy: <strong>{fmt(monthTotal)}</strong> so'm
+                          </p>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                          {[
+                            { label: "Payme", value: finance.payme_total, count: finance.payme_count, cls: "text-sky-700 dark:text-sky-300" },
+                            { label: "Karta cheklari", value: finance.receipts_total, count: finance.receipts_count, cls: "text-purple-700 dark:text-purple-300" },
+                            { label: "Universitetlar", value: finance.org_total, count: finance.org_count, cls: "text-indigo-700 dark:text-indigo-300" },
+                          ].map((s) => (
+                            <div key={s.label} className="rounded-xl bg-background/70 px-3 py-2.5 text-center dark:bg-background/30">
+                              <p className={`text-sm font-bold tabular-nums ${s.cls}`}>{fmt(s.value)}</p>
+                              <p className="text-[10px] text-muted-foreground">{s.label} · {s.count} ta</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 12 oylik daromad grafigi */}
+                    <div className="rounded-xl border border-border bg-card p-5">
+                      <div className="mb-4 flex items-center gap-2">
+                        <TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                        <h3 className="text-sm font-semibold">Oylik daromad — oxirgi 12 oy</h3>
+                      </div>
+                      <div className="h-56 w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={finance.monthly} margin={{ top: 4, right: 4, left: 8, bottom: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.35} />
+                            <XAxis dataKey="month" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
+                            <YAxis
+                              tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={52}
+                              tickFormatter={(v: number) => (v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))}
+                            />
+                            <RechartsTooltip
+                              contentStyle={{ borderRadius: 12, border: "1px solid hsl(var(--border))", background: "hsl(var(--card))", fontSize: 12 }}
+                              formatter={(v: number, name: string) => [`${fmt(v)} so'm`,
+                                name === "payme" ? "Payme" : name === "receipts" ? "Karta cheklari" : "Universitetlar"]}
+                            />
+                            <Legend
+                              formatter={(name: string) =>
+                                name === "payme" ? "Payme" : name === "receipts" ? "Karta cheklari" : "Universitetlar"}
+                              wrapperStyle={{ fontSize: 11 }}
+                            />
+                            <Bar dataKey="payme" stackId="rev" fill="#0ea5e9" maxBarSize={28} />
+                            <Bar dataKey="receipts" stackId="rev" fill="#a855f7" maxBarSize={28} />
+                            <Bar dataKey="orgs" stackId="rev" fill="#4f46e5" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+
+                    {/* Aniq platforma ko'rsatkichlari (limitsiz hisob) */}
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {[
+                        { label: "Jami foydalanuvchi", value: fmt(finance.users_total), hint: `Shu oy: +${fmt(finance.users_month)}` },
+                        { label: "Jami tekshiruv", value: fmt(finance.checks_total), hint: `Shu oy: ${fmt(finance.checks_month)}` },
+                        { label: "Bugun tekshiruv", value: fmt(finance.checks_today), hint: "real vaqtda" },
+                        { label: "O'rtacha chek (Payme)", value: finance.payme_count > 0 ? fmt(Math.round(finance.payme_total / finance.payme_count)) : "—", hint: "so'm / to'lov" },
+                      ].map((k) => (
+                        <div key={k.label} className="rounded-xl border border-border bg-card p-3.5">
+                          <p className="text-lg font-bold tabular-nums">{k.value}</p>
+                          <p className="text-[11px] text-muted-foreground">{k.label}</p>
+                          <p className="text-[10px] text-muted-foreground/70">{k.hint}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })() : (
+                <div className="rounded-xl border border-dashed border-border bg-muted/30 p-4 text-center text-xs text-muted-foreground">
+                  Moliya paneli yuklanmoqda… Agar ko'rinmasa — admin_finance_stats migratsiyasini bazaga qo'llang.
+                </div>
               )}
 
               {/* Davr tanlash */}
