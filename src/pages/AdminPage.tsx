@@ -142,6 +142,7 @@ const AdminPage = () => {
   const [orgs, setOrgs] = useState<Array<{
     id: string; name: string; student_count: number; check_quota: number;
     checks_used: number; price: number; status: string; expires_at: string | null; contact_phone: string | null;
+    is_test?: boolean;
   }>>([]);
   const [orgForm, setOrgForm] = useState({ name: "", students: "", checksPerStudent: "3", price: "", months: "12", phone: "", person: "" });
   const [creatingOrg, setCreatingOrg] = useState(false);
@@ -398,10 +399,33 @@ const AdminPage = () => {
   const loadOrgs = async () => {
     const { data } = await supabase
       .from("organizations" as any)
-      .select("id, name, student_count, check_quota, checks_used, price, status, expires_at, contact_phone")
+      .select("id, name, student_count, check_quota, checks_used, price, status, expires_at, contact_phone, is_test")
       .order("created_at", { ascending: false })
       .limit(500);
     setOrgs((data as any[]) ?? []);
+  };
+
+  // Test shartnoma belgisi — test universitetlar daromad hisobiga kirmaydi
+  const toggleOrgTest = async (orgId: string, isTest: boolean) => {
+    try {
+      const { data, error } = await (supabase.rpc as any)("set_org_test_flag", {
+        _org_id: orgId,
+        _is_test: isTest,
+      });
+      if (error) throw error;
+      if (!(data as { ok?: boolean })?.ok) {
+        toast({ title: "Xato", description: (data as { error?: string })?.error || "Belgilanmadi", variant: "destructive" });
+        return;
+      }
+      toast({ title: isTest ? "Test deb belgilandi" : "Testdan chiqarildi", description: "Moliya paneli yangi hisob bilan yangilanadi" });
+      loadOrgs();
+      // Moliyani qayta yuklaymiz
+      const { data: fin } = await (supabase.rpc as any)("admin_finance_stats");
+      if (fin && (fin as { ok?: boolean }).ok) setFinance(fin as typeof finance);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : (e && typeof e === "object" && "message" in e) ? String((e as { message: unknown }).message) : "Xato";
+      toast({ title: "Xato", description: msg, variant: "destructive" });
+    }
   };
 
   useEffect(() => {
@@ -2269,10 +2293,17 @@ const AdminPage = () => {
                       const remaining = Math.max(0, o.check_quota - o.checks_used);
                       const expired = o.expires_at && new Date(o.expires_at) <= new Date();
                       return (
-                        <div key={o.id} className="rounded-lg border border-border p-4">
+                        <div key={o.id} className={`rounded-lg border p-4 ${o.is_test ? "border-dashed border-amber-400/60 bg-amber-50/40 dark:bg-amber-500/5" : "border-border"}`}>
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                              <p className="font-semibold">{o.name}</p>
+                              <p className="font-semibold">
+                                {o.name}
+                                {o.is_test && (
+                                  <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                                    TEST — daromadga kirmaydi
+                                  </span>
+                                )}
+                              </p>
                               <p className="text-xs text-muted-foreground">
                                 {o.student_count} talaba · {o.contact_phone || "—"} ·{" "}
                                 {expired ? <span className="text-destructive">muddati tugagan</span> : `${o.status}`}
@@ -2294,6 +2325,15 @@ const AdminPage = () => {
                               <Button size="sm" variant="outline" onClick={() => setOrgAdmin(o.id)}>
                                 <UserPlus className="h-3 w-3 mr-1" />
                                 Mas'ul
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className={o.is_test ? "text-amber-600" : "text-muted-foreground"}
+                                title={o.is_test ? "Testdan chiqarish — daromadga qo'shiladi" : "Test deb belgilash — daromaddan chiqadi"}
+                                onClick={() => toggleOrgTest(o.id, !o.is_test)}
+                              >
+                                {o.is_test ? "Testdan chiqarish" : "Test"}
                               </Button>
                             </div>
                           </div>
