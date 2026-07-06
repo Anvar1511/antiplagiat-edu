@@ -138,6 +138,25 @@ const AdminPage = () => {
     checks_total: number; checks_month: number; checks_today: number;
     monthly: Array<{ month: string; payme: number; receipts: number; orgs: number; total: number }>;
   } | null>(null);
+  // Kunma-kun seriya + boyitilgan ko'rsatkichlar (admin_daily_series RPC)
+  const [daily, setDaily] = useState<{
+    series: Array<{ date: string; label: string; checks: number; payme: number; receipts: number; total: number; new_users: number }>;
+    doc_types: Array<{ type: string; count: number }>;
+    avg_orig: number; avg_ai: number; paying_users: number;
+    best_day: { date: string; revenue: number } | null;
+  } | null>(null);
+  // Kalendar: tanlangan kun statistikasi (admin_day_stats RPC)
+  const [selectedDay, setSelectedDay] = useState<string>(() =>
+    new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Tashkent" })).toISOString().slice(0, 10),
+  );
+  const [dayStats, setDayStats] = useState<{
+    day: string; checks_count: number; payme_sum: number; payme_count: number;
+    receipts_sum: number; receipts_count: number; new_users: number;
+    avg_orig: number; avg_ai: number;
+    doc_types: Array<{ type: string; count: number }>;
+    hourly: Array<{ hour: number; checks: number }>;
+  } | null>(null);
+  const [dayLoading, setDayLoading] = useState(false);
   // Universitetlar (Bosqich 3)
   const [orgs, setOrgs] = useState<Array<{
     id: string; name: string; student_count: number; check_quota: number;
@@ -438,18 +457,47 @@ const AdminPage = () => {
     if (!isAdmin) return;
     (async () => {
       try {
-        const { data, error } = await (supabase.rpc as any)("admin_finance_stats");
-        if (!error && data && (data as { ok?: boolean }).ok) {
-          setFinance(data as typeof finance);
-        } else if (error) {
-          console.warn("admin_finance_stats yuklanmadi (migratsiya kutilmoqda?):", error);
+        const [finRes, dailyRes] = await Promise.all([
+          (supabase.rpc as any)("admin_finance_stats"),
+          (supabase.rpc as any)("admin_daily_series", { _days: 30 }),
+        ]);
+        if (!finRes.error && finRes.data && (finRes.data as { ok?: boolean }).ok) {
+          setFinance(finRes.data as typeof finance);
+        } else if (finRes.error) {
+          console.warn("admin_finance_stats yuklanmadi (migratsiya kutilmoqda?):", finRes.error);
+        }
+        if (!dailyRes.error && dailyRes.data && (dailyRes.data as { ok?: boolean }).ok) {
+          setDaily(dailyRes.data as typeof daily);
         }
       } catch (e) {
-        console.warn("admin_finance_stats exception:", e);
+        console.warn("finance/daily stats exception:", e);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin]);
+
+  // Kalendar — tanlangan kun statistikasi
+  useEffect(() => {
+    if (!isAdmin || !selectedDay) return;
+    (async () => {
+      setDayLoading(true);
+      try {
+        const { data, error } = await (supabase.rpc as any)("admin_day_stats", { _day: selectedDay });
+        if (!error && data && (data as { ok?: boolean }).ok) {
+          setDayStats(data as typeof dayStats);
+        } else {
+          setDayStats(null);
+          if (error) console.warn("admin_day_stats yuklanmadi:", error);
+        }
+      } catch (e) {
+        console.warn("admin_day_stats exception:", e);
+        setDayStats(null);
+      } finally {
+        setDayLoading(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin, selectedDay]);
 
   const createOrg = async () => {
     const students = parseInt(orgForm.students.replace(/\D/g, ""), 10);
@@ -1262,6 +1310,203 @@ const AdminPage = () => {
               })() : (
                 <div className="rounded-xl border border-dashed border-border bg-muted/30 p-4 text-center text-xs text-muted-foreground">
                   Moliya paneli yuklanmoqda… Agar ko'rinmasa — admin_finance_stats migratsiyasini bazaga qo'llang.
+                </div>
+              )}
+
+              {/* ══ 📅 KALENDAR — kunlik ko'rish ══ */}
+              <div className="rounded-xl border border-border bg-card p-5">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="text-sm font-semibold">📅 Kunlik ko'rish — kalendardan kun tanlang</h3>
+                  <input
+                    type="date"
+                    value={selectedDay}
+                    max={new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Tashkent" })).toISOString().slice(0, 10)}
+                    onChange={(e) => setSelectedDay(e.target.value)}
+                    className="rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
+                  />
+                </div>
+                {dayLoading ? (
+                  <div className="flex items-center justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
+                ) : dayStats ? (() => {
+                  const fmt = (n: number) => n.toLocaleString("ru-RU");
+                  const dayTotal = dayStats.payme_sum + dayStats.receipts_sum;
+                  const maxHour = Math.max(1, ...dayStats.hourly.map((h) => h.checks));
+                  const hourMap = new Map(dayStats.hourly.map((h) => [h.hour, h.checks]));
+                  const DOC_L: Record<string, string> = { course: "Kurs ishi", diploma_graduate: "BMI", diploma_master: "Magistrlik", essay: "Esse", article: "Maqola", thesis: "Tezis", slides: "Taqdimot", other: "Boshqa" };
+                  return (
+                    <>
+                      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                        {[
+                          { label: "Tekshiruvlar", value: fmt(dayStats.checks_count), cls: "text-primary" },
+                          { label: "Tushum (jami)", value: `${fmt(dayTotal)} so'm`, cls: "text-emerald-600 dark:text-emerald-400" },
+                          { label: "Payme", value: `${fmt(dayStats.payme_sum)} (${dayStats.payme_count} ta)`, cls: "text-sky-600 dark:text-sky-400" },
+                          { label: "Cheklar", value: `${fmt(dayStats.receipts_sum)} (${dayStats.receipts_count} ta)`, cls: "text-purple-600 dark:text-purple-400" },
+                          { label: "Yangi foydalanuvchi", value: fmt(dayStats.new_users), cls: "text-indigo-600 dark:text-indigo-400" },
+                        ].map((k) => (
+                          <div key={k.label} className="rounded-lg bg-muted/40 p-3">
+                            <p className={`text-sm font-bold tabular-nums ${k.cls}`}>{k.value}</p>
+                            <p className="text-[10px] text-muted-foreground">{k.label}</p>
+                          </div>
+                        ))}
+                      </div>
+                      {/* Soatlik taqsimot */}
+                      {dayStats.checks_count > 0 && (
+                        <div className="mb-3">
+                          <p className="mb-2 text-[11px] font-medium text-muted-foreground">Soatlar bo'yicha tekshiruvlar (Toshkent vaqti)</p>
+                          <div className="flex items-end gap-0.5" style={{ height: 56 }}>
+                            {Array.from({ length: 24 }, (_, h) => {
+                              const c = hourMap.get(h) || 0;
+                              return (
+                                <div key={h} className="flex flex-1 flex-col items-center gap-0.5" title={`${h}:00 — ${c} ta`}>
+                                  <div className={`w-full rounded-t ${c > 0 ? "bg-primary/70" : "bg-muted"}`}
+                                    style={{ height: `${Math.max(2, (c / maxHour) * 44)}px` }} />
+                                  {h % 4 === 0 && <span className="text-[8px] text-muted-foreground">{h}</span>}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                      {/* Kun bo'yicha hujjat turlari */}
+                      {dayStats.doc_types.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {dayStats.doc_types.map((t) => (
+                            <span key={t.type} className="rounded-full bg-muted px-2.5 py-1 text-[11px]">
+                              {DOC_L[t.type] || t.type}: <strong>{t.count}</strong>
+                            </span>
+                          ))}
+                          {dayStats.avg_orig > 0 && (
+                            <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] text-emerald-700 dark:text-emerald-300">
+                              O'rt. originallik: <strong>{dayStats.avg_orig}%</strong>
+                            </span>
+                          )}
+                          {dayStats.avg_ai > 0 && (
+                            <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-700 dark:text-amber-300">
+                              O'rt. AI: <strong>{dayStats.avg_ai}%</strong>
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {dayStats.checks_count === 0 && dayTotal === 0 && (
+                        <p className="py-2 text-center text-xs text-muted-foreground">Bu kunda faoliyat bo'lmagan</p>
+                      )}
+                    </>
+                  );
+                })() : (
+                  <p className="py-4 text-center text-xs text-muted-foreground">
+                    Kun statistikasi yuklanmadi — admin_day_stats migratsiyasini bazaga qo'llang.
+                  </p>
+                )}
+              </div>
+
+              {/* ══ KUNMA-KUN JADVAL (30 kun) ══ */}
+              {daily && (
+                <div className="rounded-xl border border-border bg-card p-5">
+                  <h3 className="mb-4 text-sm font-semibold">Kunma-kun — oxirgi 30 kun</h3>
+                  <div className="max-h-80 overflow-y-auto overflow-x-auto">
+                    <table className="w-full min-w-[520px] text-sm">
+                      <thead className="sticky top-0 bg-card">
+                        <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                          <th className="pb-2 pr-3 font-medium">Sana</th>
+                          <th className="pb-2 pr-3 text-right font-medium">Tekshiruv</th>
+                          <th className="pb-2 pr-3 text-right font-medium">Yangi user</th>
+                          <th className="pb-2 pr-3 text-right font-medium">Payme</th>
+                          <th className="pb-2 pr-3 text-right font-medium">Cheklar</th>
+                          <th className="pb-2 text-right font-medium">Jami tushum</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {daily.series.map((d) => (
+                          <tr
+                            key={d.date}
+                            onClick={() => setSelectedDay(d.date)}
+                            className={`cursor-pointer border-b border-border/50 last:border-0 hover:bg-muted/40 ${d.date === selectedDay ? "bg-primary/5" : ""}`}
+                            title="Bosing — yuqorida kunlik tafsilot ochiladi"
+                          >
+                            <td className="py-2 pr-3 font-medium">{d.label}</td>
+                            <td className="py-2 pr-3 text-right tabular-nums">{d.checks || "—"}</td>
+                            <td className="py-2 pr-3 text-right tabular-nums text-muted-foreground">{d.new_users || "—"}</td>
+                            <td className="py-2 pr-3 text-right tabular-nums text-sky-600 dark:text-sky-400">{d.payme ? d.payme.toLocaleString("ru-RU") : "—"}</td>
+                            <td className="py-2 pr-3 text-right tabular-nums text-purple-600 dark:text-purple-400">{d.receipts ? d.receipts.toLocaleString("ru-RU") : "—"}</td>
+                            <td className="py-2 text-right font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{d.total ? d.total.toLocaleString("ru-RU") : "—"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="border-t-2 border-border font-semibold">
+                          <td className="py-2 pr-3">Jami (30 kun)</td>
+                          <td className="py-2 pr-3 text-right tabular-nums">{daily.series.reduce((s, d) => s + d.checks, 0)}</td>
+                          <td className="py-2 pr-3 text-right tabular-nums">{daily.series.reduce((s, d) => s + d.new_users, 0)}</td>
+                          <td className="py-2 pr-3 text-right tabular-nums text-sky-600 dark:text-sky-400">{daily.series.reduce((s, d) => s + d.payme, 0).toLocaleString("ru-RU")}</td>
+                          <td className="py-2 pr-3 text-right tabular-nums text-purple-600 dark:text-purple-400">{daily.series.reduce((s, d) => s + d.receipts, 0).toLocaleString("ru-RU")}</td>
+                          <td className="py-2 text-right tabular-nums text-emerald-600 dark:text-emerald-400">{daily.series.reduce((s, d) => s + d.total, 0).toLocaleString("ru-RU")}</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                  <p className="mt-2 text-[11px] text-muted-foreground">Qatorni bossangiz — yuqoridagi kalendar o'sha kunga o'tadi.</p>
+                </div>
+              )}
+
+              {/* ══ BOYITILGAN KO'RSATKICHLAR ══ */}
+              {daily && (
+                <div className="grid gap-4 lg:grid-cols-2">
+                  {/* Hujjat turlari (jami) */}
+                  <div className="rounded-xl border border-border bg-card p-5">
+                    <h3 className="mb-3 text-sm font-semibold">Hujjat turlari — jami tekshiruvlar</h3>
+                    {daily.doc_types.length === 0 ? (
+                      <p className="py-6 text-center text-xs text-muted-foreground">Ma'lumot yo'q</p>
+                    ) : (() => {
+                      const DOC_L: Record<string, string> = { course: "Kurs ishi", diploma_graduate: "BMI", diploma_master: "Magistrlik", essay: "Esse", article: "Maqola", thesis: "Tezis", slides: "Taqdimot", other: "Boshqa" };
+                      const maxT = Math.max(1, ...daily.doc_types.map((t) => t.count));
+                      return (
+                        <div className="space-y-2">
+                          {daily.doc_types.map((t) => (
+                            <div key={t.type}>
+                              <div className="mb-0.5 flex justify-between text-xs">
+                                <span>{DOC_L[t.type] || t.type}</span>
+                                <span className="font-semibold tabular-nums">{t.count.toLocaleString("ru-RU")}</span>
+                              </div>
+                              <div className="h-2 overflow-hidden rounded-full bg-muted">
+                                <div className="h-full bg-indigo-500" style={{ width: `${(t.count / maxT) * 100}%` }} />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Biznes ko'rsatkichlari */}
+                  <div className="rounded-xl border border-border bg-card p-5">
+                    <h3 className="mb-3 text-sm font-semibold">Biznes ko'rsatkichlari</h3>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="rounded-lg bg-muted/40 p-3">
+                        <p className="text-lg font-bold tabular-nums">{daily.paying_users.toLocaleString("ru-RU")}</p>
+                        <p className="text-[11px] text-muted-foreground">To'lov qilgan foydalanuvchi</p>
+                        {finance && finance.users_total > 0 && (
+                          <p className="text-[10px] text-muted-foreground/70">
+                            Konversiya: {((daily.paying_users / finance.users_total) * 100).toFixed(1)}%
+                          </p>
+                        )}
+                      </div>
+                      <div className="rounded-lg bg-muted/40 p-3">
+                        <p className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                          {daily.best_day ? daily.best_day.revenue.toLocaleString("ru-RU") : "—"}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">Eng yaxshi kun (tushum)</p>
+                        {daily.best_day && <p className="text-[10px] text-muted-foreground/70">{daily.best_day.date}</p>}
+                      </div>
+                      <div className="rounded-lg bg-muted/40 p-3">
+                        <p className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{daily.avg_orig}%</p>
+                        <p className="text-[11px] text-muted-foreground">O'rtacha originallik (aniq, jami)</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/40 p-3">
+                        <p className="text-lg font-bold tabular-nums text-amber-600 dark:text-amber-400">{daily.avg_ai}%</p>
+                        <p className="text-[11px] text-muted-foreground">O'rtacha AI (aniq, jami)</p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
 
