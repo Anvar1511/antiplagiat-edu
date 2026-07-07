@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -14,8 +14,6 @@ import HistoryPage from "./pages/HistoryPage.tsx";
 import AdminPage from "./pages/AdminPage.tsx";
 import VerifyPage from "./pages/VerifyPage.tsx";
 import OrganizationPage from "./pages/OrganizationPage.tsx";
-import HumanizePage from "./pages/HumanizePage.tsx";
-import ProfessionalPage from "./pages/ProfessionalPage.tsx";
 import InvitePage from "./pages/InvitePage.tsx";
 import UstozPage from "./pages/UstozPage.tsx";
 import CommercialOfferPage from "./pages/CommercialOfferPage.tsx";
@@ -45,8 +43,10 @@ const App = () => (
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/verify/:reportId" element={<VerifyPage />} />
               <Route path="/organization" element={<OrganizationPage />} />
-              <Route path="/humanize" element={<HumanizePage />} />
-              <Route path="/professional" element={<ProfessionalPage />} />
+              {/* Obro' tozalash: humanizer va professional xizmatlar olib tashlandi.
+                  Eski havolalar tekshiruvga yo'naltiriladi. */}
+              <Route path="/humanize" element={<Navigate to="/check" replace />} />
+              <Route path="/professional" element={<Navigate to="/check" replace />} />
               <Route path="/university" element={<UniversityPage />} />
               <Route path="/invite" element={<InvitePage />} />
               <Route path="/ustoz" element={<UstozPage />} />

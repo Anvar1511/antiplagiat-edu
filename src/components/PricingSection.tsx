@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Check, GraduationCap, Sparkles, Building2, Wand2, Calculator } from "lucide-react";
+import { Check, GraduationCap, Sparkles, Building2, Calculator } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 
@@ -18,24 +18,6 @@ const ustozFeatures = [
   "Plagiat + AI aniqlash — bir tarifda",
   "Barcha hujjat turlari (Word, PDF, matn)",
   "Xavfsiz to'lov — Payme orqali",
-];
-
-const humanizerSingleFeatures = [
-  "Faqat o'zingizga kerakli so'z miqdorida to'lov",
-  "Har 1,000 so'z — atigi 5,000 so'm",
-  "10,000 so'zgacha (~33 sahifa)",
-  "4 ta tilda: o'zbek, rus, ingliz",
-  "4 ta uslub: akademik, ilmiy, prof., sodda",
-  "Mazmun saqlanadi — faqat uslub o'zgaradi",
-];
-
-const humanizerProFeatures = [
-  "Kuniga 10 marta humanize",
-  "Har birida 10,000 so'zgacha",
-  "30 kun davomida amal qiladi",
-  "Eng kuchli AI model (gemini-2.5-pro)",
-  "Barcha tillar va uslublar",
-  "Birinchi navbatdagi qo'llab-quvvatlash",
 ];
 
 const PricingSection = () => {

@@ -19,7 +19,6 @@ const CARD_HOLDER = "Mavlonov Oybek";
 const PAYME_SINGLE_TIYIN = 2_700_000;      // 27,000 so'm — 1 ta tekshiruv
 const PAYME_TEACHER_TIYIN = 29_700_000;    // 297,000 so'm — Ustoz oylik
 const PAYME_YEARLY_TIYIN = 99_700_000;     // 997,000 so'm — Ustoz PRO yillik
-const PAYME_HUMANIZE_MONTHLY_TIYIN = 19_700_000; // 197,000 so'm — Humanizer Ustoz oylik
 const TEACHER_DAILY_LIMIT = 10;
 
 // ⚡ Rasmni canvas orqali maks o'lchamga siqamiz va JPEG dataURL qaytaramiz.
@@ -68,13 +67,6 @@ async function compressImageToDataUrl(
   } catch {
     return readAsDataUrl(file);
   }
-}
-
-// Humanizer pay-per-text: 5,000 so'm har 1,000 so'z uchun (yuqoriga yaxlitlanadi)
-const HUMANIZE_PRICE_PER_1K_SUM = 5000;
-function calcHumanizePrice(words: number): number {
-  const blocks = Math.max(1, Math.ceil(words / 1000));
-  return blocks * HUMANIZE_PRICE_PER_1K_SUM;
 }
 
 const docTypes = [
@@ -159,60 +151,29 @@ const CheckPage = () => {
 
   // Plan from URL
   const planParam = searchParams.get("plan");
-  const plan:
-    | "single"
-    | "teacher"
-    | "yearly"
-    | "humanize-single"
-    | "humanize-monthly" =
-    planParam === "teacher"
-      ? "teacher"
-      : planParam === "yearly"
-        ? "yearly"
-        : planParam === "humanize-single"
-          ? "humanize-single"
-          : planParam === "humanize-monthly"
-            ? "humanize-monthly"
-            : "single";
-  const isSubscriptionPlan =
-    plan === "teacher" || plan === "yearly" || plan === "humanize-monthly";
-  const isHumanizePlan = plan === "humanize-single" || plan === "humanize-monthly";
-  const isPlagiarismSubscriptionPlan = plan === "teacher" || plan === "yearly";
-
-  // For humanize-single, price depends on `words` query param (default 1000 = 5,000 so'm)
-  const wordsParam = Math.max(1, Math.min(10000, parseInt(searchParams.get("words") || "1000", 10) || 1000));
-  const humanizeSinglePriceNum = plan === "humanize-single" ? calcHumanizePrice(wordsParam) : 0;
+  const plan: "single" | "teacher" | "yearly" =
+    planParam === "teacher" ? "teacher" : planParam === "yearly" ? "yearly" : "single";
+  const isSubscriptionPlan = plan === "teacher" || plan === "yearly";
+  const isPlagiarismSubscriptionPlan = isSubscriptionPlan;
 
   const PAYME_AMOUNT_TIYIN =
     plan === "yearly"
       ? PAYME_YEARLY_TIYIN
       : plan === "teacher"
         ? PAYME_TEACHER_TIYIN
-        : plan === "humanize-monthly"
-          ? PAYME_HUMANIZE_MONTHLY_TIYIN
-          : plan === "humanize-single"
-            ? humanizeSinglePriceNum * 100
-            : PAYME_SINGLE_TIYIN;
+        : PAYME_SINGLE_TIYIN;
   const PAYME_PRICE_LABEL =
     plan === "yearly"
       ? "997,000"
       : plan === "teacher"
         ? "297,000"
-        : plan === "humanize-monthly"
-          ? "197,000"
-          : plan === "humanize-single"
-            ? humanizeSinglePriceNum.toLocaleString("ru-RU")
-            : "27,000";
+        : "27,000";
   const PAYME_PRICE_NUM =
     plan === "yearly"
       ? 997000
       : plan === "teacher"
         ? 297000
-        : plan === "humanize-monthly"
-          ? 197000
-          : plan === "humanize-single"
-            ? humanizeSinglePriceNum
-            : 27000;
+        : 27000;
 
   // Require login before using the checker
   useEffect(() => {
@@ -223,7 +184,7 @@ const CheckPage = () => {
 
   // If user landed via a plan link, only show payment when they do not already have access.
   useEffect(() => {
-    if ((isSubscriptionPlan || isHumanizePlan) && user) {
+    if (isSubscriptionPlan && user) {
       if (profileLoading) return;
       const hasActivePlagiatSub =
         subscriptionExpiresAt &&
@@ -240,7 +201,7 @@ const CheckPage = () => {
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSubscriptionPlan, isHumanizePlan, user, subscriptionExpiresAt, isPlagiarismSubscriptionPlan, profileLoading, file, paidChecks]);
+  }, [isSubscriptionPlan, user, subscriptionExpiresAt, isPlagiarismSubscriptionPlan, profileLoading, file, paidChecks]);
 
   useEffect(() => {
     const fetchFreeStatus = async () => {
@@ -449,8 +410,6 @@ const CheckPage = () => {
           docType: selectedDoc?.label || (
             plan === "teacher" ? "Ustoz oylik obunasi"
             : plan === "yearly" ? "Ustoz PRO yillik obunasi"
-            : plan === "humanize-monthly" ? "Humanizer oylik obunasi"
-            : plan === "humanize-single" ? "Humanizer 1 marta"
             : ""
           ),
           plan,
@@ -468,9 +427,7 @@ const CheckPage = () => {
               ? "Ustoz oylik obunasi 30 kunga faollashtirildi."
               : plan === "yearly"
                 ? "Ustoz PRO yillik obunasi 365 kunga faollashtirildi."
-                : plan === "humanize-monthly"
-                  ? "Humanizer oylik obunasi 30 kunga faollashtirildi."
-                  : `${data.paymentMethod} orqali ${data.amount} UZS to'lov aniqlandi.`,
+                : `${data.paymentMethod} orqali ${data.amount} UZS to'lov aniqlandi.`,
         });
         // Profilni qayta yuklash — UI yangilanishi uchun
         if (user) {

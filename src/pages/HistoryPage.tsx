@@ -39,14 +39,6 @@ interface PaymentRecord {
   card_last4?: string | null;
 }
 
-interface HumanizeRecord {
-  id: string;
-  language: string;
-  style: string;
-  word_count: number;
-  created_at: string;
-  humanized_text?: string | null;
-}
 
 const docTypeLabels: Record<string, string> = {
   course: "Kurs ishi",
@@ -86,10 +78,9 @@ const HistoryPage = () => {
 
   const [checks, setChecks] = useState<CheckRecord[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
-  const [humanizes, setHumanizes] = useState<HumanizeRecord[]>([]);
   const [profile, setProfile] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
-  const [section, setSection] = useState<"checks" | "humanize">("checks");
+  const [section] = useState<"checks">("checks");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [refStats, setRefStats] = useState<{ invited: number; paid: number; bonus_earned: number } | null>(null);
@@ -251,16 +242,14 @@ const HistoryPage = () => {
     (async () => {
       const uid = effectiveUserId;
       try {
-      const [checksRes, paymeRes, receiptsRes, profileRes, humanizeRes] = await Promise.all([
+      const [checksRes, paymeRes, receiptsRes, profileRes] = await Promise.all([
         supabase.from("check_history").select("*").eq("user_id", uid).order("created_at", { ascending: false }),
         supabase.from("payme_transactions").select("id, amount, created_at, state").eq("user_id", uid).order("created_at", { ascending: false }),
         supabase.from("verified_receipts").select("id, amount, created_at, card_last4").eq("user_id", uid).order("created_at", { ascending: false }),
         supabase.from("profiles").select("*").eq("user_id", uid).maybeSingle(),
-        supabase.from("humanize_history").select("id, language, style, word_count, created_at, humanized_text").eq("user_id", uid).order("created_at", { ascending: false }),
       ]);
 
       setChecks(checksRes.data ?? []);
-      setHumanizes((humanizeRes.data as HumanizeRecord[]) ?? []);
       setProfile((profileRes.data as Record<string, unknown>) ?? {});
 
       const paymePayments: PaymentRecord[] = (paymeRes.data ?? [])
@@ -330,10 +319,10 @@ const HistoryPage = () => {
     }
   };
 
-  const spendBonus = async (kind: "check" | "humanize") => {
+  const spendBonus = async (kind: "check") => {
     setSpending(true);
     try {
-      const rpc = kind === "check" ? "spend_bonus_check" : "spend_bonus_humanize";
+      const rpc = "spend_bonus_check";
       const { data, error } = await supabase.rpc(rpc);
       if (error) {
         toast.error(error.message || "Xato");
@@ -351,7 +340,7 @@ const HistoryPage = () => {
         return;
       }
       toast.success(
-        kind === "check" ? "✅ Bonusdan 1 ta tekshiruv qo'shildi" : "✅ Bonusdan 1 ta humanize qo'shildi",
+        "✅ Bonusdan 1 ta tekshiruv qo'shildi",
       );
       // Profilingni qayta yuklash
       const { data: prof } = await supabase.from("profiles").select("*").eq("user_id", user!.id).maybeSingle();
@@ -375,13 +364,6 @@ const HistoryPage = () => {
   const checkDailyLimit = subActive ? 10 : 0;
   const paidChecks = Number(profile.paid_checks ?? 0);
 
-  // ── Humanizer obuna ──
-  const humTier = (profile.humanize_subscription_tier as string | null) ?? null;
-  const humExpires = (profile.humanize_subscription_expires_at as string | null) ?? null;
-  const humActive = !!humExpires && new Date(humExpires).getTime() > Date.now();
-  const dailyHumUsed = profile.daily_humanize_date === todayTashkent ? Number(profile.daily_humanize_count ?? 0) : 0;
-  const humDailyLimit = humActive ? 10 : 0;
-  const humCredits = Number(profile.humanize_credits ?? 0);
 
   // ── Statistika ──
   const stats = useMemo(() => {
@@ -394,19 +376,16 @@ const HistoryPage = () => {
       ? Math.round(withAi.reduce((s, c) => s + (c.ai_percent || 0), 0) / withAi.length)
       : 0;
     const bestOrig = withOrig.length ? Math.max(...withOrig.map((c) => c.originality_percent || 0)) : 0;
-    const totalHumWords = humanizes.reduce((s, h) => s + (h.word_count || 0), 0);
     const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
     return {
       totalChecks: checks.length,
       avgOrig,
       avgAi,
       bestOrig,
-      totalHumanizes: humanizes.length,
-      totalHumWords,
       totalPaid,
       paymentsCount: payments.length,
     };
-  }, [checks, humanizes, payments]);
+  }, [checks, payments]);
 
   const phone = (profile.phone as string | null) || user?.phone || "—";
   const memberSince = profile.created_at
@@ -463,7 +442,7 @@ const HistoryPage = () => {
                       A'zo bo'lgan: {memberSince}
                     </div>
                   </div>
-                  {(subActive || humActive) && (
+                  {subActive && (
                     <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
                       ⭐ Faol obunachi
                     </span>
@@ -573,16 +552,6 @@ const HistoryPage = () => {
                     🔍 1 ta tekshiruv
                     <div className="text-xs text-muted-foreground">−27,000 so'm</div>
                   </button>
-                  {/* Humanize bonus tugmasi — vaqtincha yashirilgan
-                  <button
-                    disabled={bonusBalance < 5000 || spending}
-                    onClick={() => spendBonus("humanize")}
-                    className="rounded-lg border border-amber-500/30 bg-background px-3 py-2 text-sm font-medium transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    🪄 1 ta humanize
-                    <div className="text-xs text-muted-foreground">−5,000 so'm</div>
-                  </button>
-                  */}
                 </div>
 
                 {/* Referal havola */}
@@ -704,16 +673,6 @@ const HistoryPage = () => {
                 >
                   Tekshiruvlar ({visibleChecks.length})
                 </button>
-                {/* Humanize tab — vaqtincha yashirilgan
-                <button
-                  onClick={() => setSection("humanize")}
-                  className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
-                    section === "humanize" ? "bg-background shadow-sm" : "text-muted-foreground"
-                  }`}
-                >
-                  Humanize ({humanizes.length})
-                </button>
-                */}
               </div>
 
               {section === "checks" && (
@@ -816,75 +775,6 @@ const HistoryPage = () => {
                 )
               )}
 
-              {section === "humanize" && (
-                humanizes.length === 0 ? (
-                  <div className="rounded-xl border border-border p-12 text-center">
-                    <Wand2 className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
-                    <p className="text-muted-foreground">Hali humanize qilinmagan</p>
-                    <Link to="/humanize" className="mt-2 inline-block text-sm font-medium text-purple-600 hover:underline">
-                      Birinchi marta humanize qilish →
-                    </Link>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {humanizes.map((h) => (
-                      <motion.div
-                        key={h.id}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="rounded-xl border border-border p-4"
-                      >
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-purple-500/10">
-                              <Sparkles className="h-4 w-4 text-purple-600" />
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium">
-                                {h.word_count.toLocaleString()} so'z humanize qilindi
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                {langLabels[h.language] || h.language} · {h.style} · {new Date(h.created_at).toLocaleDateString("uz")}
-                              </p>
-                            </div>
-                          </div>
-                          {h.humanized_text && (
-                            <div className="flex shrink-0 gap-1">
-                              <button
-                                onClick={() => setExpandedId(expandedId === h.id ? null : h.id)}
-                                className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
-                              >
-                                {expandedId === h.id ? "Yopish" : "Ko'rish"}
-                              </button>
-                              <button
-                                onClick={async () => {
-                                  try {
-                                    await navigator.clipboard.writeText(h.humanized_text || "");
-                                    setCopiedId(h.id);
-                                    setTimeout(() => setCopiedId(null), 1500);
-                                    toast.success("Nusxa olindi");
-                                  } catch {
-                                    toast.error("Nusxa olishda xato");
-                                  }
-                                }}
-                                className="flex items-center gap-1 rounded-lg bg-purple-600 px-2.5 py-1.5 text-xs font-medium text-white hover:opacity-90"
-                              >
-                                {copiedId === h.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                                {copiedId === h.id ? "Olindi" : "Nusxa"}
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                        {expandedId === h.id && h.humanized_text && (
-                          <div className="mt-3 max-h-72 overflow-y-auto rounded-lg border border-border bg-muted/30 p-3 text-sm leading-relaxed whitespace-pre-wrap">
-                            {h.humanized_text}
-                          </div>
-                        )}
-                      </motion.div>
-                    ))}
-                  </div>
-                )
-              )}
             </>
           )}
         </div>

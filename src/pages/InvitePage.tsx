@@ -130,7 +130,7 @@ const InvitePage = () => {
     <div className="min-h-screen bg-gradient-to-b from-amber-50/40 via-background to-background dark:from-amber-500/5">
       <SEO
         title="Do'stlaringizni taklif qiling — 5000 so'm bonus"
-        description="Har bir taklif qilgan do'stingiz birinchi to'lovini qilsa, sizga 5000 so'm bonus tushadi. Bonusni tekshiruv va humanize uchun sarflang."
+        description="Har bir taklif qilgan do'stingiz birinchi to'lovini qilsa, sizga 5000 so'm bonus tushadi. Bonusni tekshiruvlar uchun sarflang."
         path="/invite"
       />
       <Navbar />
@@ -153,7 +153,7 @@ const InvitePage = () => {
               </h1>
               <p className="mt-2 text-sm text-muted-foreground sm:text-base">
                 Do'stingiz ro'yxatdan o'tib <strong>birinchi to'lovini</strong> qilganda sizning balansingizga
-                avtomatik <strong>5,000 so'm</strong> tushadi. Bonus bilan tekshiruv yoki humanize sotib oling.
+                avtomatik <strong>5,000 so'm</strong> tushadi. Bonus bilan tekshiruv sotib oling.
               </p>
             </div>
           </div>
@@ -305,7 +305,7 @@ const InvitePage = () => {
               <div>
                 <div className="font-medium">Bonusni sarflang</div>
                 <div className="text-sm text-muted-foreground">
-                  Bonusni tekshiruv (27,000 so'mdan) yoki humanize (5,000 so'mdan) uchun sarflashingiz mumkin.
+                  Bonusni tekshiruvlar uchun sarflashingiz mumkin (27,000 so'm — 1 tekshiruv).
                 </div>
               </div>
             </li>
@@ -399,7 +399,7 @@ const InvitePage = () => {
             <div>
               <div className="font-medium">Pulga aylantira olamanmi?</div>
               <p className="text-muted-foreground">
-                Bonus faqat platformamiz xizmatlari (tekshiruv, humanize) uchun ishlatiladi.
+                Bonus faqat platforma tekshiruvlari uchun ishlatiladi.
                 Naqd pulga aylantirilmaydi.
               </p>
             </div>

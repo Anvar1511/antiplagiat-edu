@@ -102,7 +102,6 @@ const ResultsPage = () => {
   const [topic, setTopic] = useState(
     () => state?.topic || extractTopicFromFileName(state?.fileName ?? ""),
   );
-  const [showAiOnCert, setShowAiOnCert] = useState(true);
   const [certGenerated, setCertGenerated] = useState(false);
   const [certId, setCertId] = useState("");
   const [verifyUrl, setVerifyUrl] = useState("");
@@ -321,7 +320,7 @@ const ResultsPage = () => {
         authorName: authorName.trim(),
         topic: topic.trim() || extractTopicFromFileName(state?.fileName || ""),
         modulesChecked: databasesUsed.length,
-        showAi: showAiOnCert,
+        showAi: true, // AI natijasi har doim ko'rsatiladi — yashirish halol emas
       }, { skipDownload: true });
 
       // 3) Storage'ga yuklash: {user_id}/{cert_id}.pdf (public bucket)
@@ -399,7 +398,7 @@ const ResultsPage = () => {
     }
     // Fallback: download image + open Telegram share
     downloadImage(imgDataUrl, "sertifikat-telegram.png");
-    const text = `✅ Mening ilmiy ishim antiplagiat tekshiruvidan muvaffaqiyatli o'tdi!\n\n📄 Originallik: ${originalityPercent}%\n🤖 AI: ${aiPercent}%\n\n🔗 Sertifikatni tekshirish: ${verifyUrl}\n\n📌 antiplagiat-edu.uz — O'zbekistonning #1 antiplagiat platformasi`;
+    const text = `✅ Mening ilmiy ishim antiplagiat tekshiruvidan muvaffaqiyatli o'tdi!\n\n📄 Originallik: ${originalityPercent}%\n🤖 AI: ${aiPercent}%\n\n🔗 Sertifikatni tekshirish: ${verifyUrl}\n\n📌 antiplagiat-edu.uz — O'zbekistonning akademik antiplagiat platformasi`;
     window.open(`https://t.me/share/url?url=${encodeURIComponent(verifyUrl)}&text=${encodeURIComponent(text)}`, "_blank");
   };
 
@@ -672,31 +671,6 @@ const ResultsPage = () => {
     return { plagSentences: plag, aiSentences: ai, susSentences: sus, totalSentences: total };
   }, [annotated]);
 
-  // Belgilangan (qizil+sariq) jumlalarni yig'ib, humanize uchun matn tayyorlaymiz
-  const flaggedText = useMemo(() => {
-    if (annotated.length === 0) return "";
-    const lines: string[] = [];
-    annotated.forEach((para) => {
-      if (para.isHeading) return;
-      para.sentences.forEach((s) => {
-        const cat = (s as { category?: string }).category;
-        // Plagiat va AI jumlalarni qayta yozishga jo'natamiz. Shubxali ham —
-        // foydalanuvchi xohlasa.
-        if (cat === "plag" || cat === "ai" || cat === "sus") lines.push(s.text);
-      });
-    });
-    return lines.join(" ");
-  }, [annotated]);
-
-  const flaggedWordCount = flaggedText.trim().split(/\s+/).filter(Boolean).length;
-  const flaggedPrice = Math.max(1, Math.ceil(flaggedWordCount / 1000)) * 5000;
-
-  const handleHumanizeFlagged = () => {
-    if (!flaggedText) return;
-    // /humanize sahifasiga prefill matn bilan o'tamiz
-    navigate("/humanize", { state: { prefillText: flaggedText, fromResults: true } });
-  };
-
   return (
     <div className="min-h-screen flex flex-col">
       <SEO
@@ -943,34 +917,10 @@ const ResultsPage = () => {
               </div>
             )}
 
-            {/* Aniq tuzatish ustasi — har jumlani alohida AI bilan qayta yozish */}
-            {matchedSentences.length > 0 && (
-              <PlagiatFixer
-                matched={matchedSentences}
-                originalText={analyzedText}
-                fileName={state?.fileName || "tuzatilgan.docx"}
-                language={detectedLanguage}
-              />
-            )}
+            {/* Iqtibos qo'llanmasi — belgilangan jumlalarni TO'G'RI rasmiylashtirish
+                bo'yicha ta'limiy yo'riqnoma (avtomatik qayta yozish YO'Q — halol yo'l) */}
+            {matchedSentences.length > 0 && <CitationGuide matched={matchedSentences} />}
 
-            {/* Professional xizmat — originallik past bo'lganda kontekstli taklif */}
-            {originalityPercent < 70 && (
-              <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-5 sm:flex-row sm:items-center">
-                <div className="flex-1">
-                  <p className="font-semibold">Professional yordam kerakmi?</p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    Mutaxassislarimiz ishingiz originalligini kerakli darajagacha
-                    (80% / 90% / 95%) ko'tarib beradi — ma'no va ilmiy mazmun saqlanadi.
-                  </p>
-                </div>
-                <Link to={`/professional${state?.historyId ? `?check=${state.historyId}` : ""}`} className="shrink-0">
-                  <Button variant="outline" className="gap-2 border-primary/40 text-primary hover:bg-primary/10">
-                    <Wand2 className="h-4 w-4" />
-                    Xizmatni ko'rish
-                  </Button>
-                </Link>
-              </div>
-            )}
 
             {(
               <div id="cert-section" className={`mb-6 scroll-mt-20 rounded-xl border-2 p-6 ${originalityPercent >= 70 ? "border-success/30 bg-success/5" : "border-warning/30 bg-warning/5"}`}>
@@ -1008,25 +958,6 @@ const ResultsPage = () => {
                       </p>
                     </div>
 
-                    {/* AI tahlil natijasini sertifikatda ko'rsatish/yashirish */}
-                    <div className="rounded-lg border border-border bg-background p-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex-1">
-                          <label htmlFor="show-ai-cert" className="text-sm font-medium cursor-pointer">
-                            Sertifikatda AI natijasini ko'rsatish
-                          </label>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            "AIda yozilgan qismi: {aiPercent}%" qatori sertifikatda
-                            ko'rinadimi yoki yashirinadi
-                          </p>
-                        </div>
-                        <Switch
-                          id="show-ai-cert"
-                          checked={showAiOnCert}
-                          onCheckedChange={setShowAiOnCert}
-                        />
-                      </div>
-                    </div>
                     <Button
                       className="w-full gap-2 bg-success hover:bg-success/90"
                       size="lg"
@@ -1108,28 +1039,17 @@ const ResultsPage = () => {
 };
 
 // ────────────────────────────────────────────────────────────
-// PlagiatFixer — har plagiat jumlasini alohida AI bilan qayta
-// yozish + .docx eksport. Foydalanuvchi aniq nimani tuzatish
-// kerakligini ko'radi va kunlik 80 ta bepul AI parafraza oladi.
+// CitationGuide — belgilangan jumlalarni TO'G'RI iqtibos qilish
+// bo'yicha ta'limiy yo'riqnoma. Avtomatik qayta yozish YO'Q —
+// akademik halollik platformasi plagiatni "yashirishga" emas,
+// to'g'ri rasmiylashtirishga o'rgatadi.
 // ────────────────────────────────────────────────────────────
 
-type PlagiatFixerProps = {
+type CitationGuideProps = {
   matched: Array<{ sentence: string; match: number; sourceUrl: string; sourceTitle: string; module?: string }>;
-  originalText: string;
-  fileName: string;
-  language: string;
 };
 
-type FixState = {
-  rewriting: boolean;
-  rewritten: string | null;
-  edited: string | null; // user's own edits override AI
-  accepted: boolean;
-  error: string | null;
-};
-
-const PlagiatFixer = ({ matched, originalText, fileName, language }: PlagiatFixerProps) => {
-  // Bir xil jumlalarning dublikatlarini olib tashlaymiz va xilma-xil saqlaymiz
+const CitationGuide = ({ matched }: CitationGuideProps) => {
   const items = useMemo(() => {
     const seen = new Set<string>();
     return matched
@@ -1139,279 +1059,100 @@ const PlagiatFixer = ({ matched, originalText, fileName, language }: PlagiatFixe
         seen.add(k);
         return true;
       })
-      .sort((a, b) => b.match - a.match);
+      .sort((a, b) => b.match - a.match)
+      .slice(0, 10);
   }, [matched]);
 
-  const [states, setStates] = useState<Record<number, FixState>>({});
-  const [usedToday, setUsedToday] = useState<number | null>(null);
-  const [dailyLimit, setDailyLimit] = useState<number>(80);
-  const [exporting, setExporting] = useState(false);
+  const [openIdx, setOpenIdx] = useState<number | null>(0);
   const { toast } = useToast();
-
-  const acceptedCount = Object.values(states).filter((s) => s.accepted).length;
-
-  const setState = (idx: number, patch: Partial<FixState>) =>
-    setStates((prev) => ({
-      ...prev,
-      [idx]: {
-        rewriting: false, rewritten: null, edited: null, accepted: false, error: null,
-        ...(prev[idx] || {}),
-        ...patch,
-      },
-    }));
-
-  const rewriteOne = async (idx: number) => {
-    const item = items[idx];
-    if (!item) return;
-    setState(idx, { rewriting: true, error: null });
-    try {
-      const { data, error } = await supabase.functions.invoke("rewrite-sentence", {
-        body: { sentence: item.sentence, language },
-      });
-      if (error || data?.error) {
-        const msg = data?.error || (error as { message?: string })?.message || "AI xato";
-        if (data?.limit_reached) {
-          setDailyLimit(Number(data.daily_limit ?? 80));
-          setUsedToday(Number(data.used_today ?? 80));
-        }
-        setState(idx, { rewriting: false, error: msg });
-        toast({ title: "Xato", description: msg, variant: "destructive" });
-        return;
-      }
-      setState(idx, {
-        rewriting: false,
-        rewritten: String(data.rewritten),
-        edited: null,
-        error: null,
-      });
-      if (typeof data.used_today === "number") setUsedToday(data.used_today);
-      if (typeof data.daily_limit === "number") setDailyLimit(data.daily_limit);
-    } catch (e) {
-      setState(idx, { rewriting: false, error: e instanceof Error ? e.message : "Tarmoq xatosi" });
-    }
-  };
-
-  const editLocally = (idx: number, value: string) => setState(idx, { edited: value });
-  const accept = (idx: number) => setState(idx, { accepted: true });
-  const unaccept = (idx: number) => setState(idx, { accepted: false });
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast({ title: "Nusxa olindi", description: "Jumla buferga ko'chirildi" });
-    } catch {
-      toast({ title: "Xato", description: "Nusxa olinmadi", variant: "destructive" });
-    }
-  };
-
-  // .docx eksport — qabul qilingan tuzatishlarni original matnga almashtirib yuklab beradi
-  const exportDocx = async () => {
-    if (acceptedCount === 0) {
-      toast({ title: "Qabul qilingan tuzatish yo'q", description: "Avval kamida 1 ta jumlani qabul qiling.", variant: "destructive" });
-      return;
-    }
-    setExporting(true);
-    try {
-      let newText = originalText;
-      items.forEach((it, idx) => {
-        const s = states[idx];
-        if (!s?.accepted) return;
-        const replacement = s.edited ?? s.rewritten;
-        if (!replacement) return;
-        // Birinchi marta uchragan original jumlani yangisi bilan almashtiramiz
-        const pos = newText.indexOf(it.sentence);
-        if (pos >= 0) {
-          newText = newText.slice(0, pos) + replacement + newText.slice(pos + it.sentence.length);
-        }
-      });
-
-      // Minimal DOCX yaratish (JSZip orqali)
-      const JSZip = (await import("jszip")).default;
-      const zip = new JSZip();
-      const paragraphs = newText.split(/\n+/).filter((p) => p.trim());
-      const xmlEscape = (s: string) => s
-        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
-      const bodyXml = paragraphs.map(
-        (p) => `<w:p><w:r><w:t xml:space="preserve">${xmlEscape(p)}</w:t></w:r></w:p>`,
-      ).join("");
-      zip.file("[Content_Types].xml",
-        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-<Default Extension="xml" ContentType="application/xml"/>
-<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-</Types>`);
-      zip.file("_rels/.rels",
-        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
-</Relationships>`);
-      zip.file("word/document.xml",
-        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-<w:body>${bodyXml}</w:body>
-</w:document>`);
-      const blob = await zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `tuzatilgan-${fileName.replace(/\.[^.]+$/, "")}.docx`;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 500);
-      toast({
-        title: "✅ Yuklab olindi",
-        description: `${acceptedCount} ta tuzatish bilan yangi versiya tayyor. Endi shu fayllni qayta tekshiring — plagiat foiz pasayadi.`,
-      });
-    } catch (e) {
-      toast({ title: "Eksport xato", description: e instanceof Error ? e.message : "—", variant: "destructive" });
-    } finally {
-      setExporting(false);
-    }
-  };
+  const year = new Date().getFullYear();
 
   if (items.length === 0) return null;
 
+  const copyText = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: "Nusxa olindi" });
+    } catch {
+      toast({ title: "Nusxa olinmadi", variant: "destructive" });
+    }
+  };
+
   return (
-    <div className="mb-8 rounded-xl border-2 border-amber-400/50 bg-gradient-to-br from-amber-50 to-orange-50 p-6 dark:from-amber-500/10 dark:to-orange-500/10 dark:border-amber-500/40">
-      <div className="flex items-start justify-between gap-3 mb-3 flex-wrap">
-        <div>
-          <h2 className="font-bold text-lg flex items-center gap-2">
-            🎯 Aniq tuzatish ustasi
-          </h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Quyida <strong>aynan o'sha {items.length} ta jumla</strong> plagiat sifatida aniqlangan.
-            Har birini AI yordamida qayta yozing va tuzatilgan .docx faylni yuklab oling.
-          </p>
+    <div className="mb-6 rounded-2xl border border-border bg-card p-5">
+      <div className="mb-1 flex items-center gap-2">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/10">
+          <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" />
         </div>
-        <div className="text-right text-xs text-muted-foreground">
-          <div>Qabul qilingan: <strong className="text-foreground">{acceptedCount} / {items.length}</strong></div>
-          {usedToday !== null && (
-            <div>AI parafraza bugun: {usedToday} / {dailyLimit}</div>
-          )}
-        </div>
+        <h2 className="font-semibold">Iqtibos qo'llanmasi — {items.length} ta jumla e'tibor talab qiladi</h2>
       </div>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Quyidagi jumlalar manbalar bilan mos keldi. Manbadan foydalanish xato emas —
+        uni <strong>to'g'ri rasmiylashtirish</strong> kerak: tirnoq ichiga oling va manbani
+        ko'rsating, yoki fikrni <strong>o'z so'zlaringiz bilan</strong> qayta ifodalab, baribir
+        manbaga havola qiling. To'g'ri iqtibos plagiat hisoblanmaydi.
+      </p>
 
-      <div className="space-y-4">
+      <div className="space-y-2">
         {items.map((m, i) => {
-          const s = states[i] || { rewriting: false, rewritten: null, edited: null, accepted: false, error: null };
-          const finalText = s.edited ?? s.rewritten ?? "";
+          const open = openIdx === i;
+          const shortTitle = (m.sourceTitle || "Manba").slice(0, 60);
+          const apaExample = `"${m.sentence.trim().slice(0, 80)}${m.sentence.trim().length > 80 ? "…" : ""}" (${shortTitle}, ${year})`;
+          const gostExample = `${shortTitle} [${i + 1}]`;
           return (
-            <div
-              key={i}
-              className={`rounded-lg border-2 bg-background p-4 transition ${
-                s.accepted ? "border-green-500/50 bg-green-50/50 dark:bg-green-500/5" : "border-border"
-              }`}
-            >
-              <div className="flex items-center gap-2 mb-2 flex-wrap text-xs">
-                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-bold text-amber-700 dark:text-amber-300">
-                  #{i + 1}
-                </span>
-                <span className="rounded-full bg-red-500/15 px-2 py-0.5 font-semibold text-red-700 dark:text-red-300">
-                  {m.match}% mos
-                </span>
-                {m.sourceUrl.startsWith("internal:") ? (
-                  <span className="text-muted-foreground truncate flex-1">📚 {m.sourceTitle}</span>
-                ) : (
-                  <a
-                    href={m.sourceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary hover:underline truncate flex-1 inline-flex items-center gap-1"
-                  >
-                    📚 {m.sourceTitle}
-                    <ExternalLink className="h-3 w-3 shrink-0" />
-                  </a>
-                )}
-                {s.accepted && (
-                  <span className="rounded-full bg-green-500/15 px-2 py-0.5 font-semibold text-green-700 dark:text-green-300 inline-flex items-center gap-1">
-                    <Check className="h-3 w-3" /> Qabul qilingan
-                  </span>
-                )}
-              </div>
-
-              <div className="mb-2">
-                <div className="text-xs text-muted-foreground mb-1">Sizning matningiz:</div>
-                <p className="text-sm bg-red-50 dark:bg-red-500/5 border-l-4 border-red-400 pl-3 py-2 rounded-r italic">
-                  "{m.sentence}"
-                </p>
-              </div>
-
-              {s.rewritten && (
-                <div className="mb-2">
-                  <div className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
-                    <Sparkles className="h-3 w-3 text-amber-500" />
-                    AI tavsiyasi (siz tahrirlashingiz mumkin):
+            <div key={i} className={`rounded-xl border p-3.5 transition-colors ${open ? "border-primary/40 bg-primary/5" : "border-border"}`}>
+              <button className="flex w-full items-start justify-between gap-2 text-left" onClick={() => setOpenIdx(open ? null : i)}>
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="rounded-full bg-red-500/10 px-2 py-0.5 font-semibold text-red-700 dark:text-red-300">{m.match}% moslik</span>
+                    <span className="truncate text-muted-foreground">📚 {m.sourceTitle}</span>
                   </div>
-                  <textarea
-                    value={s.edited ?? s.rewritten}
-                    onChange={(e) => editLocally(i, e.target.value)}
-                    className="w-full text-sm bg-green-50 dark:bg-green-500/5 border-l-4 border-green-500 pl-3 py-2 rounded-r min-h-[70px] focus:outline-none focus:ring-2 focus:ring-green-500/30"
-                    disabled={s.accepted}
-                  />
+                  <p className="truncate text-sm italic text-foreground/80">"{m.sentence}"</p>
+                </div>
+                <span className="mt-1 shrink-0 text-xs text-muted-foreground">{open ? "▲" : "▼"}</span>
+              </button>
+
+              {open && (
+                <div className="mt-3 space-y-2.5 border-t border-border pt-3">
+                  <div>
+                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">1-usul: To'g'ridan-to'g'ri iqtibos (APA)</p>
+                    <div className="flex items-start gap-2">
+                      <code className="flex-1 rounded-lg bg-muted/60 px-2.5 py-1.5 text-xs leading-relaxed">{apaExample}</code>
+                      <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2" onClick={() => copyText(apaExample)}>
+                        <Copy className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </div>
+                  <div>
+                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">2-usul: Raqamli havola (GOST) — matn oxiridagi adabiyotlar ro'yxatiga</p>
+                    <div className="flex items-start gap-2">
+                      <code className="flex-1 rounded-lg bg-muted/60 px-2.5 py-1.5 text-xs leading-relaxed">…deb ta'kidlanadi [{i + 1}]. → Adabiyotlar: [{i + 1}] {gostExample}</code>
+                      <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2" onClick={() => copyText(`[${i + 1}] ${shortTitle}`)}>
+                        <Copy className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                    3-usul: Fikrni <strong>o'z so'zlaringiz bilan</strong> yozing (strukturasini ham o'zgartiring)
+                    va oxiriga baribir havola qo'ying — bu parafraza bilan iqtibosning halol kombinatsiyasi.
+                  </p>
+                  {!m.sourceUrl.startsWith("internal:") && (
+                    <a href={m.sourceUrl} target="_blank" rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
+                      Manbani ochish <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
                 </div>
               )}
-
-              {s.error && (
-                <div className="mb-2 text-xs text-red-600 dark:text-red-400">⚠️ {s.error}</div>
-              )}
-
-              <div className="flex flex-wrap gap-2">
-                {!s.rewritten ? (
-                  <Button
-                    size="sm"
-                    onClick={() => rewriteOne(i)}
-                    disabled={s.rewriting}
-                    className="gap-1.5"
-                  >
-                    {s.rewriting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                    {s.rewriting ? "Qayta yozilmoqda..." : "🤖 AI bilan qayta yoz"}
-                  </Button>
-                ) : (
-                  <>
-                    {!s.accepted ? (
-                      <Button size="sm" onClick={() => accept(i)} className="gap-1.5 bg-green-600 hover:bg-green-700 text-white">
-                        <Check className="h-3.5 w-3.5" />
-                        Qabul qilaman
-                      </Button>
-                    ) : (
-                      <Button size="sm" variant="outline" onClick={() => unaccept(i)} className="gap-1.5">
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        Qabuldan olib tashlash
-                      </Button>
-                    )}
-                    <Button size="sm" variant="outline" onClick={() => rewriteOne(i)} disabled={s.rewriting} className="gap-1.5">
-                      {s.rewriting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
-                      Yana boshqacha
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => copy(finalText)} className="gap-1.5">
-                      <Copy className="h-3.5 w-3.5" />
-                      Nusxa
-                    </Button>
-                  </>
-                )}
-              </div>
             </div>
           );
         })}
       </div>
 
-      {acceptedCount > 0 && (
-        <div className="mt-5 rounded-lg border-2 border-green-500/40 bg-green-50/60 dark:bg-green-500/10 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-          <div className="flex-1">
-            <p className="font-semibold text-green-900 dark:text-green-200">
-              ✨ {acceptedCount} ta tuzatish qabul qilindi
-            </p>
-            <p className="text-xs text-green-900/80 dark:text-green-200/80 mt-0.5">
-              Yangi versiyani .docx fayl sifatida yuklab oling va qayta tekshiring — plagiat foiz pasayadi.
-            </p>
-          </div>
-          <Button onClick={exportDocx} disabled={exporting} className="gap-2 shrink-0">
-            {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-            Tuzatilgan .docx yuklab olish
-          </Button>
-        </div>
-      )}
+      <p className="mt-3 text-[11px] text-muted-foreground">
+        💡 Tuzatishlardan so'ng hujjatni qayta tekshiring — to'g'ri rasmiylashtirilgan
+        iqtiboslar plagiat foizidan avtomatik chiqariladi.
+      </p>
     </div>
   );
 };

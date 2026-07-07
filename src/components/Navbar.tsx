@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Menu, X, User, LogOut, ShieldCheck, Wand2, Gift, Building2 } from "lucide-react";
+import { Menu, X, User, LogOut, ShieldCheck, Gift, Building2 } from "lucide-react";
 import logo from "@/assets/logo-full.png";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -49,26 +49,6 @@ const Navbar = () => {
           <Link to="/check">
             <Button size="sm">Tekshirish</Button>
           </Link>
-          {/* Humanizer vaqtincha yashirilgan
-          <Link to="/humanize">
-            <Button size="sm" variant="outline" className="gap-1.5">
-              <Wand2 className="h-3.5 w-3.5" />
-              Humanizer
-            </Button>
-          </Link>
-          */}
-          {user && (
-            <Link to="/invite">
-              <Button
-                size="sm"
-                variant="outline"
-                className="gap-1.5 border-amber-400/60 bg-amber-50 text-amber-700 hover:bg-amber-100 hover:text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:bg-amber-500/20"
-              >
-                <Gift className="h-3.5 w-3.5" />
-                Taklif qil · +5,000
-              </Button>
-            </Link>
-          )}
           <ThemeToggle />
           {user ? (
             <DropdownMenu>
@@ -135,26 +115,9 @@ const Navbar = () => {
             <Link to="/check" onClick={() => setOpen(false)}>
               <Button className="w-full" size="sm">Tekshirish</Button>
             </Link>
-            {/* Humanizer vaqtincha yashirilgan
-            <Link to="/humanize" onClick={() => setOpen(false)}>
-              <Button variant="outline" className="w-full gap-1.5" size="sm">
-                <Wand2 className="h-3.5 w-3.5" />
-                Humanizer
-              </Button>
-            </Link>
-            */}
             {user ? (
               <>
-                <Link to="/invite" onClick={() => setOpen(false)}>
-                  <Button
-                    variant="outline"
-                    className="w-full gap-1.5 border-amber-400/60 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300"
-                    size="sm"
-                  >
-                    <Gift className="h-3.5 w-3.5" />
-                    Taklif qil · +5,000 so'm
-                  </Button>
-                </Link>
+                <Link to="/invite" onClick={() => setOpen(false)} className="text-sm py-2">Taklif dasturi</Link>
                 <Link to="/history" onClick={() => setOpen(false)} className="text-sm py-2 font-medium">Profil va tarix</Link>
                 {isAdmin && (
                   <Link to="/admin" onClick={() => setOpen(false)} className="text-sm py-2 font-medium text-primary">Admin panel</Link>

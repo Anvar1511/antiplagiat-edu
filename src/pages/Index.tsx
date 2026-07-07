@@ -15,7 +15,7 @@ const Index = () => {
     <div className="min-h-screen">
       <SEO
         title="Antiplagiat va AI tekshirish onlayn — antiplagiat-edu.uz"
-        description="O'zbekistondagi №1 onlayn plagiat va AI (ChatGPT, Gemini) matn tekshirish. Kurs ishi, diplom uchun rasmiy sertifikat."
+        description="O'zbekistonning akademik antiplagiat platformasi: plagiat va AI (ChatGPT, Gemini) matn tekshirish. Kurs ishi, diplom uchun rasmiy sertifikat."
         path="/"
       />
       <Navbar />
