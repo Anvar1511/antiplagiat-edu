@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import logo from "@/assets/logo-full.png";
-import { MessageCircle, ShieldCheck, MapPin, Building2 } from "lucide-react";
+import { MessageCircle, ShieldCheck, MapPin, Building2, Mail } from "lucide-react";
 
 const Footer = () => {
   return (
@@ -18,15 +18,24 @@ const Footer = () => {
               xalqaro bazalar bo'yicha tekshiriladi, natija QR-tasdiqli
               sertifikat va batafsil hisobot bilan rasmiylashtiriladi.
             </p>
-            <a
-              href="https://t.me/antiplagiat_supportbot"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-secondary"
-            >
-              <MessageCircle className="h-4 w-4 text-primary" />
-              @antiplagiat_supportbot
-            </a>
+            <div className="flex flex-wrap gap-2">
+              <a
+                href="https://t.me/antiplagiat_supportbot"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-secondary"
+              >
+                <MessageCircle className="h-4 w-4 text-primary" />
+                @antiplagiat_supportbot
+              </a>
+              <a
+                href="mailto:info@antiplagiat-edu.uz"
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-secondary"
+              >
+                <Mail className="h-4 w-4 text-primary" />
+                info@antiplagiat-edu.uz
+              </a>
+            </div>
           </div>
 
           {/* Platforma */}

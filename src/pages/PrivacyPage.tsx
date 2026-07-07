@@ -71,6 +71,7 @@ const PrivacyPage = () => (
             <h2 className="mb-2 text-xl font-semibold">6. Bog'lanish</h2>
             <p>
               «OXUS IT ACADEMY» MChJ · Surxondaryo viloyati, Termiz shahri ·{" "}
+              <a href="mailto:info@antiplagiat-edu.uz" className="text-primary hover:underline">info@antiplagiat-edu.uz</a> ·{" "}
               <a href="https://t.me/antiplagiat_supportbot" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                 @antiplagiat_supportbot
               </a>

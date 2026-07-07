@@ -77,7 +77,8 @@ const AboutPage = () => (
           <p className="text-[15px] leading-relaxed text-foreground/90">
             Platforma «OXUS IT ACADEMY» MChJ (Termiz shahri) tomonidan ishlab
             chiqilgan va rivojlantirilmoqda. Jamoamiz ta'lim texnologiyalari va
-            sun'iy intellekt sohasida ixtisoslashgan.
+            sun'iy intellekt sohasida ixtisoslashgan. Rasmiy aloqa:{" "}
+            <a href="mailto:info@antiplagiat-edu.uz" className="text-primary hover:underline">info@antiplagiat-edu.uz</a>
           </p>
         </section>
 
