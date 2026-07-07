@@ -146,8 +146,11 @@ const TeacherPage = () => {
       load();
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Xato";
-      toast.error(/does not exist|could not find/i.test(msg)
-        ? "Topshiriq moduli hali serverga o'rnatilmagan (migratsiya kutilmoqda)."
+      console.error("[create_assignment]", e);
+      // Haqiqiy xatoni HAR DOIM ko'rsatamiz — faqat funksiya butunlay
+      // topilmagan holatda (schema cache) migratsiya eslatmasini qo'shamiz.
+      toast.error(/could not find the function/i.test(msg)
+        ? `Topshiriq moduli serverda topilmadi (migratsiya kerak). Texnik: ${msg}`
         : msg);
     } finally {
       setCreating(false);
