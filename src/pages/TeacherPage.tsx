@@ -16,6 +16,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 // Yangi RPC/jadvallar hali generatsiya qilingan tiplarda yo'q — loose wrapper.
+// Talabalarga yuboriladigan havola HAR DOIM rasmiy domen bilan —
+// Lovable preview'dan ochilganda ham lovable.app havolasi ketmasin.
+const SITE_ORIGIN = "https://antiplagiat-edu.uz";
+
 const sb = supabase as unknown as {
   rpc: (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string } | null }>;
   from: (table: string) => any;
@@ -158,7 +162,7 @@ const TeacherPage = () => {
   };
 
   const copyLink = async (code: string) => {
-    const url = `${window.location.origin}/t/${code}`;
+    const url = `${SITE_ORIGIN}/t/${code}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopiedCode(code);
@@ -414,7 +418,7 @@ const TeacherPage = () => {
                         {subs.length === 0 ? (
                           <p className="py-6 text-center text-sm text-muted-foreground">
                             Hali hech kim topshirmagan. Havolani talabalarga yuboring:{" "}
-                            <code className="rounded bg-muted px-1.5 py-0.5 text-xs">{window.location.origin}/t/{a.code}</code>
+                            <code className="rounded bg-muted px-1.5 py-0.5 text-xs">{SITE_ORIGIN}/t/{a.code}</code>
                           </p>
                         ) : (
                           <div className="overflow-x-auto">
