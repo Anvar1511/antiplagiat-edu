@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTelegram } from "@/contexts/TelegramContext";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { useIsTeacher } from "@/hooks/useIsTeacher";
 import ThemeToggle from "@/components/ThemeToggle";
 import {
   DropdownMenu,
@@ -19,6 +20,7 @@ const Navbar = () => {
   const { user, signOut } = useAuth();
   const { isTWA } = useTelegram();
   const { isAdmin } = useIsAdmin();
+  const { isTeacher } = useIsTeacher();
 
   if (isTWA) {
     return (
@@ -70,12 +72,14 @@ const Navbar = () => {
                     Taklif qilish (+5,000)
                   </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/kabinet" className="flex items-center gap-2">
-                    <GraduationCap className="h-4 w-4 text-primary" />
-                    Ustoz kabineti
-                  </Link>
-                </DropdownMenuItem>
+                {isTeacher && (
+                  <DropdownMenuItem asChild>
+                    <Link to="/kabinet" className="flex items-center gap-2">
+                      <GraduationCap className="h-4 w-4 text-primary" />
+                      Ustoz kabineti
+                    </Link>
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem asChild>
                   <Link to="/university" className="flex items-center gap-2">
                     <Building2 className="h-4 w-4 text-primary" />
@@ -123,7 +127,9 @@ const Navbar = () => {
             </Link>
             {user ? (
               <>
-                <Link to="/kabinet" onClick={() => setOpen(false)} className="text-sm py-2 font-medium">Ustoz kabineti</Link>
+                {isTeacher && (
+                  <Link to="/kabinet" onClick={() => setOpen(false)} className="text-sm py-2 font-medium">Ustoz kabineti</Link>
+                )}
                 <Link to="/invite" onClick={() => setOpen(false)} className="text-sm py-2">Taklif dasturi</Link>
                 <Link to="/history" onClick={() => setOpen(false)} className="text-sm py-2 font-medium">Profil va tarix</Link>
                 {isAdmin && (

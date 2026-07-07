@@ -9,6 +9,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useIsTeacher } from "@/hooks/useIsTeacher";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
@@ -73,7 +74,9 @@ const STATUS_META: Record<string, { label: string; cls: string }> = {
 
 const TeacherPage = () => {
   const { user, loading: authLoading } = useAuth();
+  const { isTeacher, loading: teacherLoading, activate } = useIsTeacher();
   const navigate = useNavigate();
+  const [activating, setActivating] = useState(false);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [subsByAssignment, setSubsByAssignment] = useState<Record<string, Submission[]>>({});
   const [loading, setLoading] = useState(true);
@@ -240,10 +243,58 @@ const TeacherPage = () => {
     };
   }, [assignments, subsByAssignment]);
 
-  if (authLoading || (loading && assignments.length === 0)) {
+  if (authLoading || teacherLoading || (loading && assignments.length === 0 && isTeacher)) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  // ── Ustoz emas — faollashtirish oynasi ──
+  if (user && !isTeacher) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <SEO title="Ustoz kabineti — antiplagiat-edu.uz" description="Ustozlar uchun topshiriq va tekshiruv kabineti." path="/kabinet" noindex />
+        <Navbar />
+        <main className="flex flex-1 items-center justify-center py-16">
+          <div className="container max-w-lg">
+            <div className="rounded-2xl border border-border bg-card p-8 text-center">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
+                <GraduationCap className="h-7 w-7 text-primary" />
+              </div>
+              <h1 className="mb-2 text-xl font-bold">Ustoz kabineti</h1>
+              <p className="mb-6 text-sm leading-relaxed text-muted-foreground">
+                Bu bo'lim <strong>ustozlar uchun</strong>: topshiriq yaratasiz, talabalar
+                havola orqali ishini yuklaydi, natijalar sizga tushadi va siz qaror qo'yasiz.
+                Talabalar tekshiruvi <strong>sizning kvotangizdan</strong> olinadi.
+              </p>
+              <Button
+                size="lg"
+                className="w-full gap-2"
+                disabled={activating}
+                onClick={async () => {
+                  setActivating(true);
+                  const ok = await activate();
+                  setActivating(false);
+                  if (ok) toast.success("Ustoz kabineti faollashtirildi!");
+                  else toast.error("Faollashtirilmadi — set_teacher_flag migratsiyasi bazaga qo'llanganini tekshiring");
+                }}
+              >
+                {activating ? <Loader2 className="h-5 w-5 animate-spin" /> : <GraduationCap className="h-5 w-5" />}
+                Men ustozman — kabinetni faollashtirish
+              </Button>
+              <div className="mt-4 space-y-1.5 text-xs text-muted-foreground">
+                <p>Kabinet quyidagilarda avtomatik ochiq bo'ladi:</p>
+                <p>
+                  <Link to="/ustoz" className="text-primary hover:underline">Ustoz tarifi</Link> obunachilariga ·{" "}
+                  <Link to="/university" className="text-primary hover:underline">Universitet kabineti</Link> a'zolariga
+                </p>
+              </div>
+            </div>
+          </div>
+        </main>
+        <Footer />
       </div>
     );
   }

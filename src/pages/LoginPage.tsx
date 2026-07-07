@@ -118,6 +118,7 @@ const LoginPage = () => {
   const [phone, setPhone] = useState("+998");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
+  const [isTeacherReg, setIsTeacherReg] = useState(false);
   const [mode, setMode] = useState<Mode>("phone");
   const [isNewUser, setIsNewUser] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -324,8 +325,18 @@ const LoginPage = () => {
       return;
     }
     await applyPendingReferral();
+    // "Men ustozman" belgilangan bo'lsa — ustoz kabinetini ochamiz
+    if (isTeacherReg) {
+      try {
+        await (supabase.rpc as unknown as (fn: string, a: Record<string, unknown>) => Promise<unknown>)(
+          "set_teacher_flag", { _is_teacher: true },
+        );
+      } catch (e) {
+        console.warn("set_teacher_flag failed (non-fatal):", e);
+      }
+    }
     toast({ title: "Muvaffaqiyat!", description: "Ro'yxatdan o'tdingiz" });
-    navigate(redirectTo);
+    navigate(isTeacherReg ? "/kabinet" : redirectTo);
   };
 
   return (
@@ -531,6 +542,20 @@ const LoginPage = () => {
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">Keyingi safar parol bilan kirasiz</p>
               </div>
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-secondary/30 p-3">
+                <input
+                  type="checkbox"
+                  checked={isTeacherReg}
+                  onChange={(e) => setIsTeacherReg(e.target.checked)}
+                  className="mt-0.5 h-4 w-4"
+                />
+                <span className="text-sm">
+                  <span className="font-medium">Men ustozman</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Talabalar ishini topshiriq havolasi orqali qabul qilaman (Ustoz kabineti ochiladi)
+                  </span>
+                </span>
+              </label>
               <Button className="w-full" onClick={handleRegister} disabled={loading}>
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Ro'yxatdan o'tish"}
               </Button>
