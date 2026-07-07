@@ -18,6 +18,8 @@ import InvitePage from "./pages/InvitePage.tsx";
 import UstozPage from "./pages/UstozPage.tsx";
 import CommercialOfferPage from "./pages/CommercialOfferPage.tsx";
 import UniversityPage from "./pages/UniversityPage.tsx";
+import TeacherPage from "./pages/TeacherPage.tsx";
+import AssignmentSubmitPage from "./pages/AssignmentSubmitPage.tsx";
 import PrivacyPage from "./pages/PrivacyPage.tsx";
 import OfertaPage from "./pages/OfertaPage.tsx";
 import AboutPage from "./pages/AboutPage.tsx";
@@ -48,6 +50,9 @@ const App = () => (
               <Route path="/humanize" element={<Navigate to="/check" replace />} />
               <Route path="/professional" element={<Navigate to="/check" replace />} />
               <Route path="/university" element={<UniversityPage />} />
+              <Route path="/kabinet" element={<TeacherPage />} />
+              <Route path="/t/:code" element={<AssignmentSubmitPage />} />
+              <Route path="/topshiriq/:code" element={<AssignmentSubmitPage />} />
               <Route path="/invite" element={<InvitePage />} />
               <Route path="/ustoz" element={<UstozPage />} />
               <Route path="/tijorat-taklifi" element={<CommercialOfferPage />} />
