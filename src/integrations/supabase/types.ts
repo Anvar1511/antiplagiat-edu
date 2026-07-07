@@ -38,6 +38,107 @@ export type Database = {
         }
         Relationships: []
       }
+      assignment_submissions: {
+        Row: {
+          ai_percent: number | null
+          assignment_id: string
+          attempt: number
+          check_id: string | null
+          created_at: string
+          decided_at: string | null
+          file_name: string | null
+          id: string
+          originality_percent: number | null
+          status: string
+          student_name: string
+          student_user_id: string | null
+          teacher_comment: string | null
+        }
+        Insert: {
+          ai_percent?: number | null
+          assignment_id: string
+          attempt?: number
+          check_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          file_name?: string | null
+          id?: string
+          originality_percent?: number | null
+          status?: string
+          student_name: string
+          student_user_id?: string | null
+          teacher_comment?: string | null
+        }
+        Update: {
+          ai_percent?: number | null
+          assignment_id?: string
+          attempt?: number
+          check_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          file_name?: string | null
+          id?: string
+          originality_percent?: number | null
+          status?: string
+          student_name?: string
+          student_user_id?: string | null
+          teacher_comment?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignment_submissions_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "assignments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assignments: {
+        Row: {
+          code: string
+          created_at: string
+          deadline: string | null
+          doc_type: string
+          group_name: string | null
+          id: string
+          max_attempts: number
+          org_id: string | null
+          show_result_to_student: boolean
+          status: string
+          teacher_id: string
+          title: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          deadline?: string | null
+          doc_type?: string
+          group_name?: string | null
+          id?: string
+          max_attempts?: number
+          org_id?: string | null
+          show_result_to_student?: boolean
+          status?: string
+          teacher_id: string
+          title: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          deadline?: string | null
+          doc_type?: string
+          group_name?: string | null
+          id?: string
+          max_attempts?: number
+          org_id?: string | null
+          show_result_to_student?: boolean
+          status?: string
+          teacher_id?: string
+          title?: string
+        }
+        Relationships: []
+      }
       banned_users: {
         Row: {
           banned_at: string
@@ -444,6 +545,7 @@ export type Database = {
           expires_at: string | null
           id: string
           inn: string | null
+          is_test: boolean
           mfo: string | null
           name: string
           notes: string | null
@@ -467,6 +569,7 @@ export type Database = {
           expires_at?: string | null
           id?: string
           inn?: string | null
+          is_test?: boolean
           mfo?: string | null
           name: string
           notes?: string | null
@@ -490,6 +593,7 @@ export type Database = {
           expires_at?: string | null
           id?: string
           inn?: string | null
+          is_test?: boolean
           mfo?: string | null
           name?: string
           notes?: string | null
@@ -715,6 +819,7 @@ export type Database = {
           humanize_subscription_tier: string | null
           humanize_words_balance: number
           id: string
+          is_teacher: boolean
           paid_checks: number
           phone: string | null
           referral_code: string | null
@@ -744,6 +849,7 @@ export type Database = {
           humanize_subscription_tier?: string | null
           humanize_words_balance?: number
           id?: string
+          is_teacher?: boolean
           paid_checks?: number
           phone?: string | null
           referral_code?: string | null
@@ -773,6 +879,7 @@ export type Database = {
           humanize_subscription_tier?: string | null
           humanize_words_balance?: number
           id?: string
+          is_teacher?: boolean
           paid_checks?: number
           phone?: string | null
           referral_code?: string | null
@@ -1030,6 +1137,9 @@ export type Database = {
         }
         Returns: undefined
       }
+      admin_daily_series: { Args: { _days?: number }; Returns: Json }
+      admin_day_stats: { Args: { _day: string }; Returns: Json }
+      admin_finance_stats: { Args: never; Returns: Json }
       admin_update_pro_order_status: {
         Args: { _admin_note?: string; _order_id: string; _status: string }
         Returns: undefined
@@ -1060,6 +1170,17 @@ export type Database = {
         Args: { _daily_limit: number; _user_id: string }
         Returns: boolean
       }
+      create_assignment: {
+        Args: {
+          _deadline?: string
+          _doc_type?: string
+          _group_name?: string
+          _max_attempts?: number
+          _show_result?: boolean
+          _title: string
+        }
+        Returns: Json
+      }
       create_organization: {
         Args: {
           _checks_per_student?: number
@@ -1085,6 +1206,10 @@ export type Database = {
         }
         Returns: string
       }
+      decide_submission: {
+        Args: { _comment?: string; _status: string; _submission_id: string }
+        Returns: Json
+      }
       delete_email: {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
@@ -1095,6 +1220,7 @@ export type Database = {
         Returns: number
       }
       ensure_referral_code: { Args: { _user_id: string }; Returns: string }
+      get_assignment_public: { Args: { _code: string }; Returns: Json }
       get_user_id_for_phone_email: {
         Args: { _email: string; _phone: string }
         Returns: string
@@ -1156,6 +1282,7 @@ export type Database = {
       my_referral_stats: { Args: never; Returns: Json }
       next_offer_number: { Args: never; Returns: string }
       org_dashboard: { Args: { _org_id: string }; Returns: Json }
+      public_platform_stats: { Args: never; Returns: Json }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
@@ -1191,6 +1318,15 @@ export type Database = {
         Returns: undefined
       }
       revoke_subscription: { Args: { _user_id: string }; Returns: undefined }
+      set_assignment_status: {
+        Args: { _assignment_id: string; _status: string }
+        Returns: Json
+      }
+      set_org_test_flag: {
+        Args: { _is_test: boolean; _org_id: string }
+        Returns: Json
+      }
+      set_teacher_flag: { Args: { _is_teacher: boolean }; Returns: Json }
       spend_bonus_check: { Args: never; Returns: Json }
       spend_bonus_humanize: { Args: never; Returns: Json }
       verify_certificate: {
