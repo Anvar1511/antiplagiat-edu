@@ -78,6 +78,20 @@ interface OrgMember {
   role: string;
   phone: string | null;
   full_name: string | null;
+  department: string | null;
+  quota_limit: number | null;
+  quota_used: number;
+}
+
+interface OrgAssignment {
+  id: string;
+  teacher_id: string;
+  title: string;
+  group_name: string | null;
+  code: string;
+  status: string;
+  deadline: string | null;
+  created_at: string;
 }
 
 const docTypeLabels: Record<string, string> = {
@@ -96,7 +110,11 @@ const UniversityPage = () => {
   const [loading, setLoading] = useState(true);
   const [newMemberPhone, setNewMemberPhone] = useState("+998");
   const [newMemberName, setNewMemberName] = useState("");
+  const [newMemberDept, setNewMemberDept] = useState("");
   const [addingMember, setAddingMember] = useState(false);
+  const [limitDrafts, setLimitDrafts] = useState<Record<string, string>>({});
+  const [orgAssignments, setOrgAssignments] = useState<OrgAssignment[]>([]);
+  const [orgSubCounts, setOrgSubCounts] = useState<Record<string, number>>({});
   const [q, setQ] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
 
@@ -129,7 +147,7 @@ const UniversityPage = () => {
           .limit(500),
         sb
           .from("organization_members")
-          .select("id, user_id, role, phone, full_name")
+          .select("id, user_id, role, phone, full_name, department, quota_limit, quota_used")
           .eq("org_id", orgId),
       ]);
       if (dashRes.data && (dashRes.data as unknown as OrgDashboard).ok) {
@@ -141,6 +159,34 @@ const UniversityPage = () => {
       const map: Record<string, string> = {};
       mem.forEach((m) => { if (m.phone) map[m.user_id] = m.full_name || m.phone; });
       setPhoneMap(map);
+
+      // O'ZARO MA'LUMOT: mas'ul universitetdagi ustozlar topshiriqlarini ko'radi
+      try {
+        const { data: aData } = await sb
+          .from("assignments")
+          .select("id, teacher_id, title, group_name, code, status, deadline, created_at")
+          .eq("org_id", orgId)
+          .order("created_at", { ascending: false })
+          .limit(200);
+        const aList = (aData as OrgAssignment[]) || [];
+        setOrgAssignments(aList);
+        if (aList.length > 0) {
+          const { data: sData } = await sb
+            .from("assignment_submissions")
+            .select("assignment_id")
+            .in("assignment_id", aList.map((a) => a.id))
+            .limit(5000);
+          const counts: Record<string, number> = {};
+          ((sData as Array<{ assignment_id: string }>) || []).forEach((r) => {
+            counts[r.assignment_id] = (counts[r.assignment_id] || 0) + 1;
+          });
+          setOrgSubCounts(counts);
+        } else {
+          setOrgSubCounts({});
+        }
+      } catch (e) {
+        console.warn("org assignments load failed (non-fatal):", e);
+      }
     } catch (e) {
       console.warn("loadDashboard failed:", e);
     }
@@ -161,6 +207,7 @@ const UniversityPage = () => {
         _phone: newMemberPhone,
         _role: "staff",
         _full_name: newMemberName.trim() || null,
+        _department: newMemberDept.trim() || null,
       });
       if (error) throw error;
       const r = data as { ok?: boolean; error?: string; hint?: string };
@@ -168,14 +215,39 @@ const UniversityPage = () => {
         toast.error(r?.hint || r?.error || "Xodim qo'shilmadi");
         return;
       }
-      toast.success("Xodim qo'shildi");
+      toast.success("Xodim qo'shildi — unga Ustoz kabineti ham ochildi");
       setNewMemberPhone("+998");
       setNewMemberName("");
+      setNewMemberDept("");
       loadDashboard(selectedOrg);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Xato");
     } finally {
       setAddingMember(false);
+    }
+  };
+
+  // Har o'qituvchiga limit belgilash (bo'sh = cheklovsiz)
+  const saveMemberLimit = async (m: OrgMember) => {
+    const raw = (limitDrafts[m.id] ?? "").trim();
+    const lim = raw === "" ? null : Math.max(0, parseInt(raw.replace(/\D/g, ""), 10) || 0);
+    const { data } = await sb.rpc("set_member_quota", { _member_id: m.id, _limit: lim });
+    if ((data as { ok?: boolean })?.ok) {
+      setMembers((prev) => prev.map((x) => x.id === m.id ? { ...x, quota_limit: lim } : x));
+      toast.success(lim === null ? "Limit olib tashlandi (cheklovsiz)" : `Limit: ${lim} ta tekshiruv`);
+    } else {
+      toast.error("Limit saqlanmadi");
+    }
+  };
+
+  const removeMember = async (m: OrgMember) => {
+    if (!window.confirm(`${m.full_name || m.phone} ni kabinetdan chiqarishni tasdiqlaysizmi?`)) return;
+    const { data } = await sb.rpc("remove_organization_member", { _member_id: m.id });
+    if ((data as { ok?: boolean })?.ok) {
+      setMembers((prev) => prev.filter((x) => x.id !== m.id));
+      toast.success("A'zo chiqarildi");
+    } else {
+      toast.error("Chiqarib bo'lmadi");
     }
   };
 
@@ -554,9 +626,10 @@ const UniversityPage = () => {
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10"><UserPlus className="h-4 w-4 text-primary" /></div>
                 <p className="text-sm font-semibold">Xodim qo'shish</p>
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Input placeholder="Ism (ixtiyoriy)" value={newMemberName} onChange={(e) => setNewMemberName(e.target.value)} className="sm:max-w-[200px]" />
-                <Input placeholder="+998901234567" value={newMemberPhone} onChange={(e) => setNewMemberPhone(e.target.value)} maxLength={13} className="sm:max-w-[200px]" />
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                <Input placeholder="Ism (ixtiyoriy)" value={newMemberName} onChange={(e) => setNewMemberName(e.target.value)} className="sm:max-w-[180px]" />
+                <Input placeholder="+998901234567" value={newMemberPhone} onChange={(e) => setNewMemberPhone(e.target.value)} maxLength={13} className="sm:max-w-[170px]" />
+                <Input placeholder="Fakultet/kafedra (ixtiyoriy)" value={newMemberDept} onChange={(e) => setNewMemberDept(e.target.value)} className="sm:max-w-[200px]" />
                 <Button onClick={addMember} disabled={addingMember} className="gap-2">
                   {addingMember ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
                   Qo'shish
@@ -566,15 +639,107 @@ const UniversityPage = () => {
                 Xodim avval antiplagiat-edu.uz da shu telefon bilan ro'yxatdan o'tgan bo'lishi kerak.
               </p>
               {members.length > 0 && (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {members.map((m) => (
-                    <span key={m.id} className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-xs">
-                      {m.role === "org_admin" && <ShieldCheck className="h-3 w-3 text-primary" />}
-                      {m.full_name || m.phone || m.user_id.slice(0, 8)}
-                    </span>
-                  ))}
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full min-w-[640px] text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                        <th className="pb-2 pr-3 font-medium">Xodim</th>
+                        <th className="pb-2 pr-3 font-medium">Bo'lim</th>
+                        <th className="pb-2 pr-3 text-right font-medium">Ishlatdi</th>
+                        <th className="pb-2 pr-3 font-medium">Limit (bo'sh = cheklovsiz)</th>
+                        <th className="pb-2 font-medium"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {members.map((m) => (
+                        <tr key={m.id} className="border-b border-border/50 last:border-0">
+                          <td className="py-2.5 pr-3">
+                            <p className="flex items-center gap-1.5 font-medium">
+                              {m.role === "org_admin" && <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-primary" />}
+                              {m.full_name || m.phone || m.user_id.slice(0, 8)}
+                            </p>
+                            {m.full_name && m.phone && <p className="text-[10px] text-muted-foreground">{m.phone}</p>}
+                          </td>
+                          <td className="py-2.5 pr-3 text-muted-foreground">{m.department || "—"}</td>
+                          <td className="py-2.5 pr-3 text-right tabular-nums">
+                            <span className={m.quota_limit != null && m.quota_used >= m.quota_limit ? "font-bold text-red-600 dark:text-red-400" : ""}>
+                              {m.quota_used}
+                            </span>
+                            {m.quota_limit != null && <span className="text-muted-foreground"> / {m.quota_limit}</span>}
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            <div className="flex items-center gap-1.5">
+                              <Input
+                                value={limitDrafts[m.id] ?? (m.quota_limit != null ? String(m.quota_limit) : "")}
+                                onChange={(e) => setLimitDrafts((prev) => ({ ...prev, [m.id]: e.target.value.replace(/\D/g, "") }))}
+                                placeholder="∞"
+                                className="h-8 w-20 text-center text-sm"
+                              />
+                              <Button size="sm" variant="outline" className="h-8 px-2 text-xs" onClick={() => saveMemberLimit(m)}>
+                                Saqlash
+                              </Button>
+                            </div>
+                          </td>
+                          <td className="py-2.5 text-right">
+                            {m.user_id !== user?.id && (
+                              <button onClick={() => removeMember(m)}
+                                className="rounded-lg bg-red-500/10 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-500/20 dark:text-red-400">
+                                Chiqarish
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* ══ USTOZLAR TOPSHIRIQLARI — mas'ul nazorati ══ */}
+          {isOrgAdmin && orgAssignments.length > 0 && (
+            <div className="mb-6 rounded-2xl border border-border bg-card p-5">
+              <div className="mb-4 flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 dark:bg-indigo-500/10">
+                  <GraduationCap className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                </div>
+                <p className="text-sm font-semibold">
+                  Ustozlar topshiriqlari <span className="font-normal text-muted-foreground">({orgAssignments.length})</span>
+                </p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                      <th className="pb-2 pr-3 font-medium">Topshiriq</th>
+                      <th className="pb-2 pr-3 font-medium">Ustoz</th>
+                      <th className="pb-2 pr-3 font-medium">Guruh</th>
+                      <th className="pb-2 pr-3 text-right font-medium">Ishlar</th>
+                      <th className="pb-2 pr-3 font-medium">Muddat</th>
+                      <th className="pb-2 font-medium">Holat</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {orgAssignments.map((a) => (
+                      <tr key={a.id} className="border-b border-border/50 last:border-0">
+                        <td className="max-w-[200px] truncate py-2.5 pr-3 font-medium">{a.title}</td>
+                        <td className="py-2.5 pr-3 text-muted-foreground">{phoneMap[a.teacher_id] || "ustoz"}</td>
+                        <td className="py-2.5 pr-3 text-muted-foreground">{a.group_name || "—"}</td>
+                        <td className="py-2.5 pr-3 text-right font-semibold tabular-nums">{orgSubCounts[a.id] || 0}</td>
+                        <td className="py-2.5 pr-3 text-xs text-muted-foreground">
+                          {a.deadline ? new Date(a.deadline).toLocaleDateString("uz-UZ") : "—"}
+                        </td>
+                        <td className="py-2.5">
+                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${a.status === "active" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground"}`}>
+                            {a.status === "active" ? "Faol" : "Yopilgan"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
