@@ -657,6 +657,8 @@ const CheckPage = () => {
           aiSentenceScores: data.aiSentenceScores,
           citationAnalysis: data.citationAnalysis,
           translationPlagiarism: data.translationPlagiarism,
+          aiSignals: data.aiSignals,
+          aiBlocks: data.aiBlocks,
       });
     } catch (e) {
       console.error("Check error:", e);

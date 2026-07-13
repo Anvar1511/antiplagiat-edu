@@ -68,6 +68,16 @@ const ResultsPage = () => {
       percent?: number;
       examples?: string[];
     };
+    aiSignals?: {
+      llmHolistic: number | null;
+      perSentence: number | null;
+      statistical: number;
+      styleUniformity: number | null;
+      spread: number;
+      uncertain: boolean;
+      version: string;
+    };
+    aiBlocks?: Array<{ excerpt: string; score: number }>;
     translationPlagiarism?: {
       hits?: number;
       boost?: number;
@@ -846,7 +856,59 @@ const ResultsPage = () => {
                     </div>
                   );
                 })()}
+
+              {/* Detektor 2.0 — signal taqsimoti */}
+              {state?.aiSignals && (
+                <div className="mt-4 border-t border-border pt-3">
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Detektor signallari ({state.aiSignals.version})
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {[
+                      { label: "LLM yaxlit", v: state.aiSignals.llmHolistic },
+                      { label: "Jumla-jumla", v: state.aiSignals.perSentence },
+                      { label: "Statistik", v: state.aiSignals.statistical },
+                      { label: "Uslub izchilligi", v: state.aiSignals.styleUniformity },
+                    ].map((sig) => (
+                      <div key={sig.label} className="rounded-lg bg-muted/40 px-2 py-1.5 text-center">
+                        <p className="text-sm font-bold tabular-nums">{sig.v == null ? "—" : `${sig.v}%`}</p>
+                        <p className="text-[10px] text-muted-foreground">{sig.label}</p>
+                      </div>
+                    ))}
+                  </div>
+                  {state.aiSignals.uncertain ? (
+                    <p className="mt-2 rounded-md bg-gray-500/10 px-2 py-1.5 text-[11px] text-muted-foreground">
+                      ⚖️ Signallar o'zaro kelishmadi (farq {state.aiSignals.spread}%) — natija
+                      ehtiyotkorlik bilan "Noaniq" tomon tortildi. Bu hujjat bo'yicha qat'iy hukm chiqarmang.
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-[10px] text-muted-foreground">
+                      ✓ {[state.aiSignals.llmHolistic, state.aiSignals.perSentence, state.aiSignals.statistical, state.aiSignals.styleUniformity].filter((x) => x != null).length} ta mustaqil signal o'zaro kelishdi (farq {state.aiSignals.spread}%)
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
+
+            {/* AI paragraf xaritasi — qaysi qismlar AI'ga xos */}
+            {(state?.aiBlocks?.length ?? 0) > 0 && (
+              <div className="mb-6 rounded-2xl border border-border bg-card p-5">
+                <p className="mb-1 text-sm font-semibold">AI xaritasi — eng shubhali qismlar</p>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  Quyidagi bo'laklar AI uslubiga eng yaqin (paragraf darajasida o'lchandi).
+                </p>
+                <div className="space-y-2">
+                  {state?.aiBlocks?.slice(0, 6).map((b, i) => (
+                    <div key={i} className="flex items-start gap-3 rounded-lg bg-muted/30 p-2.5">
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${b.score >= 70 ? "bg-red-500/10 text-red-700 dark:text-red-300" : b.score >= 55 ? "bg-orange-500/10 text-orange-700 dark:text-orange-300" : "bg-yellow-500/10 text-yellow-800 dark:text-yellow-300"}`}>
+                        {b.score}%
+                      </span>
+                      <p className="text-xs leading-relaxed text-muted-foreground">"{b.excerpt}…"</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* ASOSIY HARAKATLAR — 2 ta tugma */}
             <div className="mb-6 grid gap-3 sm:grid-cols-2">
