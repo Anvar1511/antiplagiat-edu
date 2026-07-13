@@ -97,11 +97,15 @@ const TeacherPage = () => {
     if (!user) return;
     setLoading(true);
     try {
-      const { data: aData } = await sb
+      const { data: aData, error: aErr } = await sb
         .from("assignments")
         .select("*")
         .order("created_at", { ascending: false })
         .limit(200);
+      if (aErr) {
+        console.error("[assignments select]", aErr);
+        toast.error(`Topshiriqlar ro'yxati yuklanmadi: ${(aErr as { message?: string }).message || "noma'lum xato"}`);
+      }
       const list = (aData as Assignment[]) || [];
       setAssignments(list);
       if (list.length > 0) {
@@ -148,6 +152,19 @@ const TeacherPage = () => {
         return;
       }
       toast.success(`Topshiriq yaratildi — kod: ${r.code}`);
+      // Optimistik qo'shamiz — ro'yxat select'i yiqilsa ham darhol ko'rinadi
+      setAssignments((prev) => [{
+        id: (r as { id?: string }).id || r.code!,
+        title: form.title.trim(),
+        doc_type: form.docType,
+        group_name: form.group.trim() || null,
+        deadline: form.deadline ? new Date(form.deadline + "T23:59:59").toISOString() : null,
+        code: r.code!,
+        max_attempts: Math.max(1, Math.min(10, parseInt(form.maxAttempts, 10) || 2)),
+        show_result_to_student: form.showResult,
+        status: "active",
+        created_at: new Date().toISOString(),
+      }, ...prev]);
       setShowForm(false);
       setForm({ title: "", docType: "course", group: "", deadline: "", maxAttempts: "2", showResult: true });
       load();
