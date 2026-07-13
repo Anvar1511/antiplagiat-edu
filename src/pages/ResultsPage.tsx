@@ -78,6 +78,8 @@ const ResultsPage = () => {
       version: string;
     };
     aiBlocks?: Array<{ excerpt: string; score: number }>;
+    manipulation?: { homoglyphs: number; invisible: number; fancySpaces: number; score: number };
+    longestFragment?: { words: number; sentence: string; source: string } | null;
     translationPlagiarism?: {
       hits?: number;
       boost?: number;
@@ -211,6 +213,9 @@ const ResultsPage = () => {
           matchedSentences,
           aiSentenceScores: state?.aiSentenceScores,
           translationPlagiarism: state?.translationPlagiarism?.examples,
+        aiSignals: state?.aiSignals,
+        manipulation: state?.manipulation,
+        longestFragment: state?.longestFragment,
         }, { skipDownload: true });
 
         const reportPath = `${user.id}/${state.historyId}-report.pdf`;
@@ -489,6 +494,9 @@ const ResultsPage = () => {
         matchedSentences,
         aiSentenceScores: state?.aiSentenceScores,
         translationPlagiarism: state?.translationPlagiarism?.examples,
+        aiSignals: state?.aiSignals,
+        manipulation: state?.manipulation,
+        longestFragment: state?.longestFragment,
       }, { skipDownload: true });
 
       // 1) Storage'ga yuklash — QR sahifasidan ham yuklab olish uchun
@@ -906,6 +914,60 @@ const ResultsPage = () => {
                       <p className="text-xs leading-relaxed text-muted-foreground">"{b.excerpt}…"</p>
                     </div>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {/* Hisobot 2.0: interaktiv rangli matn ko'rinishi */}
+            {annotated.length > 0 && (
+              <details className="mb-6 rounded-2xl border border-border bg-card">
+                <summary className="cursor-pointer select-none p-5 text-sm font-semibold">
+                  📄 Interaktiv matn ko'rinishi — belgilangan joylar rangda
+                  <span className="ml-2 font-normal text-muted-foreground">(bosing — ochiladi)</span>
+                </summary>
+                <div className="border-t border-border p-5">
+                  <div className="mb-3 flex flex-wrap gap-2 text-[11px]">
+                    <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-red-700 dark:text-red-300">Plagiat</span>
+                    <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-amber-700 dark:text-amber-300">AI ehtimoli</span>
+                    <span className="rounded-full bg-yellow-500/10 px-2 py-0.5 text-yellow-800 dark:text-yellow-300">Shubhali</span>
+                  </div>
+                  <div className="max-h-[420px] space-y-3 overflow-y-auto pr-2 text-sm leading-relaxed">
+                    {annotated.slice(0, 200).map((para, pi) => (
+                      <p key={pi} className={para.isHeading ? "font-semibold" : ""}>
+                        {para.sentences.map((sent, si) => {
+                          const cat = (sent as { category?: string }).category;
+                          const cls =
+                            cat === "plag" ? "bg-red-500/15 text-red-900 dark:text-red-200"
+                            : cat === "ai" ? "bg-amber-500/15 text-amber-900 dark:text-amber-200"
+                            : cat === "sus" ? "bg-yellow-500/15 text-yellow-900 dark:text-yellow-200"
+                            : "";
+                          return (
+                            <span key={si} className={cls ? `rounded px-0.5 ${cls}` : undefined}>
+                              {sent.text}{" "}
+                            </span>
+                          );
+                        })}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              </details>
+            )}
+
+            {/* Manipulyatsiya ogohlantirishi — yashirin belgilar topilsa */}
+            {state?.manipulation && (state.manipulation.homoglyphs + state.manipulation.invisible + state.manipulation.fancySpaces) >= 20 && (
+              <div className="mb-6 flex items-start gap-3 rounded-2xl border-2 border-red-500/40 bg-red-500/5 p-4">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600 dark:text-red-400" />
+                <div>
+                  <p className="text-sm font-semibold text-red-800 dark:text-red-200">
+                    Manipulyatsiya urinishi aniqlandi
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Hujjatda {state.manipulation.homoglyphs + state.manipulation.invisible + state.manipulation.fancySpaces} ta
+                    yashirin belgi topildi (homoglif: {state.manipulation.homoglyphs}, ko'rinmas: {state.manipulation.invisible},
+                    maxsus bo'shliq: {state.manipulation.fancySpaces}). Bu antiplagiatni aldash urinishi bo'lishi mumkin —
+                    hisobotda ochiq ko'rsatiladi.
+                  </p>
                 </div>
               </div>
             )}

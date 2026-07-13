@@ -659,6 +659,8 @@ const CheckPage = () => {
           translationPlagiarism: data.translationPlagiarism,
           aiSignals: data.aiSignals,
           aiBlocks: data.aiBlocks,
+          manipulation: data.manipulation,
+          longestFragment: data.longestFragment,
       });
     } catch (e) {
       console.error("Check error:", e);

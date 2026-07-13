@@ -50,6 +50,20 @@ export interface DetailedReportData {
     source: string;
     targetLang: "ru" | "en";
   }>;
+  // Hisobot 2.0: Detektor v3 signallari
+  aiSignals?: {
+    llmHolistic: number | null;
+    perSentence: number | null;
+    statistical: number;
+    styleUniformity: number | null;
+    spread: number;
+    uncertain: boolean;
+    version: string;
+  };
+  // Hisobot 2.0: manipulyatsiya urinishlari (yashirin belgilar)
+  manipulation?: { homoglyphs: number; invisible: number; fancySpaces: number; score: number };
+  // Hisobot 2.0: eng uzun ko'chirma fragment
+  longestFragment?: { words: number; sentence: string; source: string } | null;
 }
 
 const TEXT: [number, number, number] = [25, 30, 38];
@@ -547,6 +561,101 @@ export const generateDetailedReport = async (
     }
 
     y += PANEL_H + 6;
+  }
+
+  // ─── HISOBOT 2.0: DETEKTOR SIGNALLARI (v3 ensemble) ──────────
+  if (data.aiSignals) {
+    const sg = data.aiSignals;
+    const BOX_H = 24;
+    ensureSpace(BOX_H + 6);
+    doc.setDrawColor(...BORDER);
+    doc.setFillColor(248, 250, 252);
+    doc.roundedRect(MX, y, CW, BOX_H, 2, 2, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...NAVY_DARK);
+    doc.text(`DETEKTOR SIGNALLARI (${sg.version}) — 4 mustaqil baho`, MX + 4, y + 6);
+    const cells: Array<[string, string]> = [
+      ["LLM yaxlit", sg.llmHolistic == null ? "—" : `${sg.llmHolistic}%`],
+      ["Jumla-jumla", sg.perSentence == null ? "—" : `${sg.perSentence}%`],
+      ["Statistik", `${sg.statistical}%`],
+      ["Uslub izchilligi", sg.styleUniformity == null ? "—" : `${sg.styleUniformity}%`],
+    ];
+    const cellW = (CW - 8) / 4;
+    cells.forEach(([lbl, val], i) => {
+      const cx = MX + 4 + i * cellW;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9.5);
+      doc.setTextColor(...TEXT);
+      doc.text(val, cx, y + 13);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(6.3);
+      doc.setTextColor(...MUTED);
+      doc.text(lbl, cx, y + 17);
+    });
+    doc.setFont("helvetica", sg.uncertain ? "bold" : "normal");
+    doc.setFontSize(6.5);
+    if (sg.uncertain) {
+      doc.setTextColor(180, 80, 20);
+      doc.text(`Signallar kelishmadi (farq ${sg.spread}%) — natija ehtiyotkorlik bilan "Noaniq" tomon tortildi. Qat'iy hukm chiqarilmasin.`, MX + 4, y + 21.5);
+    } else {
+      doc.setTextColor(...MUTED);
+      doc.text(`Signallar o'zaro kelishdi (farq ${sg.spread}%) — natija ishonchli.`, MX + 4, y + 21.5);
+    }
+    y += BOX_H + 6;
+  }
+
+  // ─── HISOBOT 2.0: ENG UZUN KO'CHIRMA FRAGMENT ────────────────
+  if (data.longestFragment) {
+    const lf = data.longestFragment;
+    ensureSpace(20);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...NAVY_DARK);
+    doc.text(`ENG UZUN KO'CHIRMA FRAGMENT: ${lf.words} so'z`, MX, y);
+    y += 4;
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(7);
+    doc.setTextColor(...TEXT);
+    const frag = doc.splitTextToSize(`"${lf.sentence}"`, CW - 4);
+    doc.text(frag.slice(0, 3), MX + 2, y + 3);
+    y += Math.min(3, frag.length) * 3.4 + 4;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.5);
+    doc.setTextColor(...MUTED);
+    doc.text(`Manba: ${String(lf.source).slice(0, 90)}`, MX + 2, y);
+    y += 7;
+  }
+
+  // ─── HISOBOT 2.0: MANIPULYATSIYA URINISHLARI ─────────────────
+  // Yashirin belgilar (homoglif, ko'rinmas belgi, maxsus bo'shliq) —
+  // antiplagiatni aldash urinishi. Topilgani OCHIQ yoziladi.
+  if (data.manipulation) {
+    const mp = data.manipulation;
+    const total = mp.homoglyphs + mp.invisible + mp.fancySpaces;
+    const BOX_H = 15;
+    ensureSpace(BOX_H + 5);
+    const suspicious = total >= 20;
+    doc.setDrawColor(...(suspicious ? RED_TEXT : BORDER));
+    doc.setFillColor(...(suspicious ? RED_BG : [245, 250, 246] as [number, number, number]));
+    doc.roundedRect(MX, y, CW, BOX_H, 2, 2, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(...(suspicious ? RED_TEXT : TEAL));
+    doc.text(
+      suspicious
+        ? `MANIPULYATSIYA ANIQLANDI: ${total} ta yashirin belgi topildi!`
+        : "MANIPULYATSIYA TEKSHIRUVI: toza — aldash urinishi topilmadi",
+      MX + 4, y + 6,
+    );
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.5);
+    doc.setTextColor(...MUTED);
+    doc.text(
+      `Homoglif (almashtirilgan harf): ${mp.homoglyphs} · Ko'rinmas belgi: ${mp.invisible} · Maxsus bo'shliq: ${mp.fancySpaces}`,
+      MX + 4, y + 11,
+    );
+    y += BOX_H + 6;
   }
 
   // ─── AI ZONA JADVALI — to'liq tushuntirish ─────────────────
