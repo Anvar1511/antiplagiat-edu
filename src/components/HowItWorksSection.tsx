@@ -2,38 +2,24 @@ import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Upload, CreditCard, FileCheck2, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
-const steps = [
-  {
-    icon: Upload,
-    num: "01",
-    title: "Faylingizni yuklang",
-    desc: "PDF yoki DOCX formatdagi kurs ishi, diplom yoki dissertatsiyangizni 1 click bilan yuklang. 50 MB gacha.",
-  },
-  {
-    icon: CreditCard,
-    num: "02",
-    title: "Tekshiruvni boshlang",
-    desc: "Plagiat yoki AI tekshiruvini tanlang. Payme yoki Click orqali tez to'lov amalga oshiring.",
-  },
-  {
-    icon: FileCheck2,
-    num: "03",
-    title: "Natija va sertifikat",
-    desc: "2 daqiqada plagiat foizi, AI foizi, manbalar ro'yxati va QR-kodli rasmiy PDF sertifikat tayyor.",
-  },
-];
+import { useI18n } from "@/i18n/I18nProvider";
 
 const HowItWorksSection = () => {
+  const { t } = useI18n();
+  const steps = [
+    { icon: Upload, num: "01", title: t("how.s1.title"), desc: t("how.s1.desc") },
+    { icon: CreditCard, num: "02", title: t("how.s2.title"), desc: t("how.s2.desc") },
+    { icon: FileCheck2, num: "03", title: t("how.s3.title"), desc: t("how.s3.desc") },
+  ];
   return (
     <section id="how-it-works" className="py-20">
       <div className="container">
         <div className="mb-14 text-center">
           <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground">
-            Qanday ishlaydi
+            {t("how.badge")}
           </div>
-          <h2 className="mb-3 text-3xl font-bold md:text-4xl">3 qadamda natija oling</h2>
-          <p className="text-muted-foreground">Ro'yxatdan tortib sertifikatgacha — 2 daqiqa</p>
+          <h2 className="mb-3 text-3xl font-bold md:text-4xl">{t("how.title")}</h2>
+          <p className="text-muted-foreground">{t("how.sub")}</p>
         </div>
 
         <div className="relative grid gap-6 md:grid-cols-3">
@@ -64,7 +50,7 @@ const HowItWorksSection = () => {
         <div className="mt-12 flex justify-center">
           <Link to="/check">
             <Button size="lg" className="gap-2 px-8">
-              Hozir boshlash
+              {t("how.cta")}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>

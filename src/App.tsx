@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { TelegramProvider } from "@/contexts/TelegramContext";
+import { I18nProvider } from "@/i18n/I18nProvider";
 import Index from "./pages/Index.tsx";
 import CheckPage from "./pages/CheckPage.tsx";
 import ResultsPage from "./pages/ResultsPage.tsx";
@@ -29,6 +30,7 @@ const queryClient = new QueryClient();
 
 const App = () => (
   <HelmetProvider>
+   <I18nProvider>
    <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
@@ -66,6 +68,7 @@ const App = () => (
       </BrowserRouter>
     </TooltipProvider>
    </QueryClientProvider>
+   </I18nProvider>
   </HelmetProvider>
 );
 

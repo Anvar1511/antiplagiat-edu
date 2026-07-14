@@ -2,8 +2,10 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowRight, FileCheck, ShieldCheck, Database, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/i18n/I18nProvider";
 
 const HeroSection = () => {
+  const { t } = useI18n();
   return (
     <section className="relative overflow-hidden py-20 md:py-32">
       <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5" />
@@ -16,36 +18,34 @@ const HeroSection = () => {
         >
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 text-sm font-medium text-primary">
             <ShieldCheck className="h-4 w-4" />
-            Plagiat + AI aniqlash + QR-tasdiqli sertifikat — bitta tekshiruvda
+            {t("hero.badge")}
           </div>
 
           <h1 className="mb-6 text-4xl leading-tight tracking-tight md:text-6xl">
-            Ilmiy ishingizni{" "}
-            <span className="text-gradient">xalqaro standartda</span> tekshiring
+            {t("hero.title1")}{" "}
+            <span className="text-gradient">{t("hero.title2")}</span> {t("hero.title3")}
           </h1>
 
           <p className="mb-4 text-lg text-muted-foreground md:text-xl">
-            Kurs ishi, BMI, dissertatsiya va maqolalar 19 modul bo'yicha tahlil
-            qilinadi: plagiat, parafraza, tarjima ko'chirmasi va{" "}
-            <strong className="text-foreground">AI (ChatGPT, Gemini, Claude)</strong>{" "}
-            yozgan matn — hammasi bitta hisobotda.
+            {t("hero.sub1")}{" "}
+            <strong className="text-foreground">{t("hero.sub1b")}</strong>{" "}
+            {t("hero.sub1c")}
           </p>
           <p className="mb-10 text-base text-muted-foreground">
-            Narxi <strong className="text-foreground">27 000 so'm</strong> — batafsil PDF hisobot va
-            QR kod orqali tasdiqlanadigan rasmiy sertifikat narxga kiradi.
+            {t("hero.sub2a")} <strong className="text-foreground">{t("hero.sub2b")}</strong> {t("hero.sub2c")}
           </p>
 
           <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Link to="/check">
               <Button size="lg" className="gap-2 px-8 text-base">
                 <FileCheck className="h-5 w-5" />
-                Tekshirishni boshlash
+                {t("hero.cta")}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
             <a href="#how-it-works">
               <Button variant="outline" size="lg" className="text-base">
-                Qanday ishlaydi?
+                {t("hero.how")}
               </Button>
             </a>
           </div>
@@ -53,15 +53,15 @@ const HeroSection = () => {
           <div className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm text-muted-foreground">
             <div className="flex items-center gap-2">
               <Database className="h-3.5 w-3.5 text-primary" />
-              1+ mlrd hujjat bazasi
+              {t("hero.stat1")}
             </div>
             <div className="flex items-center gap-2">
               <Bot className="h-3.5 w-3.5 text-primary" />
-              AI matn tahlili
+              {t("hero.stat2")}
             </div>
             <div className="flex items-center gap-2">
               <FileCheck className="h-3.5 w-3.5 text-success" />
-              QR-tasdiqli sertifikat
+              {t("hero.stat3")}
             </div>
           </div>
         </motion.div>

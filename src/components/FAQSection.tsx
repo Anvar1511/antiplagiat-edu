@@ -4,53 +4,17 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-
-const faqs = [
-  {
-    q: "Antiplagiat-edu.uz nima va qanday ishlaydi?",
-    a: "Antiplagiat-edu.uz — O'zbekistondagi onlayn plagiat tekshirish va AI matn aniqlash xizmati. Faylingiz 1+ milliard hujjat — xalqaro ilmiy bazalar, jurnallar va O'zbek manbalari bilan solishtiriladi. Natijada plagiat foizi, AI foizi va rasmiy sertifikat olasiz.",
-  },
-  {
-    q: "Plagiat tekshirishni onlayn qanday qilish mumkin?",
-    a: "Sayt orqali PDF yoki DOCX faylni yuklang, 'Tekshirish' tugmasini bosing. 2 daqiqada natija tayyor — plagiat foizi, manbalar ro'yxati va PDF sertifikat.",
-  },
-  {
-    q: "AI (ChatGPT, Gemini) matn aniqlash nima?",
-    a: "Bu — matnning sun'iy intellekt (ChatGPT, Gemini, Claude va boshqalar) tomonidan yozilganligini aniqlash. Tizim burstiness, perplexity, takroriy AI iboralar va matn ritmini tahlil qilib aniq foiz beradi. Bu xizmat O'zbekistonda kam uchraydi — bizda esa har bir tekshiruv bilan birga keladi.",
-  },
-  {
-    q: "Tekshiruv qancha turadi?",
-    a: "Har bir to'liq tekshiruv (plagiat + AI aniqlash + sertifikat) — 27 000 so'm. To'lov Payme yoki Click orqali amalga oshiriladi.",
-  },
-  {
-    q: "Kurs ishi, diplom va dissertatsiyani tekshirish mumkinmi?",
-    a: "Ha. Tizim kurs ishi, BMI, diplom, magistrlik dissertatsiyasi, PhD ishi va ilmiy maqolalar uchun moslashtirilgan. Universitetlarning iqtibos shablonlari avtomatik ajratiladi.",
-  },
-  {
-    q: "Sertifikat rasmiymi va universitetga topshirsa bo'ladimi?",
-    a: "Ha, har bir tekshiruvga noyob ID, QR kod va imzo bilan rasmiy PDF sertifikat beriladi. Universitetlar va ilmiy kengashlarga ilova qilinadi.",
-  },
-  {
-    q: "Qanday fayl formatlari qo'llab-quvvatlanadi?",
-    a: "PDF va DOCX. Fayl hajmi 50 MB gacha. Hujjat tili (uzbek, rus, ingliz) avtomatik aniqlanadi.",
-  },
-  {
-    q: "To'lov qanday amalga oshiriladi?",
-    a: "Payme va Click orqali. To'lovdan keyin natija va sertifikat darhol shaxsiy kabinetingizda paydo bo'ladi.",
-  },
-  {
-    q: "Fayllarim xavfsizmi va boshqalar ko'rmaydimi?",
-    a: "Ha, barcha fayllar shifrlangan holda saqlanadi, faqat siz kira olasiz. Uchinchi shaxslarga, qidiruv tizimlariga yoki AI modellariga hech qachon uzatilmaydi.",
-  },
-];
+import { useI18n } from "@/i18n/I18nProvider";
 
 const FAQSection = () => {
+  const { t } = useI18n();
+  const faqs = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ q: t(`faq.q${n}`), a: t(`faq.a${n}`) }));
   return (
     <section id="faq" className="py-20">
       <div className="container">
         <div className="mb-14 text-center">
-          <h2 className="mb-3 text-3xl font-bold md:text-4xl">Ko'p so'raladigan savollar</h2>
-          <p className="text-muted-foreground">Eng ko'p beriladigan savollarga javoblar</p>
+          <h2 className="mb-3 text-3xl font-bold md:text-4xl">{t("faq.title")}</h2>
+          <p className="text-muted-foreground">{t("faq.sub")}</p>
         </div>
 
         <div className="mx-auto max-w-2xl">

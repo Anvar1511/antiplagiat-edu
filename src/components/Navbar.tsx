@@ -8,6 +8,8 @@ import { useTelegram } from "@/contexts/TelegramContext";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useIsTeacher } from "@/hooks/useIsTeacher";
 import ThemeToggle from "@/components/ThemeToggle";
+import LangSwitcher from "@/components/LangSwitcher";
+import { useI18n } from "@/i18n/I18nProvider";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,6 +23,7 @@ const Navbar = () => {
   const { isTWA } = useTelegram();
   const { isAdmin } = useIsAdmin();
   const { isTeacher } = useIsTeacher();
+  const { t } = useI18n();
 
   if (isTWA) {
     return (
@@ -44,13 +47,14 @@ const Navbar = () => {
         </Link>
 
         <div className="hidden items-center gap-6 md:flex">
-          <a href="/#how-it-works" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Qanday ishlaydi</a>
-          <a href="/#why-us" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Nima uchun biz</a>
-          <a href="/#pricing" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Narxlar</a>
-          <a href="/#faq" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Savol-javob</a>
+          <a href="/#how-it-works" className="text-sm text-muted-foreground hover:text-foreground transition-colors">{t("nav.how")}</a>
+          <a href="/#why-us" className="text-sm text-muted-foreground hover:text-foreground transition-colors">{t("nav.why")}</a>
+          <a href="/#pricing" className="text-sm text-muted-foreground hover:text-foreground transition-colors">{t("nav.pricing")}</a>
+          <a href="/#faq" className="text-sm text-muted-foreground hover:text-foreground transition-colors">{t("nav.faq")}</a>
           <Link to="/check">
-            <Button size="sm">Tekshirish</Button>
+            <Button size="sm">{t("nav.check")}</Button>
           </Link>
+          <LangSwitcher />
           <ThemeToggle />
           {user ? (
             <DropdownMenu>
@@ -63,34 +67,34 @@ const Navbar = () => {
                 <DropdownMenuItem asChild>
                   <Link to="/history" className="flex items-center gap-2">
                     <User className="h-4 w-4" />
-                    Profil va tarix
+                    {t("nav.profile")}
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/invite" className="flex items-center gap-2">
                     <Gift className="h-4 w-4 text-amber-600" />
-                    Taklif qilish (+5,000)
+                    {t("nav.invite")}
                   </Link>
                 </DropdownMenuItem>
                 {isTeacher && (
                   <DropdownMenuItem asChild>
                     <Link to="/kabinet" className="flex items-center gap-2">
                       <GraduationCap className="h-4 w-4 text-primary" />
-                      Ustoz kabineti
+                      {t("nav.teacher")}
                     </Link>
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem asChild>
                   <Link to="/university" className="flex items-center gap-2">
                     <Building2 className="h-4 w-4 text-primary" />
-                    Universitet kabineti
+                    {t("nav.university")}
                   </Link>
                 </DropdownMenuItem>
                 {isAdmin && (
                   <DropdownMenuItem asChild>
                     <Link to="/admin" className="flex items-center gap-2">
                       <ShieldCheck className="h-4 w-4" />
-                      Admin panel
+                      {t("nav.admin")}
                     </Link>
                   </DropdownMenuItem>
                 )}
@@ -102,7 +106,7 @@ const Navbar = () => {
             </DropdownMenu>
           ) : (
             <Link to="/login">
-              <Button variant="outline" size="sm">Kirish</Button>
+              <Button variant="outline" size="sm">{t("nav.login")}</Button>
             </Link>
           )}
         </div>
@@ -118,28 +122,29 @@ const Navbar = () => {
       {open && (
         <div className="border-t border-border bg-background p-4 md:hidden">
           <div className="flex flex-col gap-3">
-            <a href="/#how-it-works" onClick={() => setOpen(false)} className="text-sm py-2">Qanday ishlaydi</a>
-            <a href="/#why-us" onClick={() => setOpen(false)} className="text-sm py-2">Nima uchun biz</a>
-            <a href="/#pricing" onClick={() => setOpen(false)} className="text-sm py-2">Narxlar</a>
-            <a href="/#faq" onClick={() => setOpen(false)} className="text-sm py-2">Savol-javob</a>
+            <a href="/#how-it-works" onClick={() => setOpen(false)} className="text-sm py-2">{t("nav.how")}</a>
+            <a href="/#why-us" onClick={() => setOpen(false)} className="text-sm py-2">{t("nav.why")}</a>
+            <a href="/#pricing" onClick={() => setOpen(false)} className="text-sm py-2">{t("nav.pricing")}</a>
+            <a href="/#faq" onClick={() => setOpen(false)} className="text-sm py-2">{t("nav.faq")}</a>
             <Link to="/check" onClick={() => setOpen(false)}>
-              <Button className="w-full" size="sm">Tekshirish</Button>
+              <Button className="w-full" size="sm">{t("nav.check")}</Button>
             </Link>
+            <div className="flex justify-center py-1"><LangSwitcher /></div>
             {user ? (
               <>
                 {isTeacher && (
-                  <Link to="/kabinet" onClick={() => setOpen(false)} className="text-sm py-2 font-medium">Ustoz kabineti</Link>
+                  <Link to="/kabinet" onClick={() => setOpen(false)} className="text-sm py-2 font-medium">{t("nav.teacher")}</Link>
                 )}
-                <Link to="/invite" onClick={() => setOpen(false)} className="text-sm py-2">Taklif dasturi</Link>
-                <Link to="/history" onClick={() => setOpen(false)} className="text-sm py-2 font-medium">Profil va tarix</Link>
+                <Link to="/invite" onClick={() => setOpen(false)} className="text-sm py-2">{t("nav.invite")}</Link>
+                <Link to="/history" onClick={() => setOpen(false)} className="text-sm py-2 font-medium">{t("nav.profile")}</Link>
                 {isAdmin && (
-                  <Link to="/admin" onClick={() => setOpen(false)} className="text-sm py-2 font-medium text-primary">Admin panel</Link>
+                  <Link to="/admin" onClick={() => setOpen(false)} className="text-sm py-2 font-medium text-primary">{t("nav.admin")}</Link>
                 )}
-                <button onClick={() => { signOut(); setOpen(false); }} className="text-sm py-2 text-left text-destructive">Chiqish</button>
+                <button onClick={() => { signOut(); setOpen(false); }} className="text-sm py-2 text-left text-destructive">{t("nav.logout")}</button>
               </>
             ) : (
               <Link to="/login" onClick={() => setOpen(false)}>
-                <Button variant="outline" className="w-full" size="sm">Kirish</Button>
+                <Button variant="outline" className="w-full" size="sm">{t("nav.login")}</Button>
               </Link>
             )}
           </div>

@@ -1,32 +1,29 @@
 import { motion } from "framer-motion";
 import { Check, X } from "lucide-react";
-
-const rows = [
-  { feature: "Plagiat tekshiruvi", us: true, others: true },
-  { feature: "AI matn aniqlash (ChatGPT, Gemini, Claude)", us: true, others: false },
-  { feature: "Hamyonbop narx — 27 000 so'm", us: true, others: false },
-  { feature: "QR-kodli rasmiy PDF sertifikat", us: true, others: true },
-  { feature: "Batafsil hisobot — qaysi gap qaysi manbadan", us: true, others: false },
-  { feature: "O'zbek tilidagi interfeys va manbalar", us: true, others: false },
-  { feature: "Payme va Click orqali to'lov", us: true, others: false },
-  { feature: "Telegram bot orqali tekshirish", us: true, others: false },
-  { feature: "2 daqiqada natija", us: true, others: false },
-];
+import { useI18n } from "@/i18n/I18nProvider";
 
 const WhyUsSection = () => {
+  const { t } = useI18n();
+  const rows = [
+    { feature: t("why.r1"), us: true, others: true },
+    { feature: t("why.r2"), us: true, others: false },
+    { feature: t("why.r3"), us: true, others: false },
+    { feature: t("why.r4"), us: true, others: true },
+    { feature: t("why.r5"), us: true, others: false },
+    { feature: t("why.r6"), us: true, others: false },
+    { feature: t("why.r7"), us: true, others: false },
+    { feature: t("why.r8"), us: true, others: false },
+    { feature: t("why.r9"), us: true, others: false },
+  ];
   return (
     <section id="why-us" className="py-20 bg-secondary/30">
       <div className="container">
         <div className="mb-14 text-center">
           <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground">
-            Nima uchun biz?
+            {t("why.badge")}
           </div>
-          <h2 className="mb-3 text-3xl font-bold md:text-4xl">
-            Boshqalardan farqimiz
-          </h2>
-          <p className="text-muted-foreground">
-            antiplagiat-edu.uz — O'zbekistondagi yagona platforma plagiat va AI'ni bir joyda aniqlaydi
-          </p>
+          <h2 className="mb-3 text-3xl font-bold md:text-4xl">{t("why.title")}</h2>
+          <p className="text-muted-foreground">{t("why.sub")}</p>
         </div>
 
         <motion.div
@@ -37,9 +34,9 @@ const WhyUsSection = () => {
         >
           {/* Header */}
           <div className="grid grid-cols-[1fr_auto_auto] gap-4 border-b border-border bg-secondary/50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:grid-cols-[2fr_1fr_1fr] sm:px-6 sm:py-4">
-            <div>Imkoniyat</div>
+            <div>{t("why.col.feature")}</div>
             <div className="text-center text-primary">antiplagiat-edu.uz</div>
-            <div className="text-center">Boshqalar</div>
+            <div className="text-center">{t("why.col.others")}</div>
           </div>
 
           {/* Rows */}

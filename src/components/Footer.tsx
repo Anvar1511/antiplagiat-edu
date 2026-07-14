@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import logo from "@/assets/logo-full.png";
 import { MessageCircle, ShieldCheck, MapPin, Building2, Mail } from "lucide-react";
+import { useI18n } from "@/i18n/I18nProvider";
 
 const Footer = () => {
+  const { t } = useI18n();
   return (
     <footer className="border-t border-border bg-secondary/30">
       <div className="container py-12">
@@ -14,9 +16,7 @@ const Footer = () => {
               <span className="text-lg font-bold tracking-tight">antiplagiat-edu.uz</span>
             </div>
             <p className="mb-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              O'zbekistonning akademik antiplagiat platformasi. Ilmiy ishlar
-              xalqaro bazalar bo'yicha tekshiriladi, natija QR-tasdiqli
-              sertifikat va batafsil hisobot bilan rasmiylashtiriladi.
+{t("footer.desc")}
             </p>
             <div className="flex flex-wrap gap-2">
               <a
@@ -40,37 +40,37 @@ const Footer = () => {
 
           {/* Platforma */}
           <div>
-            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Platforma</h3>
+            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t("footer.platform")}</h3>
             <ul className="space-y-2 text-sm">
-              <li><Link to="/check" className="text-muted-foreground transition-colors hover:text-foreground">Ishni tekshirish</Link></li>
-              <li><a href="/#pricing" className="text-muted-foreground transition-colors hover:text-foreground">Narxlar</a></li>
-              <li><Link to="/university" className="text-muted-foreground transition-colors hover:text-foreground">Universitetlar uchun</Link></li>
-              <li><Link to="/invite" className="text-muted-foreground transition-colors hover:text-foreground">Taklif dasturi</Link></li>
-              <li><Link to="/history" className="text-muted-foreground transition-colors hover:text-foreground">Shaxsiy kabinet</Link></li>
+              <li><Link to="/check" className="text-muted-foreground transition-colors hover:text-foreground">{t("footer.check")}</Link></li>
+              <li><a href="/#pricing" className="text-muted-foreground transition-colors hover:text-foreground">{t("footer.pricing")}</a></li>
+              <li><Link to="/university" className="text-muted-foreground transition-colors hover:text-foreground">{t("footer.forUni")}</Link></li>
+              <li><Link to="/invite" className="text-muted-foreground transition-colors hover:text-foreground">{t("footer.referral")}</Link></li>
+              <li><Link to="/history" className="text-muted-foreground transition-colors hover:text-foreground">{t("footer.cabinet")}</Link></li>
             </ul>
           </div>
 
           {/* Yordam */}
           <div>
-            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Yordam</h3>
+            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t("footer.help")}</h3>
             <ul className="space-y-2 text-sm">
-              <li><a href="/#how-it-works" className="text-muted-foreground transition-colors hover:text-foreground">Qanday ishlaydi</a></li>
-              <li><a href="/#faq" className="text-muted-foreground transition-colors hover:text-foreground">Savol-javob</a></li>
-              <li><a href="https://t.me/antiplagiat_supportbot" target="_blank" rel="noopener noreferrer" className="text-muted-foreground transition-colors hover:text-foreground">Qo'llab-quvvatlash</a></li>
-              <li><Link to="/about" className="text-muted-foreground transition-colors hover:text-foreground">Biz haqimizda</Link></li>
+              <li><a href="/#how-it-works" className="text-muted-foreground transition-colors hover:text-foreground">{t("footer.how")}</a></li>
+              <li><a href="/#faq" className="text-muted-foreground transition-colors hover:text-foreground">{t("footer.faq")}</a></li>
+              <li><a href="https://t.me/antiplagiat_supportbot" target="_blank" rel="noopener noreferrer" className="text-muted-foreground transition-colors hover:text-foreground">{t("footer.support")}</a></li>
+              <li><Link to="/about" className="text-muted-foreground transition-colors hover:text-foreground">{t("footer.about")}</Link></li>
             </ul>
           </div>
 
           {/* Huquqiy */}
           <div>
-            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Huquqiy</h3>
+            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t("footer.legal")}</h3>
             <ul className="space-y-2 text-sm">
-              <li><Link to="/oferta" className="text-muted-foreground transition-colors hover:text-foreground">Ommaviy oferta</Link></li>
-              <li><Link to="/privacy" className="text-muted-foreground transition-colors hover:text-foreground">Maxfiylik siyosati</Link></li>
+              <li><Link to="/oferta" className="text-muted-foreground transition-colors hover:text-foreground">{t("footer.oferta")}</Link></li>
+              <li><Link to="/privacy" className="text-muted-foreground transition-colors hover:text-foreground">{t("footer.privacy")}</Link></li>
             </ul>
             <div className="mt-4 flex items-center gap-1.5 text-xs text-muted-foreground">
               <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-              To'lovlar: Payme orqali xavfsiz
+              {t("footer.payments")}
             </div>
           </div>
         </div>
@@ -87,7 +87,7 @@ const Footer = () => {
               Surxondaryo viloyati, Termiz shahri
             </span>
           </div>
-          <p>© {new Date().getFullYear()} antiplagiat-edu.uz — Barcha huquqlar himoyalangan</p>
+          <p>© {new Date().getFullYear()} antiplagiat-edu.uz — {t("footer.rights")}</p>
         </div>
       </div>
     </footer>
