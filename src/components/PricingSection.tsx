@@ -2,35 +2,20 @@ import { motion } from "framer-motion";
 import { Check, GraduationCap, Sparkles, Building2, Calculator } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-
-const studentFeatures = [
-  "Plagiat tekshiruvi",
-  "AI aniqlash",
-  "Batafsil manbalar ro'yxati",
-  "PDF hisobot va sertifikat",
-  "Xavf darajasi",
-  "Barcha hujjat turlari uchun",
-];
-
-const ustozFeatures = [
-  "O'quvchi × tekshiruv soni bo'yicha moslashuvchan narx",
-  "Har bir tekshiruv uchun BEPUL rasmiy sertifikat",
-  "Plagiat + AI aniqlash — bir tarifda",
-  "Barcha hujjat turlari (Word, PDF, matn)",
-  "Xavfsiz to'lov — Payme orqali",
-];
+import { useI18n } from "@/i18n/I18nProvider";
 
 const PricingSection = () => {
+  const { t } = useI18n();
+  const studentFeatures = [t("price.sf1"), t("price.sf2"), t("price.sf3"), t("price.sf4"), t("price.sf5"), t("price.sf6")];
+  const ustozFeatures = [t("price.tf1"), t("price.tf2"), t("price.tf3"), t("price.tf4"), t("price.tf5")];
   return (
     <section id="pricing" className="py-20">
       <div className="container">
         <div className="mb-14 text-center">
           <h2 className="mb-3 text-3xl font-bold md:text-4xl">
-            O'zingizga mos tarifni tanlang
+{t("price.title")}
           </h2>
-          <p className="text-muted-foreground">
-            Talaba, ustoz yoki butun tashkilot — har kim uchun mos tarif bor
-          </p>
+          <p className="text-muted-foreground">{t("price.sub")}</p>
         </div>
 
         <div className="mx-auto grid max-w-5xl gap-6 md:grid-cols-2">
@@ -45,16 +30,14 @@ const PricingSection = () => {
               <div className="mb-2 inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
                 <GraduationCap className="h-5 w-5 text-primary" />
               </div>
-              <h3 className="text-lg font-semibold">Talaba</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Bir martalik tekshiruv uchun
-              </p>
+              <h3 className="text-lg font-semibold">{t("price.student")}</h3>
+<p className="mt-1 text-sm text-muted-foreground">{t("price.studentSub")}</p>
               <div className="mt-4">
                 <span className="text-4xl font-bold">27,000</span>
-                <span className="text-muted-foreground"> UZS / 1 ta</span>
+                <span className="text-muted-foreground"> {t("price.per1")}</span>
               </div>
               <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-success/10 px-3 py-1 text-xs font-semibold text-success">
-                🎁 Rasmiy sertifikat — BEPUL sovg'a
+                {t("price.certFree")}
               </div>
             </div>
             <ul className="mb-6 flex-1 space-y-3">
@@ -66,7 +49,7 @@ const PricingSection = () => {
               ))}
             </ul>
             <Link to="/check">
-              <Button variant="outline" className="w-full">1 marta tekshirish — 27,000 so'm</Button>
+              <Button variant="outline" className="w-full">{t("price.studentCta")}</Button>
             </Link>
           </motion.div>
 
@@ -79,32 +62,30 @@ const PricingSection = () => {
             className="relative flex flex-col rounded-2xl border-2 border-primary bg-primary/[0.03] p-8 shadow-lg shadow-primary/10"
           >
             <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-primary px-3 py-0.5 text-xs font-medium text-primary-foreground">
-              ⭐ Ustozlar uchun
+              {t("price.forTeachers")}
             </div>
             <div className="mb-6 text-center">
               <div className="mb-2 inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary/15">
                 <Calculator className="h-5 w-5 text-primary" />
               </div>
-              <h3 className="text-lg font-semibold">Ustozlar uchun tarif</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Moslashuvchan narx — o'quvchi va tekshiruv sonini o'zingiz tanlaysiz
-              </p>
+              <h3 className="text-lg font-semibold">{t("price.teacherTarif")}</h3>
+<p className="mt-1 text-sm text-muted-foreground">{t("price.teacherSub")}</p>
 
               <div className="mt-5 rounded-xl border border-primary/20 bg-background/60 p-4">
                 <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Misol: 10 o'quvchi × 1 tekshiruv
+{t("price.example")}
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   <div className="rounded-lg bg-primary/10 p-3 text-left">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-primary">Oylik</span>
+                      <span className="text-xs font-semibold text-primary">{t("price.monthly")}</span>
                       <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">
                         −30%
                       </span>
                     </div>
                     <div className="mt-2 flex items-baseline gap-1">
                       <span className="text-2xl font-extrabold text-primary">189 000</span>
-                      <span className="text-[11px] text-muted-foreground">so'm/oy</span>
+                      <span className="text-[11px] text-muted-foreground">{t("price.perMonth")}</span>
                     </div>
                     <div className="mt-1 text-[10px] text-muted-foreground line-through">
                       270 000 so'm
@@ -113,7 +94,7 @@ const PricingSection = () => {
                   <div className="rounded-lg bg-amber-500/10 p-3 text-left ring-1 ring-amber-500/30">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                        Yillik
+{t("price.yearly")}
                       </span>
                       <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
                         −50%
@@ -123,16 +104,15 @@ const PricingSection = () => {
                       <span className="text-2xl font-extrabold text-amber-600 dark:text-amber-400">
                         1 620 000
                       </span>
-                      <span className="text-[11px] text-muted-foreground">so'm/yil</span>
+                      <span className="text-[11px] text-muted-foreground">{t("price.perYear")}</span>
                     </div>
                     <div className="mt-1 text-[10px] text-muted-foreground">
-                      ~135 000 so'm/oy
+{t("price.perMonthShort")}
                     </div>
                   </div>
                 </div>
                 <div className="mt-3 text-[11px] text-muted-foreground">
-                  1 tekshiruv — <span className="font-semibold text-foreground">27 000 so'm</span>.
-                  Umumiy = o'quvchi × tekshiruv × 27 000
+{t("price.formula")}
                 </div>
               </div>
             </div>
@@ -145,7 +125,7 @@ const PricingSection = () => {
               ))}
             </ul>
             <Link to="/ustoz">
-              <Button className="w-full">Tarifni tanlash</Button>
+              <Button className="w-full">{t("price.chooseTarif")}</Button>
             </Link>
           </motion.div>
         </div>
@@ -163,21 +143,18 @@ const PricingSection = () => {
                 <Building2 className="h-6 w-6 text-primary" />
               </div>
               <div>
-                <h3 className="text-xl font-bold">Universitet va tashkilotlar uchun</h3>
-                <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-                  Maxsus korporativ taklif: cheksiz hisoblar, hisobotlar va shartnoma asosida ishlash.
-                  Telefon, tashkilot nomi va pochtangizni qoldiring — o'zim aloqaga chiqaman.
-                </p>
+                <h3 className="text-xl font-bold">{t("price.orgTitle")}</h3>
+<p className="mt-1 max-w-xl text-sm text-muted-foreground">{t("price.orgSub")}</p>
               </div>
             </div>
             <Link to="/organization" className="shrink-0 md:ml-auto">
               <Button size="lg" variant="outline" className="gap-2">
-                Aloqaga chiqish uchun ariza qoldirish
+{t("price.orgCta")}
               </Button>
             </Link>
           </div>
           <p className="mt-6 text-center text-sm text-muted-foreground">
-            To'lov Payme orqali — tez va xavfsiz
+{t("price.securePay")}
           </p>
         </motion.div>
 

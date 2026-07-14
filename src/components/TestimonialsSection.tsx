@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { FileCheck, Users, CalendarCheck, ShieldCheck, Scale, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useI18n } from "@/i18n/I18nProvider";
 
 // Soxta testimonial'lar o'rniga — HAQIQIY platforma ko'rsatkichlari
 // (public_platform_stats RPC) va halollik tamoyillari. Raqamlar bazadan
@@ -26,6 +27,7 @@ const principles = [
 ];
 
 const TestimonialsSection = () => {
+  const { t } = useI18n();
   const [stats, setStats] = useState<{ total_checks: number; total_users: number; checks_this_month: number } | null>(null);
 
   useEffect(() => {
@@ -49,9 +51,9 @@ const TestimonialsSection = () => {
     <section className="py-20 bg-secondary/30">
       <div className="container">
         <div className="mb-12 text-center">
-          <h2 className="mb-3 text-3xl font-bold md:text-4xl">Raqamlar va tamoyillar</h2>
+          <h2 className="mb-3 text-3xl font-bold md:text-4xl">{t("test.title")}</h2>
           <p className="text-muted-foreground">
-            Biz soxta sharh ko'rsatmaymiz — faqat haqiqiy ko'rsatkichlar va ochiq qoidalar
+            {t("test.sub")}
           </p>
         </div>
 

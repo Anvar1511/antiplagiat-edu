@@ -189,7 +189,10 @@ const modules = [
 
 const categories = ["Hammasi", "Ilmiy", "Tibbiyot", "Jurnallar", "Umumiy", "Kitoblar", "Arxiv", "Mahalliy", "Ichki baza", "Maxsus"];
 
+import { useI18n } from "@/i18n/I18nProvider";
+
 const SourcesSection = () => {
+  const { t } = useI18n();
   return (
     <section id="manbalar" className="py-20 border-t border-border">
       <div className="container max-w-6xl">
@@ -202,10 +205,10 @@ const SourcesSection = () => {
         >
           <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary mb-4">
             <Database className="h-4 w-4" />
-            19 ta tekshiruv moduli
+            {t("src.badge")}
           </div>
           <h2 className="text-3xl md:text-4xl font-bold mb-3">
-            1+ milliard hujjatdan tekshiriladi
+            {t("src.title")}
           </h2>
           <p className="text-muted-foreground max-w-2xl mx-auto">
             Hujjatingiz xalqaro ilmiy bazalar, tibbiyot kutubxonalari, ensiklopediyalar
