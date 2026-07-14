@@ -16,6 +16,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
+import { useI18n } from "@/i18n/I18nProvider";
 
 type ReportSource = { url: string; title?: string; source?: string; module?: string; match: number; snippet?: string };
 type ReportMatch = { sentence: string; match: number; sourceUrl: string; sourceTitle: string; module?: string };
@@ -35,6 +36,7 @@ const buildEvidenceSources = (rawSources: ReportSource[], matches: ReportMatch[]
 };
 
 const ResultsPage = () => {
+  const { t } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
   const state = location.state as {
@@ -258,10 +260,10 @@ const ResultsPage = () => {
   const humanPercent = Math.max(0, 100 - aiPercent);
   const verdict =
     originalityPercent >= 70
-      ? { label: "Tekshiruvdan o'tdi", icon: ShieldCheck, cls: "border-success/30 bg-success/10 text-success" }
+      ? { label: t("res.verdictPass"), icon: ShieldCheck, cls: "border-success/30 bg-success/10 text-success" }
       : originalityPercent >= 50
-        ? { label: "Ko'rib chiqish tavsiya etiladi", icon: AlertTriangle, cls: "border-warning/30 bg-warning/10 text-warning" }
-        : { label: "Yuqori plagiat darajasi", icon: AlertTriangle, cls: "border-destructive/30 bg-destructive/10 text-destructive" };
+        ? { label: t("res.verdictReview"), icon: AlertTriangle, cls: "border-warning/30 bg-warning/10 text-warning" }
+        : { label: t("res.verdictHigh"), icon: AlertTriangle, cls: "border-destructive/30 bg-destructive/10 text-destructive" };
 
   const handleGenerateCert = async () => {
     if (!authorName.trim()) return;
@@ -711,7 +713,7 @@ const ResultsPage = () => {
                     <FileCheck className="h-6 w-6 text-primary" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Tekshiruv hisoboti</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("res.report")}</p>
                     <h1 className="truncate text-lg font-bold sm:text-xl">{topic || state?.fileName || "Hujjat"}</h1>
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       {authorName && <span className="inline-flex items-center gap-1"><User className="h-3 w-3" />{authorName}</span>}
@@ -733,7 +735,7 @@ const ResultsPage = () => {
                 <div className="flex items-start gap-3">
                   <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-lg">🎁</div>
                   <div>
-                    <p className="text-sm font-semibold">Bu bepul (yengil) tekshiruv</p>
+                    <p className="text-sm font-semibold">{t("res.liteBadge")}</p>
                     <p className="text-xs text-muted-foreground">
                       Faqat dastlabki ~{Math.round((state.liteMaxChars ?? 8000) / 1600)} sahifa tahlil qilindi.
                       To'liq hujjat, batafsil PDF hisobot va rasmiy sertifikat uchun to'liq tekshiruvni oling.
@@ -742,7 +744,7 @@ const ResultsPage = () => {
                 </div>
                 <Link to="/check" className="shrink-0">
                   <Button className="gap-2 bg-emerald-600 hover:bg-emerald-700">
-                    To'liq tekshiruv — 27,000 so'm
+{t("res.liteFullBtn")}
                   </Button>
                 </Link>
               </div>
@@ -754,7 +756,7 @@ const ResultsPage = () => {
               <div className="rounded-2xl border border-border bg-card p-5">
                 <div className="mb-4 flex items-center gap-2">
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10"><Layers className="h-4 w-4 text-primary" /></div>
-                  <p className="text-sm font-semibold">Plagiat tekshiruvi</p>
+                  <p className="text-sm font-semibold">{t("res.plagCheck")}</p>
                 </div>
                 <div className="flex items-center gap-5">
                   <ScoreRing
@@ -766,11 +768,11 @@ const ResultsPage = () => {
                   />
                   <div className="flex-1 space-y-2.5">
                     <div className="flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-2 dark:bg-emerald-500/10">
-                      <span className="text-xs text-muted-foreground">Originallik</span>
+                      <span className="text-xs text-muted-foreground">{t("res.orig")}</span>
                       <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{originalityPercent}%</span>
                     </div>
                     <div className="flex items-center justify-between rounded-lg bg-red-50 px-3 py-2 dark:bg-red-500/10">
-                      <span className="text-xs text-muted-foreground">Plagiat</span>
+                      <span className="text-xs text-muted-foreground">{t("res.plag")}</span>
                       <span className="text-sm font-bold text-red-600 dark:text-red-400">{plagiarismPercent}%</span>
                     </div>
                     {(state?.sc1 != null || state?.sc2 != null) && (
@@ -793,7 +795,7 @@ const ResultsPage = () => {
               <div className="rounded-2xl border border-border bg-card p-5">
                 <div className="mb-4 flex items-center gap-2">
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10"><Brain className="h-4 w-4 text-amber-600 dark:text-amber-400" /></div>
-                  <p className="text-sm font-semibold">AI tekshiruvi <span className="font-normal text-muted-foreground">(alohida)</span></p>
+                  <p className="text-sm font-semibold">{t("res.aiCheck")} <span className="font-normal text-muted-foreground">{t("res.separate")}</span></p>
                 </div>
                 <div className="flex items-center gap-5">
                   <ScoreRing
@@ -805,15 +807,15 @@ const ResultsPage = () => {
                   />
                   <div className="flex-1 space-y-2.5">
                     <div className="flex items-center justify-between rounded-lg bg-blue-50 px-3 py-2 dark:bg-blue-500/10">
-                      <span className="text-xs text-muted-foreground">Inson qoli</span>
+                      <span className="text-xs text-muted-foreground">{t("res.human")}</span>
                       <span className="text-sm font-bold text-blue-600 dark:text-blue-400">{humanPercent}%</span>
                     </div>
                     <div className="flex items-center justify-between rounded-lg bg-amber-50 px-3 py-2 dark:bg-amber-500/10">
-                      <span className="text-xs text-muted-foreground">AI yozgan</span>
+                      <span className="text-xs text-muted-foreground">{t("res.aiWrote")}</span>
                       <span className="text-sm font-bold text-amber-600 dark:text-amber-400">{aiPercent}%</span>
                     </div>
                     <p className="pt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                      AI foizi plagiat foiziga <strong>qo'shilmaydi</strong> — bu mustaqil ko'rsatkich.
+{t("res.aiNotAdded")}
                     </p>
                   </div>
                 </div>
@@ -823,10 +825,10 @@ const ResultsPage = () => {
             {/* ══ TEKSHIRUV STATISTIKASI ══ */}
             <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[
-                { icon: Hash, label: "So'zlar", value: wordCount.toLocaleString("ru-RU") },
-                { icon: ScanText, label: "Jumlalar", value: (sentencesAnalyzed || 0).toLocaleString("ru-RU") },
-                { icon: Globe, label: "Manbalar", value: (sourcesChecked || 0).toLocaleString("ru-RU") },
-                { icon: Sigma, label: "Modullar", value: (databasesUsed.length || 19).toString() },
+                { icon: Hash, label: t("res.words"), value: wordCount.toLocaleString("ru-RU") },
+                { icon: ScanText, label: t("res.sentences"), value: (sentencesAnalyzed || 0).toLocaleString("ru-RU") },
+                { icon: Globe, label: t("res.sources"), value: (sourcesChecked || 0).toLocaleString("ru-RU") },
+                { icon: Sigma, label: t("res.modules"), value: (databasesUsed.length || 19).toString() },
               ].map((s, i) => (
                 <div key={i} className="rounded-xl border border-border bg-card p-3.5">
                   <div className="mb-1.5 flex h-7 w-7 items-center justify-center rounded-lg bg-muted">
@@ -842,7 +844,7 @@ const ResultsPage = () => {
             <div className="mb-6 rounded-2xl border border-border bg-card p-5">
               <div className="mb-3 flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500/10"><Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" /></div>
-                <p className="text-sm font-semibold">AI ishonch darajasi</p>
+                <p className="text-sm font-semibold">{t("res.aiConfidence")}</p>
               </div>
               {/* ⭐ Ishonch zonasi — vizual bar va talqin */}
                 {(() => {
@@ -924,7 +926,7 @@ const ResultsPage = () => {
             {/* AI paragraf xaritasi — qaysi qismlar AI'ga xos */}
             {(state?.aiBlocks?.length ?? 0) > 0 && (
               <div className="mb-6 rounded-2xl border border-border bg-card p-5">
-                <p className="mb-1 text-sm font-semibold">AI xaritasi — eng shubhali qismlar</p>
+                <p className="mb-1 text-sm font-semibold">{t("res.aiMap")}</p>
                 <p className="mb-3 text-xs text-muted-foreground">
                   Quyidagi bo'laklar AI uslubiga eng yaqin (paragraf darajasida o'lchandi).
                 </p>
@@ -950,9 +952,9 @@ const ResultsPage = () => {
                 </summary>
                 <div className="border-t border-border p-5">
                   <div className="mb-3 flex flex-wrap gap-2 text-[11px]">
-                    <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-red-700 dark:text-red-300">Plagiat</span>
-                    <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-amber-700 dark:text-amber-300">AI ehtimoli</span>
-                    <span className="rounded-full bg-yellow-500/10 px-2 py-0.5 text-yellow-800 dark:text-yellow-300">Shubhali</span>
+                    <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-red-700 dark:text-red-300">{t("res.legendPlag")}</span>
+                    <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-amber-700 dark:text-amber-300">{t("res.legendAi")}</span>
+                    <span className="rounded-full bg-yellow-500/10 px-2 py-0.5 text-yellow-800 dark:text-yellow-300">{t("res.legendSus")}</span>
                   </div>
                   <div className="max-h-[420px] space-y-3 overflow-y-auto pr-2 text-sm leading-relaxed">
                     {annotated.slice(0, 200).map((para, pi) => (
@@ -1002,8 +1004,8 @@ const ResultsPage = () => {
                 className="w-full gap-2"
                 onClick={() => document.getElementById("cert-section")?.scrollIntoView({ behavior: "smooth" })}
               >
-                <Award className="h-5 w-5" />
-                Sertifikat olish
+<Award className="h-5 w-5" />
+                {t("res.getCert")}
               </Button>
               <Button
                 size="lg"
@@ -1013,7 +1015,7 @@ const ResultsPage = () => {
                 disabled={generatingReport || !analyzedText}
               >
                 {generatingReport ? <Loader2 className="h-5 w-5 animate-spin" /> : <Download className="h-5 w-5" />}
-                {generatingReport ? "Hisobot tayyorlanmoqda..." : "Batafsil hisobot (PDF)"}
+                {generatingReport ? t("res.reportPreparing") : t("res.detailedReport")}
               </Button>
             </div>
 
@@ -1084,7 +1086,7 @@ const ResultsPage = () => {
                 {!certGenerated ? (
                   <div className="space-y-3">
                     <div>
-                      <label className="text-sm font-medium mb-1.5 block">Muallif ismi va familiyasi</label>
+                      <label className="text-sm font-medium mb-1.5 block">{t("res.certAuthor")}</label>
                       <Input
                         placeholder="Masalan: Anvarjon Karimov"
                         value={authorName}
@@ -1093,7 +1095,7 @@ const ResultsPage = () => {
                       />
                     </div>
                     <div>
-                      <label className="text-sm font-medium mb-1.5 block">Ish mavzusi</label>
+                      <label className="text-sm font-medium mb-1.5 block">{t("res.certTopic")}</label>
                       <Input
                         placeholder="Masalan: Iqtisodiyot nazariyasi asoslari"
                         value={topic}
@@ -1123,13 +1125,13 @@ const ResultsPage = () => {
                   <div className="space-y-4">
                     <div className="rounded-lg bg-background border border-border p-4 text-center">
                       <CheckCircle className="mx-auto mb-2 h-6 w-6 text-success" />
-                      <p className="text-sm font-medium">Sertifikat yuklab olindi!</p>
+                      <p className="text-sm font-medium">{t("res.certDownloaded")}</p>
                       <p className="text-xs text-muted-foreground mt-1">ID: {certId}</p>
                     </div>
 
                     {/* Social share buttons */}
                     <div>
-                      <p className="text-sm font-medium mb-2 text-center">Do'stlaringiz bilan ulashing:</p>
+                      <p className="text-sm font-medium mb-2 text-center">{t("res.shareWith")}</p>
                       <div className="flex gap-3 justify-center">
                         <Button
                           variant="outline"
@@ -1173,7 +1175,7 @@ const ResultsPage = () => {
               <Link to="/check">
                 <Button variant="outline" size="lg" className="gap-2">
                   <ArrowLeft className="h-5 w-5" />
-                  Yangi tekshiruv
+{t("res.newCheck")}
                 </Button>
               </Link>
             </div>
