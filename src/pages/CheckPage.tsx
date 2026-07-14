@@ -12,6 +12,7 @@ import { extractTextFromFile, ACCEPTED_EXTENSIONS, ACCEPT_ATTR, MAX_ANALYSIS_TEX
 import { supabase } from "@/integrations/supabase/client";
 import { useTestMode } from "@/hooks/useTestMode";
 import { useAuth } from "@/contexts/AuthContext";
+import { useI18n } from "@/i18n/I18nProvider";
 
 const CARD_NUMBER = "5614 6822 0313 4871";
 const CARD_HOLDER = "Mavlonov Oybek";
@@ -91,12 +92,13 @@ const yieldToUI = () =>
   new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 const steps = [
-  { icon: Upload, label: "Fayl yuklash" },
-  { icon: FileText, label: "Tur tanlash" },
-  { icon: CreditCard, label: "To'lov" },
+  { icon: Upload, tKey: "chk.step1" },
+  { icon: FileText, tKey: "chk.step2" },
+  { icon: CreditCard, tKey: "chk.step3" },
 ];
 
 const CheckPage = () => {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
@@ -690,7 +692,7 @@ const CheckPage = () => {
         {(checking || resultState) && (
           <CheckingProgress
             fileName={inputMode === "text" ? "Qo'yilgan matn" : file?.name}
-            docTypeLabel={docTypes.find((d) => d.id === docType)?.label}
+            docTypeLabel={docType ? t(`doc.${docType}`) : undefined}
             ready={!!resultState}
             onComplete={() => {
               if (resultState) navigate("/results", { state: resultState });
@@ -720,7 +722,7 @@ const CheckPage = () => {
                   {i < step ? <CheckCircle className="h-5 w-5" /> : <s.icon className="h-4 w-4" />}
                 </div>
                 <span className={`hidden text-sm sm:block ${i <= step ? "font-medium" : "text-muted-foreground"}`}>
-                  {s.label}
+                  {t(s.tKey)}
                 </span>
                 {i < steps.length - 1 && <div className="mx-2 h-px w-8 bg-border" />}
               </div>
@@ -760,7 +762,7 @@ const CheckPage = () => {
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    Fayl yuklash
+                    {t("chk.modeFile")}
                   </button>
                   <button
                     type="button"
@@ -771,7 +773,7 @@ const CheckPage = () => {
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    Matn kiritish
+                    {t("chk.modeText")}
                   </button>
                 </div>
 
@@ -788,8 +790,8 @@ const CheckPage = () => {
                     }`}
                   >
                     <Upload className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-                    <p className="mb-2 text-lg font-medium">Faylni bu yerga tashlang</p>
-                    <p className="mb-6 text-sm text-muted-foreground">PDF, DOCX, DOC, PPT, PPTX, RTF, TXT — 50MB gacha</p>
+                    <p className="mb-2 text-lg font-medium">{t("chk.dropHere")}</p>
+                    <p className="mb-6 text-sm text-muted-foreground">{t("chk.dropHint")}</p>
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -802,7 +804,7 @@ const CheckPage = () => {
                       type="button"
                       onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}
                     >
-                      Faylni tanlash
+                      {t("chk.pickFile")}
                     </Button>
                   </div>
                 ) : (
@@ -813,7 +815,7 @@ const CheckPage = () => {
                     return (
                       <div className="rounded-2xl border-2 border-border p-5">
                         <div className="mb-2 flex items-center justify-between">
-                          <label className="text-sm font-medium">Tekshiriladigan matn</label>
+                          <label className="text-sm font-medium">{t("chk.textLabel")}</label>
                           <span
                             className={`text-xs ${
                               tooLong ? "text-destructive font-medium" :
@@ -827,7 +829,7 @@ const CheckPage = () => {
                         <textarea
                           value={pastedText}
                           onChange={(e) => setPastedText(e.target.value)}
-                          placeholder="Matnni shu yerga joylashtiring yoki yozing..."
+                          placeholder={t("chk.textPlaceholder")}
                           className="min-h-[320px] w-full resize-none rounded-md border border-border bg-background p-3 text-sm leading-relaxed focus:border-primary focus:outline-none"
                         />
                         {tooShort && (
@@ -844,7 +846,7 @@ const CheckPage = () => {
                             onClick={() => setStep(1)}
                             className="gap-2"
                           >
-                            Davom etish
+                            {t("chk.continue")}
                             <ArrowRight className="h-4 w-4" />
                           </Button>
                         </div>
@@ -873,7 +875,7 @@ const CheckPage = () => {
                   </div>
                 )}
 
-                <h2 className="mb-6 text-xl font-semibold text-center">Hujjat turini tanlang</h2>
+                <h2 className="mb-6 text-xl font-semibold text-center">{t("chk.chooseType")}</h2>
 
                 <div className="space-y-3">
                   {docTypes.map((dt) => (
@@ -886,7 +888,7 @@ const CheckPage = () => {
                           : "border-border hover:border-primary/30"
                       }`}
                     >
-                      <span className="font-medium">{dt.label}</span>
+                      <span className="font-medium">{t(`doc.${dt.id}`)}</span>
                     </button>
                   ))}
                 </div>
@@ -899,7 +901,7 @@ const CheckPage = () => {
                   </p>
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium" htmlFor="authorNameInput">
-                      Ism Familiya (muallif) *
+                      {t("chk.authorLabel")}
                     </label>
                     <input
                       id="authorNameInput"
@@ -912,7 +914,7 @@ const CheckPage = () => {
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium" htmlFor="topicInput">
-                      Mavzu nomi *
+                      {t("chk.topicLabel")}
                     </label>
                     <input
                       id="topicInput"
@@ -934,12 +936,12 @@ const CheckPage = () => {
                   {subscriptionLimitBlocked
                     ? "Bugungi limit tugagan"
                     : canStartImmediately
-                    ? (checking ? "Tekshirilmoqda..."
+                    ? (checking ? t("chk.checking")
                         : subscriptionAvailable ? `${subscriptionLabel} tarifi bilan tekshirish`
                         : (hasOrgQuota && !hasPaidCredit) ? "Universitet kvotasidan tekshirish"
-                        : (hasFreeCheck && !hasPaidCredit && !hasOrgQuota) ? "Bepul tekshirish (1 marta)"
-                        : "Tekshirishni boshlash")
-                    : "To'lovga o'tish"}
+                        : (hasFreeCheck && !hasPaidCredit && !hasOrgQuota) ? t("chk.startFree")
+                        : t("chk.start"))
+                    : t("chk.toPayment")}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
                 {!testMode && hasOrgQuota && !hasPaidCredit && !subscriptionAvailable && (
@@ -1021,7 +1023,7 @@ const CheckPage = () => {
                           ? "Ustoz PRO yillik obuna"
                           : plan === "teacher"
                             ? "Ustoz oylik obunasi"
-                            : docTypes.find((d) => d.id === docType)?.label || "—"}
+                            : (docType ? t(`doc.${docType}`) : "—")}
                       </span>
                     </div>
                     <div className="border-t border-border pt-2 flex justify-between">
