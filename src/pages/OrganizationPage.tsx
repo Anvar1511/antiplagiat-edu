@@ -9,10 +9,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import SEO from "@/components/SEO";
+import { useI18n } from "@/i18n/I18nProvider";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
 const OrganizationPage = () => {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [form, setForm] = useState({
@@ -29,7 +31,7 @@ const OrganizationPage = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.organization_name.trim() || !form.phone.trim()) {
-      toast.error("Tashkilot nomi va telefon raqami majburiy");
+      toast.error(t("org.errRequired"));
       return;
     }
     setLoading(true);
@@ -44,11 +46,11 @@ const OrganizationPage = () => {
     });
     setLoading(false);
     if (error || (data as { error?: string })?.error) {
-      toast.error("Xatolik yuz berdi, qaytadan urinib ko'ring");
+      toast.error(t("org.errFail"));
       return;
     }
     setSubmitted(true);
-    toast.success("Arizangiz qabul qilindi! Tez orada aloqaga chiqamiz.");
+    toast.success(t("org.okSubmit"));
   };
 
   return (
@@ -56,8 +58,8 @@ const OrganizationPage = () => {
     <Navbar />
     <main className="container max-w-2xl flex-1 py-12">
       <SEO
-        title="Universitet va tashkilotlar uchun antiplagiat — antiplagiat-edu.uz"
-        description="OTM, universitet va o'quv markazlari uchun korporativ antiplagiat va AI matn tekshirish. Cheksiz hisoblar, ulgurji tariflar, hisobotlar va shartnoma asosida ishlash."
+        title={t("org.seoTitle")}
+        description={t("org.seoDesc")}
         path="/organization"
       />
       <Link
@@ -65,7 +67,7 @@ const OrganizationPage = () => {
         className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" />
-        Bosh sahifaga qaytish
+        {t("org.backHome")}
       </Link>
 
       <motion.div
@@ -78,11 +80,9 @@ const OrganizationPage = () => {
             <Building2 className="h-6 w-6 text-primary" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold">Universitet va tashkilotlar uchun</h1>
+            <h1 className="text-2xl font-bold">{t("org.title")}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Maxsus korporativ taklif: cheksiz hisoblar, hisobotlar va
-              shartnoma asosida ishlash. Ma'lumotlaringizni qoldiring — tez
-              orada o'zim aloqaga chiqaman.
+              {t("org.subtitle")}
             </p>
           </div>
         </div>
@@ -94,51 +94,50 @@ const OrganizationPage = () => {
           <div className="flex items-center gap-3">
             <FileDown className="h-5 w-5 text-primary" />
             <div>
-              <div className="font-semibold">Tayyor tijorat taklifini yuklab oling</div>
+              <div className="font-semibold">{t("org.downloadOffer")}</div>
               <div className="text-xs text-muted-foreground">
-                Talabalar soni bo'yicha PDF yoki Word ko'rinishida rasmiy taklif
+                {t("org.offerSub")}
               </div>
             </div>
           </div>
-          <Button variant="secondary" size="sm">Ochish</Button>
+          <Button variant="secondary" size="sm">{t("org.open")}</Button>
         </Link>
 
         {submitted ? (
           <div className="flex flex-col items-center gap-4 py-10 text-center">
             <CheckCircle2 className="h-14 w-14 text-success" />
-            <h2 className="text-xl font-semibold">Rahmat!</h2>
+            <h2 className="text-xl font-semibold">{t("org.thanks")}</h2>
             <p className="max-w-md text-sm text-muted-foreground">
-              Arizangiz qabul qilindi. 1 ish kuni ichida ko'rsatilgan telefon
-              yoki pochta orqali bog'lanamiz.
+              {t("org.thanksDesc")}
             </p>
             <Link to="/">
-              <Button variant="outline">Bosh sahifaga qaytish</Button>
+              <Button variant="outline">{t("org.backHome")}</Button>
             </Link>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <Label htmlFor="org">Tashkilot nomi *</Label>
+              <Label htmlFor="org">{t("org.orgName")}</Label>
               <Input
                 id="org"
-                placeholder="Masalan: Toshkent Davlat Universiteti"
+                placeholder={t("org.orgNamePh")}
                 value={form.organization_name}
                 onChange={(e) => update("organization_name", e.target.value)}
                 required
               />
             </div>
             <div>
-              <Label htmlFor="name">Mas'ul shaxs (ism)</Label>
+              <Label htmlFor="name">{t("org.contactPerson")}</Label>
               <Input
                 id="name"
-                placeholder="Ism Familiya"
+                placeholder={t("org.namePh")}
                 value={form.contact_name}
                 onChange={(e) => update("contact_name", e.target.value)}
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Label htmlFor="phone">Telefon raqam *</Label>
+                <Label htmlFor="phone">{t("org.phone")}</Label>
                 <Input
                   id="phone"
                   type="tel"
@@ -149,7 +148,7 @@ const OrganizationPage = () => {
                 />
               </div>
               <div>
-                <Label htmlFor="email">Pochta (email)</Label>
+                <Label htmlFor="email">{t("org.email")}</Label>
                 <Input
                   id="email"
                   type="email"
@@ -160,21 +159,20 @@ const OrganizationPage = () => {
               </div>
             </div>
             <div>
-              <Label htmlFor="msg">Qo'shimcha izoh</Label>
+              <Label htmlFor="msg">{t("org.note")}</Label>
               <Textarea
                 id="msg"
                 rows={4}
-                placeholder="Necha foydalanuvchi, qaysi maqsadda ishlatmoqchisiz va h.k."
+                placeholder={t("org.notePh")}
                 value={form.message}
                 onChange={(e) => update("message", e.target.value)}
               />
             </div>
             <Button type="submit" className="w-full" size="lg" disabled={loading}>
-              {loading ? "Yuborilmoqda..." : "Aloqaga chiqish uchun yuborish"}
+              {loading ? "..." : t("org.submit")}
             </Button>
             <p className="text-center text-xs text-muted-foreground">
-              Ma'lumotlaringiz faqat aloqa uchun ishlatiladi va uchinchi
-              shaxslarga berilmaydi.
+              {t("org.privacyNote")}
             </p>
           </form>
         )}

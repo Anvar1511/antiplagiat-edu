@@ -8,11 +8,13 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
+import { useI18n } from "@/i18n/I18nProvider";
 import Footer from "@/components/Footer";
 
 const BASE_PRICE_PER_CHECK = 27000; // so'm (1 martalik tekshiruv narxi)
 
 const UstozPage = () => {
+  const { t } = useI18n();
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -57,7 +59,7 @@ const UstozPage = () => {
   const submit = async () => {
     if (!user) return;
     if (!paymeMerchantId) {
-      toast({ title: "Xato", description: "Payme sozlanmagan. Support'ga yozing.", variant: "destructive" });
+      toast({ title: t("ust.errTitle"), description: t("ust.errPayme"), variant: "destructive" });
       return;
     }
     setSubmitting(true);
@@ -74,7 +76,7 @@ const UstozPage = () => {
         })
         .select("id")
         .single();
-      if (invErr || !invoice) throw new Error("To'lov hisobini yaratib bo'lmadi");
+      if (invErr || !invoice) throw new Error(t("ust.errInvoice"));
 
       const callback = `${window.location.origin}/history`;
       const raw = `m=${paymeMerchantId};ac.user_id=${user.id};a=${amountTiyin};c=${callback}`;
@@ -83,8 +85,8 @@ const UstozPage = () => {
       window.location.href = `https://${host}/${encoded}`;
     } catch (e) {
       toast({
-        title: "Xato",
-        description: e instanceof Error ? e.message : "Xato",
+        title: t("ust.errTitle"),
+        description: e instanceof Error ? e.message : t("ust.errTitle"),
         variant: "destructive",
       });
       setSubmitting(false);
@@ -101,13 +103,11 @@ const UstozPage = () => {
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
               <Sparkles className="h-3.5 w-3.5" />
-              Ustozlar uchun maxsus tarif
+              {t("ust.badge")}
             </div>
-            <h1 className="text-3xl font-bold md:text-4xl">Ustozlar uchun tarif</h1>
+            <h1 className="text-3xl font-bold md:text-4xl">{t("ust.title")}</h1>
             <p className="mt-2 text-muted-foreground">
-              O'quvchilaringiz soni va har biriga necha marta tekshiruv kerakligini tanlang.
-              Narx avtomatik hisoblanadi. Oylik obunada <strong>30%</strong>, yillikda esa
-              <strong> 50%</strong> chegirma.
+              {t("ust.subtitle")} {t("ust.subtitleDisc")}
             </p>
 
             <div className="mt-8 rounded-2xl border border-border bg-card p-6 md:p-8">
@@ -116,7 +116,7 @@ const UstozPage = () => {
                 <div className="flex items-center justify-between">
                   <label className="flex items-center gap-2 text-sm font-medium">
                     <Users className="h-4 w-4 text-primary" />
-                    O'quvchilar soni
+                    {t("ust.students")}
                   </label>
                   <span className="rounded-lg bg-primary/10 px-3 py-1 text-lg font-bold text-primary">
                     {students}
@@ -140,7 +140,7 @@ const UstozPage = () => {
                 <div className="flex items-center justify-between">
                   <label className="flex items-center gap-2 text-sm font-medium">
                     <FileCheck className="h-4 w-4 text-primary" />
-                    Har o'quvchiga tekshiruvlar soni
+                    {t("ust.checksPerLong")}
                   </label>
                   <span className="rounded-lg bg-primary/10 px-3 py-1 text-lg font-bold text-primary">
                     {checksPer}
@@ -161,7 +161,7 @@ const UstozPage = () => {
 
               {/* Period toggle */}
               <div className="mt-8">
-                <div className="mb-2 text-sm font-medium">Muddat</div>
+                <div className="mb-2 text-sm font-medium">{t("ust.term")}</div>
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     onClick={() => setPeriod("monthly")}
@@ -171,11 +171,11 @@ const UstozPage = () => {
                         : "border-border hover:border-primary/40"
                     }`}
                   >
-                    <div className="text-sm font-semibold">Oylik — 30 kun</div>
-                    <div className="mt-1 text-xs text-muted-foreground">30% chegirma</div>
-                    <div className="mt-2 text-lg font-bold">{fmt(monthlyPrice)} so'm</div>
+                    <div className="text-sm font-semibold">{t("ust.monthly")}</div>
+                    <div className="mt-1 text-xs text-muted-foreground">{t("ust.disc30short")}</div>
+                    <div className="mt-2 text-lg font-bold">{fmt(monthlyPrice)} {t("ust.som")}</div>
                     <div className="mt-0.5 text-[11px] text-muted-foreground">
-                      oyiga {fmt(monthlyPrice)} so'm
+                      {t("ust.perMonth")} {fmt(monthlyPrice)} {t("ust.som")}
                     </div>
                   </button>
                   <button
@@ -186,11 +186,11 @@ const UstozPage = () => {
                         : "border-border hover:border-primary/40"
                     }`}
                   >
-                    <div className="text-sm font-semibold">Yillik — 365 kun</div>
-                    <div className="mt-1 text-xs text-muted-foreground">50% chegirma</div>
-                    <div className="mt-2 text-lg font-bold">{fmt(yearlyPrice)} so'm</div>
+                    <div className="text-sm font-semibold">{t("ust.yearly")}</div>
+                    <div className="mt-1 text-xs text-muted-foreground">{t("ust.disc50short")}</div>
+                    <div className="mt-2 text-lg font-bold">{fmt(yearlyPrice)} {t("ust.som")}</div>
                     <div className="mt-0.5 text-[11px] text-success">
-                      oyiga atigi {fmt(Math.round(yearlyPrice / 12))} so'm
+                      {t("ust.perMonthOnly")} {fmt(Math.round(yearlyPrice / 12))} {t("ust.som")}
                     </div>
                   </button>
                 </div>
@@ -200,47 +200,47 @@ const UstozPage = () => {
               <div className="mt-8 rounded-xl border border-primary/30 bg-primary/5 p-5">
                 <div className="flex items-center gap-2 text-sm font-semibold text-primary">
                   <Calculator className="h-4 w-4" />
-                  Hisob-kitob
+                  {t("ust.calc")}
                 </div>
                 <div className="mt-3 space-y-1.5 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Asosiy narx (o'quvchi × tekshiruv × 27,000):</span>
-                    <span className="font-medium">{fmt(base)} so'm</span>
+                    <span className="text-muted-foreground">{t("ust.basePrice")}</span>
+                    <span className="font-medium">{fmt(base)} {t("ust.som")}</span>
                   </div>
                   {period === "monthly" ? (
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Chegirma (30%):</span>
+                      <span className="text-muted-foreground">{t("ust.discount30")}</span>
                       <span className="font-medium text-success">
-                        −{fmt(base - price)} so'm
+                        −{fmt(base - price)} {t("ust.som")}
                       </span>
                     </div>
                   ) : (
                     <>
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">12 oy uchun (× 12):</span>
-                        <span className="font-medium">{fmt(base * 12)} so'm</span>
+                        <span className="text-muted-foreground">{t("ust.for12")}</span>
+                        <span className="font-medium">{fmt(base * 12)} {t("ust.som")}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Yillik chegirma (50%):</span>
+                        <span className="text-muted-foreground">{t("ust.discount50")}</span>
                         <span className="font-medium text-success">
-                          −{fmt(base * 12 - price)} so'm
+                          −{fmt(base * 12 - price)} {t("ust.som")}
                         </span>
                       </div>
                     </>
                   )}
                   <div className="flex justify-between border-t border-border pt-2 text-base">
-                    <span className="font-semibold">To'lov summasi:</span>
-                    <span className="font-bold text-primary">{fmt(price)} so'm</span>
+                    <span className="font-semibold">{t("ust.total")}</span>
+                    <span className="font-bold text-primary">{fmt(price)} {t("ust.som")}</span>
                   </div>
                   <div className="flex justify-between pt-1">
-                    <span className="text-muted-foreground">Jami tekshiruvlar limiti:</span>
+                    <span className="text-muted-foreground">{t("ust.limit")}</span>
                     <span className="font-medium">
-                      {fmt(totalLimit)} ta ({days} kun)
+                      {fmt(totalLimit)} {t("ust.pieces")} ({days} {t("ust.days")})
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">1 tekshiruv narxi:</span>
-                    <span className="font-medium">{fmt(perCheck)} so'm</span>
+                    <span className="text-muted-foreground">{t("ust.perCheck")}</span>
+                    <span className="font-medium">{fmt(perCheck)} {t("ust.som")}</span>
                   </div>
                 </div>
               </div>
@@ -254,15 +254,14 @@ const UstozPage = () => {
                 {submitting ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Payme'ga yo'naltirilmoqda...
+                    {t("ust.redirecting")}
                   </>
                 ) : (
-                  <>Payme orqali to'lash — {fmt(price)} so'm</>
+                  <>{t("ust.payVia")} — {fmt(price)} {t("ust.som")}</>
                 )}
               </Button>
               <p className="mt-3 text-center text-xs text-muted-foreground">
-                To'lov faqat Payme orqali qabul qilinadi. Muvaffaqiyatli to'lovdan so'ng
-                limitingiz avtomatik faollashadi.
+                {t("ust.payNote")}
               </p>
             </div>
           </motion.div>
