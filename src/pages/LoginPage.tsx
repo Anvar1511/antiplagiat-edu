@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import SEO from "@/components/SEO";
+import { useI18n } from "@/i18n/I18nProvider";
 
 type Mode = "phone" | "password" | "register-otp" | "reset-otp";
 
@@ -30,6 +31,7 @@ const normalizePhone = (raw: string): string => {
 };
 
 const LoginPage = () => {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get("redirect") || "/";
@@ -370,14 +372,14 @@ const LoginPage = () => {
             <Shield className="h-8 w-8 text-primary" />
           </div>
           <h1 className="text-2xl font-bold">
-            {mode === "phone" ? "Kirish / Ro'yxatdan o'tish" : isNewUser ? "Ro'yxatdan o'tish" : "Kirish"}
+            {mode === "phone" ? t("login.title") : isNewUser ? t("login.register") : t("login.enter")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {mode === "phone"
-              ? "Telefon raqamingizni kiriting"
+              ? t("login.sub")
               : isNewUser
-                ? "SMS kod va yangi parol o'rnating"
-                : "Parolingizni kiriting"}
+                ? t("login.smsCode")
+                : t("login.password")}
           </p>
         </div>
 
@@ -385,7 +387,7 @@ const LoginPage = () => {
           {mode === "phone" && (
             <div className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-sm font-medium">Telefon raqam</label>
+                <label className="mb-1.5 block text-sm font-medium">{t("login.phone")}</label>
                 <div className="relative">
                   <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
@@ -401,7 +403,7 @@ const LoginPage = () => {
               </div>
               <Button className="w-full gap-2" onClick={handlePhoneNext} disabled={loading}>
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-                Davom etish
+                {t("login.next")}
               </Button>
             </div>
           )}
@@ -424,14 +426,14 @@ const LoginPage = () => {
                 <p className="mt-1 text-xs text-muted-foreground">{phone}</p>
               </div>
               <Button className="w-full" onClick={handlePasswordLogin} disabled={loading}>
-                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Kirish"}
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : t("login.enter")}
               </Button>
               <button
                 onClick={handleForgotPassword}
                 disabled={loading}
                 className="w-full text-center text-sm font-medium text-primary hover:underline disabled:opacity-50"
               >
-                Parolni unutdingizmi?
+                {t("login.forgot")}
               </button>
               <button
                 onClick={() => { setMode("phone"); setPassword(""); }}
@@ -452,7 +454,7 @@ const LoginPage = () => {
                 </p>
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium">SMS kod</label>
+                <label className="mb-1.5 block text-sm font-medium">{t("login.smsCode")}</label>
                 <div className="relative">
                   <KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
@@ -469,7 +471,7 @@ const LoginPage = () => {
                 </div>
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium">Yangi parol</label>
+                <label className="mb-1.5 block text-sm font-medium">{t("login.newPassword")}</label>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
@@ -514,7 +516,7 @@ const LoginPage = () => {
           {mode === "register-otp" && (
             <div className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-sm font-medium">SMS kod</label>
+                <label className="mb-1.5 block text-sm font-medium">{t("login.smsCode")}</label>
                 <div className="relative">
                   <KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
@@ -529,7 +531,7 @@ const LoginPage = () => {
                 <p className="mt-1 text-xs text-muted-foreground">{phone} raqamiga yuborildi</p>
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium">Yangi parol</label>
+                <label className="mb-1.5 block text-sm font-medium">{t("login.newPassword")}</label>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
@@ -550,14 +552,14 @@ const LoginPage = () => {
                   className="mt-0.5 h-4 w-4"
                 />
                 <span className="text-sm">
-                  <span className="font-medium">Men ustozman</span>
+                  <span className="font-medium">{t("login.iamTeacher")}</span>
                   <span className="block text-xs text-muted-foreground">
-                    Talabalar ishini topshiriq havolasi orqali qabul qilaman (Ustoz kabineti ochiladi)
+                    {t("login.iamTeacherSub")}
                   </span>
                 </span>
               </label>
               <Button className="w-full" onClick={handleRegister} disabled={loading}>
-                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Ro'yxatdan o'tish"}
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : t("login.register")}
               </Button>
               <Button
                 type="button"

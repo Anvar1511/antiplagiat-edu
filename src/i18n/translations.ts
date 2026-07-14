@@ -175,6 +175,15 @@ export const dict: Record<Lang, Record<string, string>> = {
     "src.title": "1+ milliard hujjatdan tekshiriladi",
     "test.title": "Raqamlar va tamoyillar",
     "test.sub": "Biz soxta sharh ko'rsatmaymiz — faqat haqiqiy ko'rsatkichlar va ochiq qoidalar",
+    "test.stat1": "Jami tekshiruv o'tkazildi",
+    "test.stat2": "Ro'yxatdan o'tgan foydalanuvchi",
+    "test.stat3": "Shu oyda tekshirildi",
+    "test.p1t": "Bo'rttirmaymiz",
+    "test.p1x": "Plagiat foizi hisobotdagi belgilangan jumlalar bilan aynan mos keladi — yashirin qo'shimchalar yo'q.",
+    "test.p2t": "Adolatli AI baho",
+    "test.p2x": "AI ehtimoli 60% dan past bo'lsa, platforma hech qachon «AI yozgan» degan hukm chiqarmaydi.",
+    "test.p3t": "Ishingiz sizniki",
+    "test.p3x": "Yuklangan hujjatlar sotilmaydi va boshqa foydalanuvchilarga hech qachon ko'rsatilmaydi.",
 
     // ── Common ──
     "common.free": "bepul",
@@ -351,6 +360,15 @@ export const dict: Record<Lang, Record<string, string>> = {
     "src.title": "Проверка по 1+ млрд документов",
     "test.title": "Цифры и принципы",
     "test.sub": "Мы не показываем фейковые отзывы — только реальные показатели и открытые правила",
+    "test.stat1": "Всего проверок проведено",
+    "test.stat2": "Зарегистрированных пользователей",
+    "test.stat3": "Проверок в этом месяце",
+    "test.p1t": "Не преувеличиваем",
+    "test.p1x": "Процент плагиата точно совпадает с отмеченными в отчёте предложениями — без скрытых добавок.",
+    "test.p2t": "Честная оценка ИИ",
+    "test.p2x": "Если вероятность ИИ ниже 60%, платформа никогда не выносит вердикт «написано ИИ».",
+    "test.p3t": "Ваша работа — ваша",
+    "test.p3x": "Загруженные документы не продаются и никогда не показываются другим пользователям.",
 
     // ── Common ──
     "common.free": "бесплатно",

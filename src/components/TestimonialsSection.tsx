@@ -8,22 +8,10 @@ import { useI18n } from "@/i18n/I18nProvider";
 // (public_platform_stats RPC) va halollik tamoyillari. Raqamlar bazadan
 // jonli olinadi; RPC hali deploy bo'lmagan bo'lsa, faqat tamoyillar ko'rinadi.
 
-const principles = [
-  {
-    icon: Scale,
-    title: "Bo'rttirmaymiz",
-    text: "Plagiat foizi hisobotdagi belgilangan jumlalar bilan aynan mos keladi — yashirin qo'shimchalar yo'q.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Adolatli AI baho",
-    text: "AI ehtimoli 60% dan past bo'lsa, platforma hech qachon «AI yozgan» degan hukm chiqarmaydi.",
-  },
-  {
-    icon: EyeOff,
-    title: "Ishingiz sizniki",
-    text: "Yuklangan hujjatlar sotilmaydi va boshqa foydalanuvchilarga hech qachon ko'rsatilmaydi.",
-  },
+const principleDefs = [
+  { icon: Scale, tKey: "test.p1t", xKey: "test.p1x" },
+  { icon: ShieldCheck, tKey: "test.p2t", xKey: "test.p2x" },
+  { icon: EyeOff, tKey: "test.p3t", xKey: "test.p3x" },
 ];
 
 const TestimonialsSection = () => {
@@ -66,9 +54,9 @@ const TestimonialsSection = () => {
             className="mx-auto mb-10 grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-3"
           >
             {[
-              { icon: FileCheck, value: fmt(stats.total_checks), label: "Jami tekshiruv o'tkazildi" },
-              { icon: Users, value: fmt(stats.total_users), label: "Ro'yxatdan o'tgan foydalanuvchi" },
-              { icon: CalendarCheck, value: fmt(stats.checks_this_month), label: "Shu oyda tekshirildi" },
+              { icon: FileCheck, value: fmt(stats.total_checks), label: t("test.stat1") },
+              { icon: Users, value: fmt(stats.total_users), label: t("test.stat2") },
+              { icon: CalendarCheck, value: fmt(stats.checks_this_month), label: t("test.stat3") },
             ].map((s, i) => (
               <div key={i} className="rounded-2xl border border-border bg-card p-6 text-center">
                 <s.icon className="mx-auto mb-2 h-5 w-5 text-primary" />
@@ -81,9 +69,9 @@ const TestimonialsSection = () => {
 
         {/* Halollik tamoyillari */}
         <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-3">
-          {principles.map((p, i) => (
+          {principleDefs.map((p, i) => (
             <motion.div
-              key={p.title}
+              key={p.tKey}
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
@@ -93,8 +81,8 @@ const TestimonialsSection = () => {
               <div className="mb-3 inline-flex rounded-lg bg-primary/10 p-2.5">
                 <p.icon className="h-5 w-5 text-primary" />
               </div>
-              <p className="mb-1.5 text-sm font-semibold">{p.title}</p>
-              <p className="text-sm leading-relaxed text-muted-foreground">{p.text}</p>
+              <p className="mb-1.5 text-sm font-semibold">{t(p.tKey)}</p>
+              <p className="text-sm leading-relaxed text-muted-foreground">{t(p.xKey)}</p>
             </motion.div>
           ))}
         </div>
