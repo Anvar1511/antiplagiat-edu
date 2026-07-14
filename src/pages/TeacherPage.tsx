@@ -15,6 +15,7 @@ import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/i18n/I18nProvider";
 
 // Yangi RPC/jadvallar hali generatsiya qilingan tiplarda yo'q — loose wrapper.
 // Talabalarga yuboriladigan havola HAR DOIM rasmiy domen bilan —
@@ -65,14 +66,15 @@ const docTypes = [
 ];
 const docLabel = (id: string) => docTypes.find((d) => d.id === id)?.label || id;
 
-const STATUS_META: Record<string, { label: string; cls: string }> = {
-  submitted: { label: "Kutilmoqda", cls: "bg-muted text-muted-foreground" },
-  accepted: { label: "Qabul qilindi", cls: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" },
-  revision: { label: "Qayta ishlash", cls: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
-  rejected: { label: "Rad etildi", cls: "bg-red-500/10 text-red-700 dark:text-red-300" },
+const STATUS_META: Record<string, { key: string; cls: string }> = {
+  submitted: { key: "st.submitted", cls: "bg-muted text-muted-foreground" },
+  accepted: { key: "st.accepted", cls: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" },
+  revision: { key: "st.revision", cls: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
+  rejected: { key: "st.rejected", cls: "bg-red-500/10 text-red-700 dark:text-red-300" },
 };
 
 const TeacherPage = () => {
+  const { t } = useI18n();
   const { user, loading: authLoading } = useAuth();
   const { isTeacher, loading: teacherLoading, activate } = useIsTeacher();
   const navigate = useNavigate();
@@ -256,7 +258,7 @@ const TeacherPage = () => {
       ...subs.map((s, i) => [
         String(i + 1), s.student_name, s.file_name || "-",
         String(s.originality_percent ?? "-"), String(s.ai_percent ?? "-"),
-        String(s.attempt), STATUS_META[s.status]?.label || s.status,
+        String(s.attempt), STATUS_META[s.status]?.key ? t(STATUS_META[s.status].key) : s.status,
         s.teacher_comment || "", new Date(s.created_at).toLocaleString("uz-UZ"),
       ]),
     ];
@@ -300,11 +302,9 @@ const TeacherPage = () => {
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
                 <GraduationCap className="h-7 w-7 text-primary" />
               </div>
-              <h1 className="mb-2 text-xl font-bold">Ustoz kabineti</h1>
+              <h1 className="mb-2 text-xl font-bold">{t("tch.cabinet")}</h1>
               <p className="mb-6 text-sm leading-relaxed text-muted-foreground">
-                Bu bo'lim <strong>ustozlar uchun</strong>: topshiriq yaratasiz, talabalar
-                havola orqali ishini yuklaydi, natijalar sizga tushadi va siz qaror qo'yasiz.
-                Talabalar tekshiruvi <strong>sizning kvotangizdan</strong> olinadi.
+{t("tch.gateSub")}
               </p>
               <Button
                 size="lg"
@@ -319,13 +319,13 @@ const TeacherPage = () => {
                 }}
               >
                 {activating ? <Loader2 className="h-5 w-5 animate-spin" /> : <GraduationCap className="h-5 w-5" />}
-                Men ustozman — kabinetni faollashtirish
+{t("tch.activate")}
               </Button>
               <div className="mt-4 space-y-1.5 text-xs text-muted-foreground">
-                <p>Kabinet quyidagilarda avtomatik ochiq bo'ladi:</p>
+                <p>{t("tch.autoOpen")}</p>
                 <p>
-                  <Link to="/ustoz" className="text-primary hover:underline">Ustoz tarifi</Link> obunachilariga ·{" "}
-                  <Link to="/university" className="text-primary hover:underline">Universitet kabineti</Link> a'zolariga
+                  <Link to="/ustoz" className="text-primary hover:underline">{t("tch.tariff")}</Link> ·{" "}
+                  <Link to="/university" className="text-primary hover:underline">{t("tch.uniCabinet")}</Link>
                 </p>
               </div>
             </div>
@@ -350,25 +350,25 @@ const TeacherPage = () => {
                 <GraduationCap className="h-6 w-6" />
               </div>
               <div>
-                <h1 className="text-xl font-bold tracking-tight">Ustoz kabineti</h1>
+                <h1 className="text-xl font-bold tracking-tight">{t("tch.cabinet")}</h1>
                 <p className="text-xs text-muted-foreground">
-                  Topshiriq yarating → havolani talabalarga yuboring → natijalar shu yerda
+{t("tch.headerSub")}
                 </p>
               </div>
             </div>
             <Button className="gap-2" onClick={() => setShowForm((v) => !v)}>
               <Plus className="h-4 w-4" />
-              Yangi topshiriq
+{t("tch.newAssignment")}
             </Button>
           </motion.div>
 
           {/* KPI */}
           <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              { icon: FileCheck, label: "Topshiriqlar", value: totals.assignments },
-              { icon: Users, label: "Topshirilgan ishlar", value: totals.submissions },
-              { icon: Clock, label: "Qaror kutmoqda", value: totals.pending },
-              { icon: CheckCircle2, label: "Qabul qilingan", value: totals.accepted },
+              { icon: FileCheck, label: t("tch.kpiAssignments"), value: totals.assignments },
+              { icon: Users, label: t("tch.kpiSubmitted"), value: totals.submissions },
+              { icon: Clock, label: t("tch.kpiPending"), value: totals.pending },
+              { icon: CheckCircle2, label: t("tch.kpiAccepted"), value: totals.accepted },
             ].map((k, i) => (
               <div key={i} className="rounded-2xl border border-border bg-card p-4">
                 <k.icon className="mb-2 h-4 w-4 text-primary" />
@@ -382,30 +382,30 @@ const TeacherPage = () => {
           {showForm && (
             <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }}
               className="mb-6 overflow-hidden rounded-2xl border-2 border-primary/30 bg-card p-5">
-              <h2 className="mb-4 font-semibold">Yangi topshiriq</h2>
+              <h2 className="mb-4 font-semibold">{t("tch.newAssignment")}</h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-medium">Topshiriq nomi *</label>
+                  <label className="mb-1 block text-xs font-medium">{t("tch.aName")}</label>
                   <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
-                    placeholder="Masalan: Kurs ishi — Iqtisodiyot nazariyasi" />
+                    placeholder={t("tch.aNamePh")} />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium">Hujjat turi</label>
+                  <label className="mb-1 block text-xs font-medium">{t("tch.aType")}</label>
                   <select value={form.docType} onChange={(e) => setForm({ ...form, docType: e.target.value })}
                     className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm">
-                    {docTypes.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+                    {docTypes.map((d) => <option key={d.id} value={d.id}>{t(`doc.${d.id}`)}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium">Guruh (ixtiyoriy)</label>
+                  <label className="mb-1 block text-xs font-medium">{t("tch.aGroup")}</label>
                   <Input value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })} placeholder="IQ-21" />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium">Muddat (ixtiyoriy)</label>
+                  <label className="mb-1 block text-xs font-medium">{t("tch.aDeadline")}</label>
                   <Input type="date" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium">Har talabaga urinishlar</label>
+                  <label className="mb-1 block text-xs font-medium">{t("tch.aAttempts")}</label>
                   <select value={form.maxAttempts} onChange={(e) => setForm({ ...form, maxAttempts: e.target.value })}
                     className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm">
                     {[1, 2, 3, 5].map((n) => <option key={n} value={n}>{n} ta</option>)}
@@ -414,15 +414,15 @@ const TeacherPage = () => {
                 <div className="sm:col-span-2 flex items-center gap-2">
                   <input id="showRes" type="checkbox" checked={form.showResult}
                     onChange={(e) => setForm({ ...form, showResult: e.target.checked })} className="h-4 w-4" />
-                  <label htmlFor="showRes" className="text-sm">Talaba o'z natijasini (foizlarni) ko'rsin</label>
+                  <label htmlFor="showRes" className="text-sm">{t("tch.aShowResult")}</label>
                 </div>
               </div>
               <div className="mt-4 flex gap-2">
                 <Button onClick={createAssignment} disabled={creating} className="gap-2">
                   {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                  Yaratish
+{t("tch.create")}
                 </Button>
-                <Button variant="outline" onClick={() => setShowForm(false)}>Bekor qilish</Button>
+                <Button variant="outline" onClick={() => setShowForm(false)}>{t("tch.cancel")}</Button>
               </div>
               <p className="mt-3 text-xs text-muted-foreground">
                 💡 Talabalar tekshiruvi <strong>sizning kvotangizdan</strong> olinadi (universitet kvotasi
@@ -435,13 +435,13 @@ const TeacherPage = () => {
           {assignments.length === 0 ? (
             <div className="rounded-2xl border border-border bg-card p-12 text-center">
               <GraduationCap className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
-              <p className="mb-1 font-medium">Hali topshiriq yo'q</p>
+              <p className="mb-1 font-medium">{t("tch.noAssignments")}</p>
               <p className="mb-5 text-sm text-muted-foreground">
-                Birinchi topshiriqni yarating — talabalarga havola yuboriladi va barcha ishlar shu yerga tushadi.
+{t("tch.noAssignmentsSub")}
               </p>
               <Button onClick={() => setShowForm(true)} className="gap-2">
                 <Plus className="h-4 w-4" />
-                Birinchi topshiriqni yaratish
+{t("tch.firstAssignment")}
               </Button>
             </div>
           ) : (
@@ -462,7 +462,7 @@ const TeacherPage = () => {
                           </span>
                         </div>
                         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                          <span>{docLabel(a.doc_type)}</span>
+                          <span>{t(`doc.${a.doc_type}`)}</span>
                           {a.group_name && <span>· {a.group_name}</span>}
                           {a.deadline && (
                             <span className="inline-flex items-center gap-1">
@@ -482,7 +482,7 @@ const TeacherPage = () => {
                         <button
                           onClick={() => copyLink(a.code)}
                           className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
-                          title="Talabalar uchun havolani nusxalash"
+                          title={t("tch.copyLink")}
                         >
                           {copiedCode === a.code ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
                           /t/{a.code}
@@ -493,14 +493,14 @@ const TeacherPage = () => {
                           title="Guruhga tashlash uchun tayyor xabarni nusxalash"
                         >
                           <Copy className="h-3.5 w-3.5" />
-                          Tayyor xabar
+{t("tch.readyMsg")}
                         </button>
                         <Button size="sm" variant="outline" className="gap-1" onClick={() => exportCsv(a)} disabled={subs.length === 0}>
                           <Download className="h-3.5 w-3.5" /> CSV
                         </Button>
                         <Button size="sm" variant="ghost" className="gap-1" onClick={() => toggleStatus(a)}>
                           {a.status === "active" ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
-                          {a.status === "active" ? "Yopish" : "Ochish"}
+{a.status === "active" ? t("tch.close") : t("tch.open")}
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => setExpanded(open ? null : a.id)}>
                           {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -521,13 +521,13 @@ const TeacherPage = () => {
                             <table className="w-full min-w-[640px] text-sm">
                               <thead>
                                 <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                                  <th className="pb-2 pr-3 font-medium">Talaba</th>
-                                  <th className="pb-2 pr-3 font-medium">Fayl</th>
+                                  <th className="pb-2 pr-3 font-medium">{t("tch.colStudent")}</th>
+                                  <th className="pb-2 pr-3 font-medium">{t("tch.colFile")}</th>
                                   <th className="pb-2 pr-3 text-right font-medium">Orig.</th>
                                   <th className="pb-2 pr-3 text-right font-medium">AI</th>
-                                  <th className="pb-2 pr-3 text-center font-medium">Urinish</th>
-                                  <th className="pb-2 pr-3 font-medium">Holat</th>
-                                  <th className="pb-2 font-medium">Amallar</th>
+                                  <th className="pb-2 pr-3 text-center font-medium">{t("tch.colAttempt")}</th>
+                                  <th className="pb-2 pr-3 font-medium">{t("tch.colStatus")}</th>
+                                  <th className="pb-2 font-medium">{t("tch.colActions")}</th>
                                 </tr>
                               </thead>
                               <tbody>
@@ -546,7 +546,7 @@ const TeacherPage = () => {
                                       <td className="py-2.5 pr-3 text-right tabular-nums text-amber-600 dark:text-amber-400">{s.ai_percent != null ? `${s.ai_percent}%` : "—"}</td>
                                       <td className="py-2.5 pr-3 text-center tabular-nums text-muted-foreground">{s.attempt}/{a.max_attempts}</td>
                                       <td className="py-2.5 pr-3">
-                                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${meta.cls}`}>{meta.label}</span>
+                                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${meta.cls}`}>{t(meta.key)}</span>
                                         {s.teacher_comment && <p className="mt-0.5 max-w-[160px] truncate text-[10px] text-muted-foreground" title={s.teacher_comment}>💬 {s.teacher_comment}</p>}
                                       </td>
                                       <td className="py-2.5">

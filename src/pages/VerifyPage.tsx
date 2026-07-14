@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
+import { useI18n } from "@/i18n/I18nProvider";
 import { CheckCircle2, XCircle, Loader2, FileText, Calendar, Hash, ShieldCheck, Download, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ interface VerifyResult {
 }
 
 const VerifyPage = () => {
+  const { t } = useI18n();
   const { reportId } = useParams<{ reportId: string }>();
   const [loading, setLoading] = useState(true);
   const [result, setResult] = useState<VerifyResult | null>(null);
@@ -112,7 +114,7 @@ const VerifyPage = () => {
             <div className="bg-primary text-primary-foreground px-6 py-5 flex items-center gap-3">
               <ShieldCheck className="w-7 h-7" />
               <div>
-                <h1 className="text-xl font-bold">Hujjat haqiqiyligini tekshirish</h1>
+                <h1 className="text-xl font-bold">{t("vrf.pageTitle")}</h1>
                 <p className="text-sm opacity-90">antiplagiat-edu.uz rasmiy verifikatsiya</p>
               </div>
             </div>
@@ -121,7 +123,7 @@ const VerifyPage = () => {
               {loading && (
                 <div className="flex flex-col items-center py-12 gap-4">
                   <Loader2 className="w-12 h-12 animate-spin text-primary" />
-                  <p className="text-muted-foreground">Hisobot tekshirilmoqda...</p>
+                  <p className="text-muted-foreground">{t("vrf.checking")}</p>
                 </div>
               )}
 
@@ -131,7 +133,7 @@ const VerifyPage = () => {
                     <XCircle className="w-12 h-12 text-destructive" />
                   </div>
                   <div>
-                    <h2 className="text-2xl font-bold text-destructive mb-2">Topilmadi</h2>
+                    <h2 className="text-2xl font-bold text-destructive mb-2">{t("vrf.notFoundH")}</h2>
                     <p className="text-muted-foreground">{error}</p>
                   </div>
                   <p className="text-sm text-muted-foreground bg-muted/50 rounded-lg p-4 mt-2">
@@ -148,7 +150,7 @@ const VerifyPage = () => {
                       <CheckCircle2 className="w-12 h-12 text-success" />
                     </div>
                     <div>
-                      <h2 className="text-2xl font-bold text-success mb-1">Hujjat haqiqiy</h2>
+                      <h2 className="text-2xl font-bold text-success mb-1">{t("vrf.verifiedH")}</h2>
                       <p className="text-sm text-muted-foreground">
                         Mazkur hisobot Antiplagiat-Edu tizimida ro'yxatdan o'tgan va rasmiy tasdiqlangan
                       </p>
@@ -245,7 +247,7 @@ const VerifyPage = () => {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="border border-border rounded-lg p-4 text-center">
-                      <p className="text-xs text-muted-foreground mb-2">ORIGINALLIK</p>
+                      <p className="text-xs text-muted-foreground mb-2">{t("vrf.origBig")}</p>
                       <p className={`text-3xl font-bold ${
                         (result.originality_percent ?? 0) >= 70
                           ? "text-success"
@@ -257,7 +259,7 @@ const VerifyPage = () => {
                       </p>
                     </div>
                     <div className="border border-border rounded-lg p-4 text-center">
-                      <p className="text-xs text-muted-foreground mb-2">AI MATN</p>
+                      <p className="text-xs text-muted-foreground mb-2">{t("vrf.aiBig")}</p>
                       <p className="text-3xl font-bold text-accent">
                         {result.ai_percent ?? 0}%
                       </p>
@@ -276,10 +278,10 @@ const VerifyPage = () => {
 
               <div className="mt-6 pt-6 border-t border-border flex flex-col sm:flex-row gap-3">
                 <Button asChild variant="outline" className="flex-1">
-                  <Link to="/">Bosh sahifaga</Link>
+                  <Link to="/">{t("vrf.toHome")}</Link>
                 </Button>
                 <Button asChild className="flex-1">
-                  <Link to="/check">Hujjat tekshirish</Link>
+                  <Link to="/check">{t("vrf.checkDoc")}</Link>
                 </Button>
               </div>
             </div>
