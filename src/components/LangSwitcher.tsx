@@ -1,11 +1,11 @@
 import { useI18n } from "@/i18n/I18nProvider";
 
-// UZ | RU tili almashtirgichi — kompakt segment
+// UZ | RU | EN tili almashtirgichi — kompakt segment
 const LangSwitcher = () => {
   const { lang, setLang } = useI18n();
   return (
     <div className="inline-flex overflow-hidden rounded-full border border-border text-xs font-semibold">
-      {(["uz", "ru"] as const).map((l) => (
+      {(["uz", "ru", "en"] as const).map((l) => (
         <button
           key={l}
           onClick={() => setLang(l)}

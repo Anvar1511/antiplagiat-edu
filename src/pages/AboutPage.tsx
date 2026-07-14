@@ -45,6 +45,25 @@ const CONTENT = {
     ctaSub: "Результат за 2 минуты, QR-сертификат и подробный отчёт.",
     ctaBtn: "Начать проверку",
   },
+  en: {
+    title: "About us",
+    intro: "antiplagiat-edu.uz is an academic-integrity platform built for education. Our goal is to give every student, researcher and teacher the ability to evaluate scholarly work by international standards — fairly and transparently.",
+    cards: [
+      { icon: Database, title: "19 checking modules", desc: "Crossref, OpenAlex, CORE, CyberLeninka, an internal corpus and more — comparison across 1B+ documents." },
+      { icon: Brain, title: "Fair AI analysis", desc: "AI probability comes with confidence zones: below a 60% score, an 'AI-written' verdict is never issued." },
+      { icon: ShieldCheck, title: "QR-verified result", desc: "Every certificate and report is verified on the site via a unique QR code — impossible to forge." },
+      { icon: Building2, title: "Partnership with universities", desc: "A corporate cabinet for universities: shared quota, staff management and analytical reports." },
+    ],
+    trustH: "Why can you trust this?",
+    trust1: "We neither inflate nor hide results. The plagiarism percentage matches exactly the sentences marked in the report; properly formatted citations are not penalized as plagiarism; and the AI score is presented separately, as a probability.",
+    trust2pre: "Uploaded works are never sold or shown to other users — see the ",
+    trust2link: "Privacy Policy",
+    whoH: "Who is behind this?",
+    who: "The platform is developed and maintained by OXUS IT ACADEMY LLC (Termez). Our team specializes in educational technology and artificial intelligence. Official contact: ",
+    ctaH: "Check your work right now",
+    ctaSub: "Results in 2 minutes, a QR certificate and a detailed report.",
+    ctaBtn: "Start checking",
+  },
 } as const;
 
 const AboutPage = () => {

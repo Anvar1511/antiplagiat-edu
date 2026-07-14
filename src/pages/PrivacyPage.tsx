@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 type Section = { h: string; p?: string; list?: string[] };
 type Content = { title: string; updated: string; contact: string; sections: Section[] };
 
-const CONTENT: Record<"uz" | "ru", Content> = {
+const CONTENT: Record<"uz" | "ru" | "en", Content> = {
   uz: {
     title: "Maxfiylik siyosati",
     updated: "Oxirgi yangilanish: 2026-yil iyul",
@@ -51,6 +51,28 @@ const CONTENT: Record<"uz" | "ru", Content> = {
       { h: "5. Удаление данных", p: "Чтобы запросить удаление аккаунта и связанных данных, обратитесь в поддержку: @antiplagiat_supportbot. Запрос рассматривается в течение 30 дней." },
     ],
   },
+  en: {
+    title: "Privacy Policy",
+    updated: "Last updated: July 2026",
+    contact: "OXUS IT ACADEMY LLC · Surkhandarya region, Termez",
+    sections: [
+      { h: "1. General provisions", p: "This Privacy Policy defines how OXUS IT ACADEMY LLC (the 'Platform') collects, stores and protects the personal data of antiplagiat-edu.uz users. By using the Platform, you agree to the terms of this policy." },
+      { h: "2. What data is collected", list: [
+        "Phone number — for registration and account login;",
+        "The text of documents uploaded for checking — solely to perform the check;",
+        "Check results (percentages, reports, certificates) — to display in your profile history;",
+        "Payment data — payment is processed via Payme, and card details are not stored on the Platform.",
+      ] },
+      { h: "3. Protection of your documents", list: [
+        "Uploaded works are not sold or disclosed to third parties;",
+        "The internal comparison database stores only mathematical fingerprints, not the document text — the document cannot be reconstructed;",
+        "When another user runs a check, your name or file name is never shown;",
+        "All data is transmitted over an encrypted connection (HTTPS).",
+      ] },
+      { h: "4. Sharing data with third parties", p: "Data is shared only in the following cases: with the payment system (Payme) to process payment; with authorized government bodies upon an official request in cases prescribed by law. In no other case is your data shared with third parties." },
+      { h: "5. Data deletion", p: "To request deletion of your account and related data, contact support: @antiplagiat_supportbot. The request is reviewed within 30 days." },
+    ],
+  },
 };
 
 const PrivacyPage = () => {
@@ -81,7 +103,7 @@ const PrivacyPage = () => {
               </section>
             ))}
             <section>
-              <h2 className="mb-2 text-xl font-semibold">{lang === "ru" ? "6. Контакты" : "6. Bog'lanish"}</h2>
+              <h2 className="mb-2 text-xl font-semibold">{lang === "ru" ? "6. Контакты" : lang === "en" ? "6. Contact" : "6. Bog'lanish"}</h2>
               <p>
                 {c.contact} ·{" "}
                 <a href="mailto:info@antiplagiat-edu.uz" className="text-primary hover:underline">info@antiplagiat-edu.uz</a> ·{" "}

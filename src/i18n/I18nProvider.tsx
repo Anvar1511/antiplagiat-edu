@@ -12,10 +12,17 @@ const I18nContext = createContext<Ctx>({ lang: "uz", setLang: () => {}, t: (k) =
 const getInitial = (): Lang => {
   if (typeof window === "undefined") return "uz";
   const stored = localStorage.getItem("lang");
-  if (stored === "ru" || stored === "uz") return stored;
-  // Brauzer tili rus bo'lsa — rus, aks holda o'zbek (default)
+  if (stored === "ru" || stored === "uz" || stored === "en") return stored;
   const nav = navigator.language?.toLowerCase() || "";
-  return nav.startsWith("ru") ? "ru" : "uz";
+  const host = window.location.hostname.toLowerCase();
+  // Mahalliy bozor domeni (.uz): rus brauzer → rus, aks holda o'zbek (mavjud xatti-harakat).
+  if (host.endsWith(".uz")) {
+    return nav.startsWith("ru") ? "ru" : "uz";
+  }
+  // Xalqaro domen (masalan antiplagiat.io): brauzer tilini hurmat qilamiz, default — ingliz.
+  if (nav.startsWith("ru")) return "ru";
+  if (nav.startsWith("uz")) return "uz";
+  return "en";
 };
 
 export const I18nProvider = ({ children }: { children: React.ReactNode }) => {

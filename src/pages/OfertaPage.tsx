@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 type Section = { h: string; p?: string; list?: string[] };
 type Content = { title: string; updated: string; contact: string; sections: Section[] };
 
-const CONTENT: Record<"uz" | "ru", Content> = {
+const CONTENT: Record<"uz" | "ru" | "en", Content> = {
   uz: {
     title: "Ommaviy oferta",
     updated: "Oxirgi yangilanish: 2026-yil iyul",
@@ -67,6 +67,36 @@ const CONTENT: Record<"uz" | "ru", Content> = {
       ] },
     ],
   },
+  en: {
+    title: "Public Offer",
+    updated: "Last updated: July 2026",
+    contact: "OXUS IT ACADEMY LLC · Surkhandarya region, Termez",
+    sections: [
+      { h: "1. Subject of the agreement", p: "This document is a public offer by OXUS IT ACADEMY LLC (the 'Provider') regarding the use of services provided through the antiplagiat-edu.uz platform. Payment for a service constitutes acceptance of the offer." },
+      { h: "2. Scope of services", list: [
+        "Checking uploaded text/documents for similarity against open sources, international academic databases and the internal corpus;",
+        "Estimating the probability that the text was written by artificial intelligence (AI);",
+        "Providing a detailed PDF report and a certificate verifiable via QR code;",
+        "A corporate cabinet and quota-based service for universities (under a separate agreement).",
+      ] },
+      { h: "3. Prices and payment", list: [
+        "The cost of a single check and the plans are shown in the 'Pricing' section of the site;",
+        "Payment is made via the Payme payment system or by transfer to a bank card;",
+        "Once payment is confirmed, the check credit is activated immediately.",
+      ] },
+      { h: "4. Status of results", p: "A check result is a technical assessment of text similarity and AI probability, not a final academic decision. The decision to accept or reject a work rests with the educational institution. When the AI probability is below 60%, the platform does not issue an 'AI-written' verdict." },
+      { h: "5. Refund terms", list: [
+        "If a check is not completed due to a technical fault, the credit is refunded automatically or a re-check is provided;",
+        "If the service was fully rendered (a report was generated), payment is not refunded;",
+        "Disputed cases are reviewed via support within 3 business days.",
+      ] },
+      { h: "6. Liability of the parties", list: [
+        "The user warrants that they hold lawful rights to the material being uploaded;",
+        "Submitting a forged receipt or attempting to deceive the system leads to account suspension;",
+        "The Provider takes all reasonable measures for uninterrupted operation but is not liable for the temporary unavailability of third-party sources.",
+      ] },
+    ],
+  },
 };
 
 const OfertaPage = () => {
@@ -93,7 +123,7 @@ const OfertaPage = () => {
               </section>
             ))}
             <section>
-              <h2 className="mb-2 text-xl font-semibold">{lang === "ru" ? "7. Реквизиты" : "7. Rekvizitlar"}</h2>
+              <h2 className="mb-2 text-xl font-semibold">{lang === "ru" ? "7. Реквизиты" : lang === "en" ? "7. Details" : "7. Rekvizitlar"}</h2>
               <p>
                 {c.contact} · E-mail:{" "}
                 <a href="mailto:info@antiplagiat-edu.uz" className="text-primary hover:underline">info@antiplagiat-edu.uz</a> ·{" "}

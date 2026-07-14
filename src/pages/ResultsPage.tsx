@@ -1033,27 +1033,26 @@ const ResultsPage = () => {
                 <div className="flex items-center gap-2 mb-1">
                   <AlertTriangle className="h-5 w-5 text-purple-600 dark:text-purple-400" />
                   <h2 className="font-bold text-purple-900 dark:text-purple-200">
-                    🌐 Tarjima plagiati aniqlandi ({state?.translationPlagiarism?.examples?.length})
+                    🌐 {t("res.transTitle")} ({state?.translationPlagiarism?.examples?.length})
                   </h2>
                 </div>
                 <p className="text-xs text-purple-900/70 dark:text-purple-200/70 mb-4">
-                  Quyidagi jumlalar boshqa tildagi (rus/ingliz) manbadan <strong>tarjima qilib</strong> olingan ehtimoli yuqori.
-                  Oddiy tekshiruv bunday ko'chirmani topmaydi — bizning cross-language moduli topdi.
+                  {t("res.transDesc")}
                 </p>
                 <div className="space-y-3">
                   {state?.translationPlagiarism?.examples?.slice(0, 8).map((ex, i) => (
                     <div key={i} className="rounded-lg border border-purple-300/40 bg-background p-3">
                       <div className="flex items-center gap-2 mb-1.5 text-xs">
                         <span className="rounded-full bg-purple-500/15 px-2 py-0.5 font-bold text-purple-700 dark:text-purple-300">
-                          {ex.match}% moslik
+                          {ex.match}% {t("res.transMatch")}
                         </span>
                         <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
-                          {ex.targetLang === "ru" ? "🇷🇺 rus manbadan" : "🇬🇧 ingliz manbadan"}
+                          {ex.targetLang === "ru" ? t("res.fromRu") : t("res.fromEn")}
                         </span>
                       </div>
                       <p className="text-sm italic mb-1">"{ex.original}"</p>
                       <p className="text-xs text-muted-foreground">
-                        ↔ Manba tarjimasi: "{ex.translated}"
+                        ↔ {t("res.sourceTranslation")}: "{ex.translated}"
                       </p>
                       {ex.source && (
                         <p className="text-[11px] text-purple-700/70 dark:text-purple-400/70 mt-1 truncate">
