@@ -15,7 +15,7 @@ import Footer from "@/components/Footer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { generateCertificate, getDocTypeLabel, extractTopicFromFileName } from "@/lib/generateCertificate";
+import { generateCertificate, extractTopicFromFileName } from "@/lib/generateCertificate";
 import { useI18n } from "@/i18n/I18nProvider";
 
 interface CheckRecord {
@@ -61,7 +61,7 @@ const langLabels: Record<string, string> = {
 };
 
 const HistoryPage = () => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { user } = useAuth();
   const { isAdmin } = useIsAdmin();
   const [searchParams] = useSearchParams();
@@ -174,14 +174,15 @@ const HistoryPage = () => {
 
       const result = await generateCertificate({
         fileName: certFor.file_name,
-        docType: getDocTypeLabel(certFor.doc_type),
+        docType: certFor.doc_type,
         originalityPercent: certFor.originality_percent ?? 0,
         aiPercent: certFor.ai_percent ?? 0,
-        date: new Date(certFor.created_at).toLocaleDateString("uz-UZ", { year: "numeric", month: "long", day: "numeric" }),
+        date: new Date(certFor.created_at).toISOString().slice(0, 10),
         certificateId: certFor.id,
         authorName: certAuthor.trim(),
         topic: certTopic.trim() || extractTopicFromFileName(certFor.file_name),
         showAi: true,
+        lang,
       }, { skipDownload: true });
 
       const path = `${user.id}/${certFor.id}.pdf`;

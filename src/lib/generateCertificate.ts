@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import QRCode from "qrcode";
 import logoImg from "@/assets/antiplag-logo.png";
 import { useUnicodeFonts } from "./pdfFonts";
+import type { Lang } from "@/i18n/translations";
 
 interface CertificateData {
   fileName: string;
@@ -14,17 +15,118 @@ interface CertificateData {
   topic?: string;
   modulesChecked?: number;
   showAi?: boolean; // default: true. false bo'lsa "AIda yozilgan qismi" qatori sertifikatga tushmaydi
+  lang?: Lang; // sertifikat tili (default: uz)
 }
 
-const DOC_TYPE_LABELS: Record<string, string> = {
-  course: "Kurs ishi",
-  diploma_graduate: "Bitiruv malakaviy ish",
-  diploma_master: "Magistrlik dissertatsiyasi",
-  essay: "Esse",
-  article: "Ilmiy maqola",
-  slides: "Taqdimot (slayd)",
-  thesis: "Tezis",
-  other: "Boshqa",
+// Hujjat turi yorliqlari — 3 tilli
+const DOC_TYPES: Record<Lang, Record<string, string>> = {
+  uz: {
+    course: "Kurs ishi",
+    diploma_graduate: "Bitiruv malakaviy ish",
+    diploma_master: "Magistrlik dissertatsiyasi",
+    essay: "Esse",
+    article: "Ilmiy maqola",
+    slides: "Taqdimot (slayd)",
+    thesis: "Tezis",
+    other: "Boshqa",
+  },
+  ru: {
+    course: "Курсовая работа",
+    diploma_graduate: "Выпускная квалификационная работа",
+    diploma_master: "Магистерская диссертация",
+    essay: "Эссе",
+    article: "Научная статья",
+    slides: "Презентация (слайды)",
+    thesis: "Тезис",
+    other: "Другое",
+  },
+  en: {
+    course: "Coursework",
+    diploma_graduate: "Graduate qualification work",
+    diploma_master: "Master's dissertation",
+    essay: "Essay",
+    article: "Academic paper",
+    slides: "Presentation (slides)",
+    thesis: "Thesis",
+    other: "Other",
+  },
+};
+
+// Sertifikat matnlari — 3 tilli
+const CERT_STR: Record<Lang, {
+  title: string; subtitle: string; checkDate: string; number: string;
+  author: string; docType: string; topic: string; citations: string;
+  aiWritten: string; borrowed: string; originality: string; searchModules: string;
+  modulesVal: (n: number) => string; microLabel: string;
+  stampTop: string; stampBottom: string; approved: string;
+  qr1: string; qr2: string; copyright: string;
+}> = {
+  uz: {
+    title: "S E R T I F I K A T",
+    subtitle: "antiplagiat tekshiruvidan o'tganligi haqida rasmiy guvohlik",
+    checkDate: "Tekshirish sanasi",
+    number: "Raqami",
+    author: "Muallif",
+    docType: "Ish turi",
+    topic: "Mavzu",
+    citations: "Iqtiboslar",
+    aiWritten: "AIda yozilgan qismi",
+    borrowed: "O'zlashtirish",
+    originality: "Originallik",
+    searchModules: "Qidiruv modullari",
+    modulesVal: (n) => `${n} ta moduldan / ${n} tasida tekshirilgan`,
+    microLabel: "RASMIY SERTIFIKAT",
+    stampTop: "* ANTIPLAGIAT-EDU.UZ * RASMIY MUHR *",
+    stampBottom: "TEKSHIRUVDAN O'TGAN HUJJAT",
+    approved: "TASDIQLANDI",
+    qr1: "Sertifikat haqiqiyligini tekshirish uchun",
+    qr2: "QR kodni skanerlang",
+    copyright: "(C) 2024-2026, Antiplagiat-Edu MCHJ. Barcha huquqlar himoyalangan.",
+  },
+  ru: {
+    title: "С Е Р Т И Ф И К А Т",
+    subtitle: "официальное свидетельство о прохождении проверки на антиплагиат",
+    checkDate: "Дата проверки",
+    number: "Номер",
+    author: "Автор",
+    docType: "Тип работы",
+    topic: "Тема",
+    citations: "Цитаты",
+    aiWritten: "Написано ИИ",
+    borrowed: "Заимствования",
+    originality: "Оригинальность",
+    searchModules: "Модули поиска",
+    modulesVal: (n) => `проверено по ${n} модулям / ${n} из них`,
+    microLabel: "ОФИЦИАЛЬНЫЙ СЕРТИФИКАТ",
+    stampTop: "* ANTIPLAGIAT-EDU.UZ * ОФИЦИАЛЬНАЯ ПЕЧАТЬ *",
+    stampBottom: "ПРОВЕРЕННЫЙ ДОКУМЕНТ",
+    approved: "ПОДТВЕРЖДЕНО",
+    qr1: "Для проверки подлинности сертификата",
+    qr2: "отсканируйте QR-код",
+    copyright: "(C) 2024-2026, Antiplagiat-Edu OOO. Все права защищены.",
+  },
+  en: {
+    title: "C E R T I F I C A T E",
+    subtitle: "official confirmation of passing the plagiarism check",
+    checkDate: "Check date",
+    number: "Number",
+    author: "Author",
+    docType: "Work type",
+    topic: "Topic",
+    citations: "Citations",
+    aiWritten: "AI-written portion",
+    borrowed: "Borrowed",
+    originality: "Originality",
+    searchModules: "Search modules",
+    modulesVal: (n) => `checked across ${n} modules / ${n} of them`,
+    microLabel: "OFFICIAL CERTIFICATE",
+    stampTop: "* ANTIPLAGIAT-EDU.UZ * OFFICIAL SEAL *",
+    stampBottom: "VERIFIED DOCUMENT",
+    approved: "VERIFIED",
+    qr1: "To verify the certificate's authenticity",
+    qr2: "scan the QR code",
+    copyright: "(C) 2024-2026, Antiplagiat-Edu LLC. All rights reserved.",
+  },
 };
 
 const CYR_MAP: Record<string, string> = {
@@ -60,7 +162,8 @@ const buildCertFileName = (topic: string, authorName: string) => {
   return `${topicPart}_${familyPart}.pdf`;
 };
 
-export const getDocTypeLabel = (id: string): string => DOC_TYPE_LABELS[id] || id;
+export const getDocTypeLabel = (id: string, lang: Lang = "uz"): string =>
+  (DOC_TYPES[lang] || DOC_TYPES.uz)[id] || DOC_TYPES.uz[id] || id;
 
 export const extractTopicFromFileName = (fileName: string): string => {
   if (!fileName) return "";
@@ -112,6 +215,8 @@ export const generateCertificate = async (
   await useUnicodeFonts(doc);
   const W = 297;
   const H = 210;
+  const lang: Lang = data.lang || "uz";
+  const L = CERT_STR[lang] || CERT_STR.uz;
 
   // ── BRAND COLORS ──────────────────────────────────────────────
   const TEAL: [number, number, number] = [47, 143, 124];          // brend yashil
@@ -289,7 +394,7 @@ export const generateCertificate = async (
   doc.setFont("times", "normal");
   doc.setFontSize(2.4);
   doc.setTextColor(...GOLD);
-  const microText = "ANTIPLAGIAT-EDU.UZ • RASMIY SERTIFIKAT • ".repeat(40);
+  const microText = `ANTIPLAGIAT-EDU.UZ • ${L.microLabel} • `.repeat(40);
   doc.text(microText, 18, 17.3, { maxWidth: W - 36 });
   doc.text(microText, 18, H - 18, { maxWidth: W - 36 });
 
@@ -306,7 +411,7 @@ export const generateCertificate = async (
   doc.setFont("helvetica", "bold");
   doc.setFontSize(46);
   doc.setTextColor(...NAVY_DARK);
-  doc.text("S E R T I F I K A T", W / 2, 38, { align: "center" });
+  doc.text(L.title, W / 2, 38, { align: "center" });
 
   // Pastida ingichka teal chiziq
   doc.setDrawColor(...TEAL);
@@ -319,14 +424,14 @@ export const generateCertificate = async (
   doc.setFont("times", "italic");
   doc.setFontSize(10);
   doc.setTextColor(...MUTED);
-  doc.text("antiplagiat tekshiruvidan o'tganligi haqida rasmiy guvohlik", W / 2, 51, { align: "center" });
+  doc.text(L.subtitle, W / 2, 51, { align: "center" });
 
   // O'NG ustun — Tekshirish sanasi va Raqami
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(...MUTED);
-  doc.text("Tekshirish sanasi", W - 22, 26, { align: "right" });
-  doc.text("Raqami", W - 22, 38, { align: "right" });
+  doc.text(L.checkDate, W - 22, 26, { align: "right" });
+  doc.text(L.number, W - 22, 38, { align: "right" });
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
   doc.setTextColor(...NAVY_DARK);
@@ -352,7 +457,7 @@ export const generateCertificate = async (
   doc.circle(W / 2, 78, 0.7, "F");
 
   // ═══════════ 10. NATIJA JADVALI ═══════════
-  const docTypeLabel = getDocTypeLabel(data.docType);
+  const docTypeLabel = getDocTypeLabel(data.docType, lang);
   // Mavzu: agar foydalanuvchi qo'lda kiritgan bo'lsa shuni, aks holda fayl nomidan ajratib olamiz
   const rawTopic = (data.topic && data.topic.trim()) || extractTopicFromFileName(data.fileName);
   const topicShort = rawTopic.length > 60 ? rawTopic.slice(0, 57) + "..." : rawTopic;
@@ -360,21 +465,22 @@ export const generateCertificate = async (
   const modCount = data.modulesChecked && data.modulesChecked > 0 ? data.modulesChecked : 14;
 
   const showAiRow = data.showAi !== false; // default true
-  const rows: Array<[string, string, [number, number, number] | null]> = [
-    ["Muallif", data.authorName, null],
-    ["Ish turi", docTypeLabel, null],
-    ["Mavzu", topicShort, null],
-    ["Iqtiboslar", "0%", null],
+  type CertRow = { label: string; value: string; color: [number, number, number] | null; big?: boolean };
+  const rows: CertRow[] = [
+    { label: L.author, value: data.authorName, color: null },
+    { label: L.docType, value: docTypeLabel, color: null },
+    { label: L.topic, value: topicShort, color: null },
+    { label: L.citations, value: "0%", color: null },
     ...(showAiRow
-      ? ([
-          ["AIda yozilgan qismi", `${data.aiPercent.toFixed(2)}%`,
-            data.aiPercent >= 50 ? [180, 30, 30] : data.aiPercent >= 25 ? [180, 110, 30] : [25, 110, 50]],
-        ] as Array<[string, string, [number, number, number] | null]>)
+      ? [{
+          label: L.aiWritten, value: `${data.aiPercent.toFixed(2)}%`, big: true,
+          color: (data.aiPercent >= 50 ? [180, 30, 30] : data.aiPercent >= 25 ? [180, 110, 30] : [25, 110, 50]) as [number, number, number],
+        }]
       : []),
-    ["O'zlashtirish", `${plagiat.toFixed(2)}%`, null],
-    ["Originallik", `${data.originalityPercent.toFixed(2)}%`,
-      data.originalityPercent >= 70 ? [25, 110, 50] : data.originalityPercent >= 50 ? [180, 110, 30] : [180, 30, 30]],
-    ["Qidiruv modullari", `${modCount} ta moduldan / ${modCount} tasida tekshirilgan`, null],
+    { label: L.borrowed, value: `${plagiat.toFixed(2)}%`, color: null },
+    { label: L.originality, value: `${data.originalityPercent.toFixed(2)}%`, big: true,
+      color: (data.originalityPercent >= 70 ? [25, 110, 50] : data.originalityPercent >= 50 ? [180, 110, 30] : [180, 30, 30]) as [number, number, number] },
+    { label: L.searchModules, value: L.modulesVal(modCount), color: null },
   ];
 
   const tblY = 92;
@@ -403,17 +509,17 @@ export const generateCertificate = async (
     doc.setFont("helvetica", "normal");
     doc.setFontSize(10.5);
     doc.setTextColor(...MUTED);
-    doc.text(sanitize(r[0]), tblX, ry + rowH / 2 + 1.5);
+    doc.text(sanitize(r.label), tblX, ry + rowH / 2 + 1.5);
     // Value
     doc.setFont("helvetica", "bold");
-    if (r[0] === "Originallik" || r[0] === "AIda yozilgan qismi") {
+    if (r.big) {
       doc.setFontSize(13);
-      doc.setTextColor(...(r[2] ?? TEXT));
+      doc.setTextColor(...(r.color ?? TEXT));
     } else {
       doc.setFontSize(10.5);
       doc.setTextColor(...TEXT);
     }
-    doc.text(sanitize(r[1]), splitX + 4, ry + rowH / 2 + 1.5);
+    doc.text(sanitize(r.value), splitX + 4, ry + rowH / 2 + 1.5);
   });
 
   // ═══════════ 11. PASTKI QISM: MUHR + KATTA QR + COPYRIGHT ═══════════
@@ -432,7 +538,7 @@ export const generateCertificate = async (
   doc.setFont("times", "bold");
   doc.setFontSize(5);
   doc.setTextColor(...STAMP_RED);
-  const topT = "* ANTIPLAGIAT-EDU.UZ * RASMIY MUHR *";
+  const topT = L.stampTop;
   topT.split("").forEach((ch, i) => {
     const angle = -Math.PI / 2 + (i - topT.length / 2 + 0.5) * 0.165;
     const cxs = stampCx + Math.cos(angle) * (stampR - 2.7);
@@ -440,7 +546,7 @@ export const generateCertificate = async (
     const rot = (angle + Math.PI / 2) * (180 / Math.PI);
     doc.text(ch, cxs, cys, { align: "center", angle: -rot });
   });
-  const botT = "TEKSHIRUVDAN O'TGAN HUJJAT";
+  const botT = L.stampBottom;
   botT.split("").forEach((ch, i) => {
     const angle = Math.PI / 2 + (i - botT.length / 2 + 0.5) * 0.165;
     const cxs = stampCx + Math.cos(angle) * (stampR - 2.7);
@@ -450,7 +556,7 @@ export const generateCertificate = async (
   });
   doc.setFont("times", "bold");
   doc.setFontSize(7.5);
-  doc.text("TASDIQLANDI", stampCx, stampCy - 1, { align: "center" });
+  doc.text(L.approved, stampCx, stampCy - 1, { align: "center" });
   doc.setFontSize(6);
   doc.text(formatDate(data.date), stampCx, stampCy + 2.5, { align: "center" });
   doc.setFontSize(8);
@@ -474,9 +580,9 @@ export const generateCertificate = async (
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
   doc.setTextColor(...MUTED);
-  doc.text("Sertifikat haqiqiyligini tekshirish uchun", qrX + qrSize / 2, qrY + qrSize + 4, { align: "center" });
+  doc.text(L.qr1, qrX + qrSize / 2, qrY + qrSize + 4, { align: "center" });
   doc.setFont("helvetica", "italic");
-  doc.text("QR kodni skanerlang", qrX + qrSize / 2, qrY + qrSize + 7.5, { align: "center" });
+  doc.text(L.qr2, qrX + qrSize / 2, qrY + qrSize + 7.5, { align: "center" });
 
   // ═══════════ 12. PASTKI MARKAZ: BRAND + COPYRIGHT ═══════════
   // Hammasini ramka va bottom microtext ustida saqlash uchun yuqoriroqqa ko'tardik
@@ -507,7 +613,7 @@ export const generateCertificate = async (
   doc.setFontSize(7.5);
   doc.setTextColor(...MUTED);
   doc.text(
-    "(C) 2024-2026, Antiplagiat-Edu MCHJ. Barcha huquqlar himoyalangan.",
+    L.copyright,
     W / 2,
     brandY + 5,
     { align: "center" },

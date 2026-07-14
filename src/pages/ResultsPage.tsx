@@ -36,7 +36,7 @@ const buildEvidenceSources = (rawSources: ReportSource[], matches: ReportMatch[]
 };
 
 const ResultsPage = () => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
   const state = location.state as {
@@ -163,7 +163,7 @@ const ResultsPage = () => {
     })();
   }, [state?.historyId]);
 
-  const docTypeLabel = getDocTypeLabel(state?.docType || "other");
+  const docTypeLabel = getDocTypeLabel(state?.docType || "other", lang);
 
   // ── Avtomatik batafsil hisobot saqlash ──
   // Foydalanuvchi tugma bosishini kutmasdan, natija sahifasi ochilgan zahoti
@@ -220,6 +220,7 @@ const ResultsPage = () => {
         aiSignals: state?.aiSignals,
         manipulation: state?.manipulation,
         longestFragment: state?.longestFragment,
+        lang,
         }, { skipDownload: true });
 
         const reportPath = `${user.id}/${state.historyId}-report.pdf`;
@@ -331,15 +332,16 @@ const ResultsPage = () => {
       // 2) PDF generatsiya (avtomatik yuklanmaydi — biz qo'lda yuklaymiz)
       const result = await generateCertificate({
         fileName: state?.fileName || "document.docx",
-        docType: docTypeLabel,
+        docType: state?.docType || "other",
         originalityPercent,
         aiPercent,
-        date: new Date().toLocaleDateString("uz-UZ", { year: "numeric", month: "long", day: "numeric" }),
+        date: new Date().toISOString().slice(0, 10),
         certificateId: id,
         authorName: authorName.trim(),
         topic: topic.trim() || extractTopicFromFileName(state?.fileName || ""),
         modulesChecked: databasesUsed.length,
         showAi: true, // AI natijasi har doim ko'rsatiladi — yashirish halol emas
+        lang,
       }, { skipDownload: true });
 
       // 3) Storage'ga yuklash: {user_id}/{cert_id}.pdf (public bucket)
@@ -501,6 +503,7 @@ const ResultsPage = () => {
         aiSignals: state?.aiSignals,
         manipulation: state?.manipulation,
         longestFragment: state?.longestFragment,
+        lang,
       }, { skipDownload: true });
 
       // 1) Storage'ga yuklash — QR sahifasidan ham yuklab olish uchun

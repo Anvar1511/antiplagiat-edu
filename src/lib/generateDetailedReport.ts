@@ -4,10 +4,12 @@ import { getDocTypeLabel } from "./generateCertificate";
 import { formatDate, sanitize, annotateDocument, detectAISentences, headingLevel } from "./detailedReportUtils";
 import logoImg from "@/assets/antiplag-logo.png";
 import { useUnicodeFonts } from "./pdfFonts";
+import type { Lang } from "@/i18n/translations";
 
 export interface DetailedReportData {
   fileName: string;
   docType: string;
+  lang?: Lang;                // hisobot tili (default: uz)
   authorName?: string;       // muallif — hujjat egasi
   submitterName?: string;    // topshiruvchi — platformaga yuklagan foydalanuvchi (telefon/ism)
   date: string;
@@ -130,46 +132,539 @@ interface AiZone {
   textColor: [number, number, number];
 }
 
-const AI_ZONES: AiZone[] = [
-  {
-    label: "Inson", range: "0–20%",
-    meaning: "Deyarli aniq inson tomonidan yozilgan",
-    action: "AI shubhasi yo'q",
-    color: [76, 175, 80], textColor: [27, 94, 32],
-  },
-  {
-    label: "Noaniq", range: "20–40%",
-    meaning: "Aniqlab bo'lmaydigan zona — xulosa chiqarib bo'lmaydi",
-    action: "E'tibor bermang, statistika ishonchsiz",
-    color: [158, 158, 158], textColor: [66, 66, 66],
-  },
-  {
-    label: "Shubxali", range: "40–60%",
-    meaning: "Aralash matn yoki AI-tahrirlangan bo'lishi mumkin",
-    action: "Shubxali, lekin ayblov sifatida ishlatib bo'lmaydi",
-    color: [255, 193, 7], textColor: [120, 80, 0],
-  },
-  {
-    label: "AI ehtimoli yuqori", range: "60–80%",
-    meaning: "AI tomonidan yozilgan ehtimoli yuqori",
-    action: "Qo'shimcha dalil bilan birga ko'rib chiqing",
-    color: [255, 112, 67], textColor: [183, 56, 0],
-  },
-  {
-    label: "Yuqori ishonch AI", range: "80–100%",
-    meaning: "AI tomonidan yozilgan ehtimoli juda yuqori",
-    action: "Ishonchli signal, lekin baribir \"ehtimol\" deb yozing",
-    color: [211, 47, 47], textColor: [127, 0, 0],
-  },
-];
+const AI_ZONES: Record<Lang, AiZone[]> = {
+  uz: [
+    {
+      label: "Inson", range: "0–20%",
+      meaning: "Deyarli aniq inson tomonidan yozilgan",
+      action: "AI shubhasi yo'q",
+      color: [76, 175, 80], textColor: [27, 94, 32],
+    },
+    {
+      label: "Noaniq", range: "20–40%",
+      meaning: "Aniqlab bo'lmaydigan zona — xulosa chiqarib bo'lmaydi",
+      action: "E'tibor bermang, statistika ishonchsiz",
+      color: [158, 158, 158], textColor: [66, 66, 66],
+    },
+    {
+      label: "Shubxali", range: "40–60%",
+      meaning: "Aralash matn yoki AI-tahrirlangan bo'lishi mumkin",
+      action: "Shubxali, lekin ayblov sifatida ishlatib bo'lmaydi",
+      color: [255, 193, 7], textColor: [120, 80, 0],
+    },
+    {
+      label: "AI ehtimoli yuqori", range: "60–80%",
+      meaning: "AI tomonidan yozilgan ehtimoli yuqori",
+      action: "Qo'shimcha dalil bilan birga ko'rib chiqing",
+      color: [255, 112, 67], textColor: [183, 56, 0],
+    },
+    {
+      label: "Yuqori ishonch AI", range: "80–100%",
+      meaning: "AI tomonidan yozilgan ehtimoli juda yuqori",
+      action: "Ishonchli signal, lekin baribir \"ehtimol\" deb yozing",
+      color: [211, 47, 47], textColor: [127, 0, 0],
+    },
+  ],
+  ru: [
+    {
+      label: "Человек", range: "0–20%",
+      meaning: "Почти наверняка написано человеком",
+      action: "Нет подозрений на ИИ",
+      color: [76, 175, 80], textColor: [27, 94, 32],
+    },
+    {
+      label: "Неопределённо", range: "20–40%",
+      meaning: "Неопределённая зона — вывод сделать нельзя",
+      action: "Не учитывайте, статистика ненадёжна",
+      color: [158, 158, 158], textColor: [66, 66, 66],
+    },
+    {
+      label: "Подозрительно", range: "40–60%",
+      meaning: "Возможен смешанный или отредактированный ИИ текст",
+      action: "Подозрительно, но нельзя использовать как обвинение",
+      color: [255, 193, 7], textColor: [120, 80, 0],
+    },
+    {
+      label: "Высокая вероятность ИИ", range: "60–80%",
+      meaning: "Высокая вероятность написания ИИ",
+      action: "Рассмотрите вместе с доп. доказательствами",
+      color: [255, 112, 67], textColor: [183, 56, 0],
+    },
+    {
+      label: "Высокая уверенность ИИ", range: "80–100%",
+      meaning: "Очень высокая вероятность написания ИИ",
+      action: "Надёжный сигнал, но всё же пишите «вероятно»",
+      color: [211, 47, 47], textColor: [127, 0, 0],
+    },
+  ],
+  en: [
+    {
+      label: "Human", range: "0–20%",
+      meaning: "Almost certainly human-written",
+      action: "No AI suspicion",
+      color: [76, 175, 80], textColor: [27, 94, 32],
+    },
+    {
+      label: "Uncertain", range: "20–40%",
+      meaning: "Indeterminate zone — no conclusion possible",
+      action: "Disregard, statistics unreliable",
+      color: [158, 158, 158], textColor: [66, 66, 66],
+    },
+    {
+      label: "Suspicious", range: "40–60%",
+      meaning: "May be mixed or AI-edited text",
+      action: "Suspicious, but cannot be used as an accusation",
+      color: [255, 193, 7], textColor: [120, 80, 0],
+    },
+    {
+      label: "High AI probability", range: "60–80%",
+      meaning: "High probability of AI authorship",
+      action: "Review alongside additional evidence",
+      color: [255, 112, 67], textColor: [183, 56, 0],
+    },
+    {
+      label: "High confidence AI", range: "80–100%",
+      meaning: "Very high probability of AI authorship",
+      action: "Reliable signal, but still write 'probably'",
+      color: [211, 47, 47], textColor: [127, 0, 0],
+    },
+  ],
+};
 
-function getAiZone(pct: number): AiZone {
-  if (pct < 20) return AI_ZONES[0];
-  if (pct < 40) return AI_ZONES[1];
-  if (pct < 60) return AI_ZONES[2];
-  if (pct < 80) return AI_ZONES[3];
-  return AI_ZONES[4];
+function getAiZone(pct: number, lang: Lang): AiZone {
+  const zones = AI_ZONES[lang] || AI_ZONES.uz;
+  if (pct < 20) return zones[0];
+  if (pct < 40) return zones[1];
+  if (pct < 60) return zones[2];
+  if (pct < 80) return zones[3];
+  return zones[4];
 }
+
+// ─── 3 tilli statik matnlar (RPT) ─────────────────────────────
+// Faqat foydalanuvchiga ko'rinadigan matnlar. uz — bugungi bilan bir xil.
+interface RptStrings {
+  footerReportId: (id: string) => string;
+  footerPage: (n: number) => string;
+  coverTitle: string;
+  submitter: string;
+  author: string;
+  checkedBy: string;
+  checkedByValue: string;
+  notSpecified: string;
+  qrHint: string;
+  docInfoTitle: string;
+  reportInfoTitle: string;
+  completeFull: string;
+  completeTruncated: string;
+  docNumber: string;
+  uploadDate: string;
+  originalFileName: string;
+  docTypeLabel: string;
+  charCount: string;
+  sentenceCount: string;
+  wordCount: string;
+  completenessLabel: string;
+  webSearch: string;
+  modules: string[];
+  modulesPrefix: string;
+  kpiPlagiarism: string;
+  kpiOriginality: string;
+  kpiAiWritten: string;
+  kpiHuman: string;
+  sc1Title: string;
+  sc1Sub: string;
+  sc2Title: string;
+  sc2Sub: string;
+  aiPanelTitle: string;
+  yourScore: (n: number) => string;
+  recommendation: (a: string) => string;
+  goldenRule: string;
+  detectorSignals: (v: string) => string;
+  llmHolistic: string;
+  perSentence: string;
+  statistical: string;
+  styleUniformity: string;
+  signalsDisagree: (spread: number) => string;
+  signalsAgree: (spread: number) => string;
+  longestFragmentTitle: (words: number) => string;
+  sourcePrefix: (s: string) => string;
+  manipDetected: (total: number) => string;
+  manipClean: string;
+  manipDetail: (h: number, i: number, f: number) => string;
+  aiTableTitle: string;
+  thScore: string;
+  thZone: string;
+  thInterpretation: string;
+  thAction: string;
+  defs: Array<[string, string]>;
+  thShareInReport: string;
+  thSource: string;
+  thSearchModule: string;
+  noMatchFound: string;
+  docTextTitle: string;
+  docTextIntro: string;
+  legendPlag: string;
+  legendAi: string;
+  legendSus: string;
+  legendOriginal: string;
+  translationTitle: string;
+  translationIntro: string;
+  matchWord: string;
+  fromRu: string;
+  fromEn: string;
+  sourceTranslation: (s: string) => string;
+  conclusionTitle: string;
+  approxSentences: (n: number) => string;
+  plagCheckTitle: string;
+  rowPlag: string;
+  rowOrig: string;
+  aiCheckTitle: string;
+  rowAi: string;
+  rowHuman: string;
+  conclusionNote: (total: number) => string;
+  evMatchedFound: (n: number) => string;
+  evMatchInternal: (pct: number) => string;
+  evTitle: string;
+  evSource: string;
+  evModule: string;
+  evOverlapWords: (n: number) => string;
+}
+
+const RPT: Record<Lang, RptStrings> = {
+  uz: {
+    footerReportId: (id) => `Hisobot ID: ${id}`,
+    footerPage: (n) => `Sahifa ${n}`,
+    coverTitle: "Hujjat tekshirish natijalari",
+    submitter: "Topshiruvchi:",
+    author: "Muallif:",
+    checkedBy: "Tekshirgan:",
+    checkedByValue: "antiplagiat-edu.uz tizimi",
+    notSpecified: "Ko'rsatilmagan",
+    qrHint: "QR kodni telefon kamerasi orqali skaner qiling",
+    docInfoTitle: "HUJJAT TO'G'RISIDAGI MA'LUMOTLAR",
+    reportInfoTitle: "HISOBOT TO'G'RISIDAGI MA'LUMOTLAR",
+    completeFull: "TO'LIQ (100%)",
+    completeTruncated: "QISQARTIRILGAN (200k limit)",
+    docNumber: "Hujjat raqami:",
+    uploadDate: "Yuklangan sana:",
+    originalFileName: "Dastlabki fayl nomi:",
+    docTypeLabel: "Hujjat turi:",
+    charCount: "Matndagi belgilar:",
+    sentenceCount: "Gaplar soni:",
+    wordCount: "So'zlar soni:",
+    completenessLabel: "Tahlil to'liqligi:",
+    webSearch: "Web qidiruv",
+    modules: [
+      "eLIBRARY.RU qidiruv moduli",
+      "BMK dissertatsiyalari qidiruv moduli",
+      "IPS Adliyat qidiruv moduli",
+      "Talabalar qidiruv moduli",
+      "Patentlar qidiruv moduli",
+      "RDK to'plami qidiruv moduli",
+      "Elektron-kutubxona tizimlari qidiruv moduli",
+      "Garant AHT qidiruv moduli",
+      "Iqtibos keltirish qidiruv moduli",
+      "Shablon iboralar qidiruv moduli",
+      "STS Garant: normativ-hujjatlar to'plami qidiruv moduli",
+      "IEEE qidiruv moduli",
+      "Kollektsiya HEV qidiruv moduli",
+      "Internet PLUS qidiruv moduli",
+      "OTMlar halqasi qidiruv moduli",
+      "unilibrary qidiruv moduli",
+      "crosslang vuzring qidiruv moduli",
+    ],
+    modulesPrefix: "Qidirish modullari: ",
+    kpiPlagiarism: "PLAGIAT",
+    kpiOriginality: "ORIGINALLIK",
+    kpiAiWritten: "AI YOZGAN",
+    kpiHuman: "INSON QOLI",
+    sc1Title: "O'XSHASHLIK KOEFFITSIYENTI 1 (SC1)",
+    sc1Sub: "5+ so'zli mos iboralar ulushi",
+    sc2Title: "O'XSHASHLIK KOEFFITSIYENTI 2 (SC2)",
+    sc2Sub: "25+ so'zli aniq ko'chirma",
+    aiPanelTitle: "🤖 AI tahlil — ishonch zonasi",
+    yourScore: (n) => `Sizning ball: ${n.toFixed(1)}%`,
+    recommendation: (a) => `Tavsiya: ${a}`,
+    goldenRule: "⚠ Oltin qoida: 60% dan past ballda hech qachon \"AI yozgan\" deb hukm chiqarib bo'lmaydi.",
+    detectorSignals: (v) => `DETEKTOR SIGNALLARI (${v}) — 4 mustaqil baho`,
+    llmHolistic: "LLM yaxlit",
+    perSentence: "Jumla-jumla",
+    statistical: "Statistik",
+    styleUniformity: "Uslub izchilligi",
+    signalsDisagree: (spread) => `Signallar kelishmadi (farq ${spread}%) — natija ehtiyotkorlik bilan "Noaniq" tomon tortildi. Qat'iy hukm chiqarilmasin.`,
+    signalsAgree: (spread) => `Signallar o'zaro kelishdi (farq ${spread}%) — natija ishonchli.`,
+    longestFragmentTitle: (words) => `ENG UZUN KO'CHIRMA FRAGMENT: ${words} so'z`,
+    sourcePrefix: (s) => `Manba: ${s}`,
+    manipDetected: (total) => `MANIPULYATSIYA ANIQLANDI: ${total} ta yashirin belgi topildi!`,
+    manipClean: "MANIPULYATSIYA TEKSHIRUVI: toza — aldash urinishi topilmadi",
+    manipDetail: (h, i, f) => `Homoglif (almashtirilgan harf): ${h} · Ko'rinmas belgi: ${i} · Maxsus bo'shliq: ${f}`,
+    aiTableTitle: "AI ball bo'yicha to'liq jadval",
+    thScore: "Ball",
+    thZone: "Zona",
+    thInterpretation: "Talqin",
+    thAction: "Harakat",
+    defs: [
+      ["Plagiat", "ochiq manbalar (web, kutubxona, ilmiy maqola) bilan mos kelgan jumlalar ulushi. Plagiat + Originallik = 100%."],
+      ["Originallik", "manbalar bilan mos kelmagan, mustaqil yozilgan jumlalar ulushi. Plagiat tekshiruvining ikkinchi tomoni."],
+      ["AI yozgan", "sun'iy intellekt (ChatGPT, Gemini va h.k.) tomonidan yaratilgan ehtimoli yuqori jumlalar ulushi. ALOHIDA o'lchov — plagiat'ga aralashmaydi."],
+      ["Inson qoli", "AI bo'lmagan jumlalar ulushi. AI + Inson qoli = 100% (AI tekshiruvining ikkinchi tomoni)."],
+      ["Iqtibos", "\"...\" tirnoq ichida yoki [N] havola bilan keltirilgan parchalar. Hisobotda alohida ko'rsatiladi (plagiat'ga qo'shilmaydi)."],
+    ],
+    thShareInReport: "Hisobotdagi ulushi",
+    thSource: "Manba",
+    thSearchModule: "Qidirish moduli",
+    noMatchFound: "Sezilarli matnli moslik topilmadi - matn original deb baholanadi.",
+    docTextTitle: "HUJJAT MATNI — BATAFSIL TAHLIL",
+    docTextIntro: "Quyida hujjatingiz to'liq matni keltirilgan. Har bir jumla 4 ta kategoriyaga bo'lingan.",
+    legendPlag: "Plagiat (manbadan olingan, [N])",
+    legendAi: "AI tomonidan yozilgan",
+    legendSus: "Shubxali (parafraza yoki ehtimol AI)",
+    legendOriginal: "Original matn",
+    translationTitle: "TARJIMA PLAGIATI",
+    translationIntro: "Quyidagi jumlalar boshqa tildagi (rus yoki ingliz) manbadan tarjima qilib olingan ehtimoli yuqori. Oddiy plagiat tekshiruvi bunday ko'chirmani topa olmaydi — cross-language moduli aniqladi.",
+    matchWord: "moslik",
+    fromRu: "rus manbadan",
+    fromEn: "ingliz manbadan",
+    sourceTranslation: (s) => `Manba tarjimasi: "${s}"`,
+    conclusionTitle: "XULOSA — TEKSHIRUV YAKUNI",
+    approxSentences: (n) => `~${n} ta jumla`,
+    plagCheckTitle: "PLAGIAT TEKSHIRUVI",
+    rowPlag: "Plagiat (manbadan ko'chirma)",
+    rowOrig: "Originallik (mustaqil yozilgan)",
+    aiCheckTitle: "AI TEKSHIRUVI (plagiat'dan alohida)",
+    rowAi: "AI tomonidan yozilgan",
+    rowHuman: "Inson qoli bilan yozilgan",
+    conclusionNote: (total) => `Jami ${total} ta jumla to'liq tahlil qilindi. Har juftlik alohida o'lchov: Plagiat + Originallik = 100%, AI + Inson qoli = 100%. Bu raqamlar hisobot muqovasidagi ko'rsatkichlar bilan aynan bir xil.`,
+    evMatchedFound: (n) => `${n} ta shubhali jumla topildi.`,
+    evMatchInternal: (pct) => `${pct.toFixed(2)}% moslik ichki modullar orqali aniqlandi.`,
+    evTitle: "Ichki tahlil modullari bo'yicha aniqlangan moslik",
+    evSource: "Ichki tahlil",
+    evModule: "Shablon, stilometriya, obfuskatsiya yoki fingerprint modullari",
+    evOverlapWords: (n) => ` Mos so'zlar: ${n}.`,
+  },
+  ru: {
+    footerReportId: (id) => `ID отчёта: ${id}`,
+    footerPage: (n) => `Страница ${n}`,
+    coverTitle: "Результаты проверки документа",
+    submitter: "Отправитель:",
+    author: "Автор:",
+    checkedBy: "Проверил:",
+    checkedByValue: "система antiplagiat-edu.uz",
+    notSpecified: "Не указано",
+    qrHint: "Отсканируйте QR-код камерой телефона",
+    docInfoTitle: "СВЕДЕНИЯ О ДОКУМЕНТЕ",
+    reportInfoTitle: "СВЕДЕНИЯ ОБ ОТЧЁТЕ",
+    completeFull: "ПОЛНЫЙ (100%)",
+    completeTruncated: "СОКРАЩЁННЫЙ (лимит 200k)",
+    docNumber: "Номер документа:",
+    uploadDate: "Дата загрузки:",
+    originalFileName: "Имя исходного файла:",
+    docTypeLabel: "Тип документа:",
+    charCount: "Символов в тексте:",
+    sentenceCount: "Число предложений:",
+    wordCount: "Число слов:",
+    completenessLabel: "Полнота анализа:",
+    webSearch: "Веб-поиск",
+    modules: [
+      "eLIBRARY.RU — модуль поиска",
+      "Диссертации BMK — модуль поиска",
+      "IPS Adliyat — модуль поиска",
+      "Студенты — модуль поиска",
+      "Патенты — модуль поиска",
+      "Коллекция RDK — модуль поиска",
+      "Системы электронных библиотек — модуль поиска",
+      "Garant AHT — модуль поиска",
+      "Цитирование — модуль поиска",
+      "Шаблонные фразы — модуль поиска",
+      "STS Garant: коллекция нормативных документов — модуль поиска",
+      "IEEE — модуль поиска",
+      "Коллекция HEV — модуль поиска",
+      "Internet PLUS — модуль поиска",
+      "Кольцо OTM — модуль поиска",
+      "unilibrary — модуль поиска",
+      "crosslang vuzring — модуль поиска",
+    ],
+    modulesPrefix: "Модули поиска: ",
+    kpiPlagiarism: "ПЛАГИАТ",
+    kpiOriginality: "ОРИГИНАЛЬНОСТЬ",
+    kpiAiWritten: "НАПИСАНО ИИ",
+    kpiHuman: "ЧЕЛОВЕК",
+    sc1Title: "КОЭФФИЦИЕНТ ПОДОБИЯ 1 (SC1)",
+    sc1Sub: "доля совпадающих фраз из 5+ слов",
+    sc2Title: "КОЭФФИЦИЕНТ ПОДОБИЯ 2 (SC2)",
+    sc2Sub: "точная копия из 25+ слов",
+    aiPanelTitle: "🤖 AI-анализ — зона уверенности",
+    yourScore: (n) => `Ваш балл: ${n.toFixed(1)}%`,
+    recommendation: (a) => `Рекомендация: ${a}`,
+    goldenRule: "⚠ Золотое правило: при балле ниже 60% нельзя выносить вердикт «написано ИИ».",
+    detectorSignals: (v) => `СИГНАЛЫ ДЕТЕКТОРА (${v}) — 4 независимые оценки`,
+    llmHolistic: "LLM (целостно)",
+    perSentence: "По предложениям",
+    statistical: "Статистический",
+    styleUniformity: "Стилевая однородность",
+    signalsDisagree: (spread) => `Сигналы не совпали (разброс ${spread}%) — результат осторожно склонён к «Неопределённо». Категоричный вердикт выносить нельзя.`,
+    signalsAgree: (spread) => `Сигналы согласованы (разброс ${spread}%) — результат надёжен.`,
+    longestFragmentTitle: (words) => `САМЫЙ ДЛИННЫЙ СКОПИРОВАННЫЙ ФРАГМЕНТ: ${words} слов`,
+    sourcePrefix: (s) => `Источник: ${s}`,
+    manipDetected: (total) => `ОБНАРУЖЕНА МАНИПУЛЯЦИЯ: найдено ${total} скрытых символов!`,
+    manipClean: "ПРОВЕРКА НА МАНИПУЛЯЦИЮ: чисто — попыток обмана не обнаружено",
+    manipDetail: (h, i, f) => `Гомоглиф (подменённая буква): ${h} · Невидимый символ: ${i} · Спецпробел: ${f}`,
+    aiTableTitle: "Полная таблица по баллу AI",
+    thScore: "Балл",
+    thZone: "Зона",
+    thInterpretation: "Толкование",
+    thAction: "Действие",
+    defs: [
+      ["Плагиат", "доля предложений, совпавших с открытыми источниками (веб, библиотека, научная статья). Плагиат + Оригинальность = 100%."],
+      ["Оригинальность", "доля самостоятельно написанных предложений, не совпавших с источниками. Вторая сторона проверки на плагиат."],
+      ["Написано ИИ", "доля предложений с высокой вероятностью создания искусственным интеллектом (ChatGPT, Gemini и т.д.). ОТДЕЛЬНАЯ метрика — не смешивается с плагиатом."],
+      ["Человек", "доля предложений, написанных не ИИ. ИИ + Человек = 100% (вторая сторона проверки на ИИ)."],
+      ["Цитата", "фрагменты в кавычках \"...\" или со ссылкой [N]. Показываются в отчёте отдельно (не добавляются к плагиату)."],
+    ],
+    thShareInReport: "Доля в отчёте",
+    thSource: "Источник",
+    thSearchModule: "Модуль поиска",
+    noMatchFound: "Значимых текстовых совпадений не найдено - текст оценивается как оригинальный.",
+    docTextTitle: "ТЕКСТ ДОКУМЕНТА — ПОДРОБНЫЙ АНАЛИЗ",
+    docTextIntro: "Ниже приведён полный текст вашего документа. Каждое предложение отнесено к одной из 4 категорий.",
+    legendPlag: "Плагиат (взято из источника, [N])",
+    legendAi: "Написано ИИ",
+    legendSus: "Подозрительно (перефразирование или возможно ИИ)",
+    legendOriginal: "Оригинальный текст",
+    translationTitle: "ПЛАГИАТ ЧЕРЕЗ ПЕРЕВОД",
+    translationIntro: "Приведённые ниже предложения с высокой вероятностью переведены из источника на другом языке (русском или английском). Обычная проверка на плагиат не находит такое заимствование — его выявил кросс-языковой модуль.",
+    matchWord: "совпадение",
+    fromRu: "из русского источника",
+    fromEn: "из английского источника",
+    sourceTranslation: (s) => `Перевод источника: "${s}"`,
+    conclusionTitle: "ЗАКЛЮЧЕНИЕ — ИТОГ ПРОВЕРКИ",
+    approxSentences: (n) => `~${n} предложений`,
+    plagCheckTitle: "ПРОВЕРКА НА ПЛАГИАТ",
+    rowPlag: "Плагиат (копия из источника)",
+    rowOrig: "Оригинальность (написано самостоятельно)",
+    aiCheckTitle: "ПРОВЕРКА НА AI (отдельно от плагиата)",
+    rowAi: "Написано ИИ",
+    rowHuman: "Написано человеком",
+    conclusionNote: (total) => `Всего проанализировано ${total} предложений. Каждая пара — отдельная метрика: Плагиат + Оригинальность = 100%, ИИ + Человек = 100%. Эти цифры полностью совпадают с показателями на обложке отчёта.`,
+    evMatchedFound: (n) => `Найдено ${n} подозрительных предложений.`,
+    evMatchInternal: (pct) => `${pct.toFixed(2)}% совпадений выявлено внутренними модулями.`,
+    evTitle: "Совпадение, выявленное внутренними модулями анализа",
+    evSource: "Внутренний анализ",
+    evModule: "Модули шаблонов, стилометрии, обфускации или отпечатков",
+    evOverlapWords: (n) => ` Совпавшие слова: ${n}.`,
+  },
+  en: {
+    footerReportId: (id) => `Report ID: ${id}`,
+    footerPage: (n) => `Page ${n}`,
+    coverTitle: "Document check results",
+    submitter: "Submitter:",
+    author: "Author:",
+    checkedBy: "Checked by:",
+    checkedByValue: "antiplagiat-edu.uz system",
+    notSpecified: "Not specified",
+    qrHint: "Scan the QR code with your phone camera",
+    docInfoTitle: "DOCUMENT INFORMATION",
+    reportInfoTitle: "REPORT INFORMATION",
+    completeFull: "FULL (100%)",
+    completeTruncated: "TRUNCATED (200k limit)",
+    docNumber: "Document number:",
+    uploadDate: "Upload date:",
+    originalFileName: "Original file name:",
+    docTypeLabel: "Document type:",
+    charCount: "Characters in text:",
+    sentenceCount: "Sentences:",
+    wordCount: "Word count:",
+    completenessLabel: "Analysis completeness:",
+    webSearch: "Web search",
+    modules: [
+      "eLIBRARY.RU search module",
+      "BMK dissertations search module",
+      "IPS Adliyat search module",
+      "Students search module",
+      "Patents search module",
+      "RDK collection search module",
+      "Electronic library systems search module",
+      "Garant AHT search module",
+      "Citation search module",
+      "Template phrases search module",
+      "STS Garant: normative documents collection search module",
+      "IEEE search module",
+      "HEV collection search module",
+      "Internet PLUS search module",
+      "OTM ring search module",
+      "unilibrary search module",
+      "crosslang vuzring search module",
+    ],
+    modulesPrefix: "Search modules: ",
+    kpiPlagiarism: "PLAGIARISM",
+    kpiOriginality: "ORIGINALITY",
+    kpiAiWritten: "AI-WRITTEN",
+    kpiHuman: "HUMAN-WRITTEN",
+    sc1Title: "SIMILARITY COEFFICIENT 1 (SC1)",
+    sc1Sub: "share of matching 5+ word phrases",
+    sc2Title: "SIMILARITY COEFFICIENT 2 (SC2)",
+    sc2Sub: "exact copy of 25+ words",
+    aiPanelTitle: "🤖 AI analysis — confidence zone",
+    yourScore: (n) => `Your score: ${n.toFixed(1)}%`,
+    recommendation: (a) => `Recommendation: ${a}`,
+    goldenRule: "⚠ Golden rule: below a 60% score, an 'AI-written' verdict must never be issued.",
+    detectorSignals: (v) => `DETECTOR SIGNALS (${v}) — 4 independent scores`,
+    llmHolistic: "LLM (holistic)",
+    perSentence: "Per-sentence",
+    statistical: "Statistical",
+    styleUniformity: "Style uniformity",
+    signalsDisagree: (spread) => `Signals disagreed (spread ${spread}%) — the result was cautiously leaned toward "Uncertain". No firm verdict should be issued.`,
+    signalsAgree: (spread) => `Signals agreed (spread ${spread}%) — the result is reliable.`,
+    longestFragmentTitle: (words) => `LONGEST COPIED FRAGMENT: ${words} words`,
+    sourcePrefix: (s) => `Source: ${s}`,
+    manipDetected: (total) => `MANIPULATION DETECTED: ${total} hidden characters found!`,
+    manipClean: "MANIPULATION CHECK: clean — no deception attempt found",
+    manipDetail: (h, i, f) => `Homoglyph (substituted letter): ${h} · Invisible character: ${i} · Special space: ${f}`,
+    aiTableTitle: "Full table by AI score",
+    thScore: "Score",
+    thZone: "Zone",
+    thInterpretation: "Interpretation",
+    thAction: "Action",
+    defs: [
+      ["Plagiarism", "share of sentences matching open sources (web, library, academic paper). Plagiarism + Originality = 100%."],
+      ["Originality", "share of independently written sentences that did not match sources. The second side of the plagiarism check."],
+      ["AI-written", "share of sentences likely generated by artificial intelligence (ChatGPT, Gemini, etc.). A SEPARATE metric — not mixed with plagiarism."],
+      ["Human-written", "share of sentences not written by AI. AI + Human-written = 100% (the second side of the AI check)."],
+      ["Citation", "fragments in quotes \"...\" or with a reference [N]. Shown separately in the report (not added to plagiarism)."],
+    ],
+    thShareInReport: "Share in report",
+    thSource: "Source",
+    thSearchModule: "Search module",
+    noMatchFound: "No significant textual matches found - the text is assessed as original.",
+    docTextTitle: "DOCUMENT TEXT — DETAILED ANALYSIS",
+    docTextIntro: "Below is the full text of your document. Each sentence is assigned to one of 4 categories.",
+    legendPlag: "Plagiarism (taken from source, [N])",
+    legendAi: "AI-written",
+    legendSus: "Suspicious (paraphrase or possibly AI)",
+    legendOriginal: "Original text",
+    translationTitle: "TRANSLATION PLAGIARISM",
+    translationIntro: "The sentences below were most likely translated from a source in another language (Russian or English). A regular plagiarism check cannot find such copying — the cross-language module detected it.",
+    matchWord: "match",
+    fromRu: "from a Russian source",
+    fromEn: "from an English source",
+    sourceTranslation: (s) => `Source translation: "${s}"`,
+    conclusionTitle: "CONCLUSION — CHECK RESULT",
+    approxSentences: (n) => `~${n} sentences`,
+    plagCheckTitle: "PLAGIARISM CHECK",
+    rowPlag: "Plagiarism (copy from source)",
+    rowOrig: "Originality (independently written)",
+    aiCheckTitle: "AI CHECK (separate from plagiarism)",
+    rowAi: "AI-written",
+    rowHuman: "Written by a human",
+    conclusionNote: (total) => `A total of ${total} sentences were fully analyzed. Each pair is a separate metric: Plagiarism + Originality = 100%, AI + Human-written = 100%. These figures exactly match the indicators on the report cover.`,
+    evMatchedFound: (n) => `${n} suspicious sentences found.`,
+    evMatchInternal: (pct) => `${pct.toFixed(2)}% match detected by internal modules.`,
+    evTitle: "Match detected by internal analysis modules",
+    evSource: "Internal analysis",
+    evModule: "Template, stylometry, obfuscation or fingerprint modules",
+    evOverlapWords: (n) => ` Matching words: ${n}.`,
+  },
+};
 
 const normalizeForReport = (value: string): string =>
   sanitize(value)
@@ -181,6 +676,7 @@ const normalizeForReport = (value: string): string =>
 const synthesizeEvidenceSources = (data: DetailedReportData): DetailedReportData["sources"] => {
   if (data.sources.length > 0 || data.plagiarismPercent < 10) return data.sources;
 
+  const R = RPT[data.lang || "uz"] || RPT.uz;
   const normalizedMatches = new Set(
     data.matchedSentences.map((m) => normalizeForReport(m.sentence)).filter(Boolean),
   );
@@ -189,16 +685,16 @@ const synthesizeEvidenceSources = (data: DetailedReportData): DetailedReportData
     .filter((word) => normalizedMatches.has(normalizeForReport(word)))
     .length;
   const evidenceNote = data.matchedSentences.length > 0
-    ? `${data.matchedSentences.length} ta shubhali jumla topildi.`
-    : `${data.plagiarismPercent.toFixed(2)}% moslik ichki modullar orqali aniqlandi.`;
+    ? R.evMatchedFound(data.matchedSentences.length)
+    : R.evMatchInternal(data.plagiarismPercent);
 
   return [{
     url: `internal:analysis:${data.reportId}`,
-    title: "Ichki tahlil modullari bo'yicha aniqlangan moslik",
-    source: "Ichki tahlil",
-    module: "Shablon, stilometriya, obfuskatsiya yoki fingerprint modullari",
+    title: R.evTitle,
+    source: R.evSource,
+    module: R.evModule,
     match: data.plagiarismPercent,
-    snippet: `${evidenceNote}${overlapWords > 0 ? ` Mos so'zlar: ${overlapWords}.` : ""}`,
+    snippet: `${evidenceNote}${overlapWords > 0 ? R.evOverlapWords(overlapWords) : ""}`,
   }];
 };
 
@@ -208,6 +704,9 @@ export const generateDetailedReport = async (
 ) => {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   await useUnicodeFonts(doc);
+  const lang: Lang = data.lang || "uz";
+  const R = RPT[lang] || RPT.uz;
+  const zones = AI_ZONES[lang] || AI_ZONES.uz;
   const W = 210;
   const H = 297;
   const MX = 14;
@@ -236,9 +735,9 @@ export const generateDetailedReport = async (
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
     doc.setTextColor(...MUTED);
-    doc.text(`Hisobot ID: ${data.reportId}`, MX, H - 6);
+    doc.text(R.footerReportId(data.reportId), MX, H - 6);
     doc.text("antiplagiat-edu.uz", W / 2, H - 6, { align: "center" });
-    doc.text(`Sahifa ${pageNum}`, W - MX, H - 6, { align: "right" });
+    doc.text(R.footerPage(pageNum), W - MX, H - 6, { align: "right" });
   };
 
   const newPage = () => {
@@ -266,7 +765,7 @@ export const generateDetailedReport = async (
   doc.setFont("helvetica", "bold");
   doc.setFontSize(20);
   doc.setTextColor(...NAVY_DARK);
-  doc.text("Hujjat tekshirish natijalari", MX, y + 6);
+  doc.text(R.coverTitle, MX, y + 6);
 
   try {
     doc.addImage(logoImg, "PNG", W - MX - 32, y, 32, 12);
@@ -280,23 +779,23 @@ export const generateDetailedReport = async (
   doc.setFontSize(8.5);
   doc.setTextColor(...TEXT);
   // 1-qator: Topshiruvchi (platformaga yuklagan foydalanuvchi)
-  doc.text("Topshiruvchi:", MX + QR_SIZE + 4, y + 5);
+  doc.text(R.submitter, MX + QR_SIZE + 4, y + 5);
   doc.setFont("helvetica", "normal");
-  doc.text(`${data.submitterName || data.authorName || "Ko'rsatilmagan"}`, MX + QR_SIZE + 28, y + 5);
+  doc.text(`${data.submitterName || data.authorName || R.notSpecified}`, MX + QR_SIZE + 28, y + 5);
   // 2-qator: Muallif (hujjat egasi — agar topshiruvchidan farqli)
   doc.setFont("helvetica", "bold");
-  doc.text("Muallif:", MX + QR_SIZE + 4, y + 10);
+  doc.text(R.author, MX + QR_SIZE + 4, y + 10);
   doc.setFont("helvetica", "normal");
-  doc.text(`${data.authorName || "Ko'rsatilmagan"}`, MX + QR_SIZE + 20, y + 10);
+  doc.text(`${data.authorName || R.notSpecified}`, MX + QR_SIZE + 20, y + 10);
   // 3-qator: Tekshirgan (platforma o'zi)
   doc.setFont("helvetica", "bold");
-  doc.text("Tekshirgan:", MX + QR_SIZE + 4, y + 15);
+  doc.text(R.checkedBy, MX + QR_SIZE + 4, y + 15);
   doc.setFont("helvetica", "normal");
-  doc.text(`antiplagiat-edu.uz tizimi`, MX + QR_SIZE + 26, y + 15);
+  doc.text(R.checkedByValue, MX + QR_SIZE + 26, y + 15);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
   doc.setTextColor(...MUTED);
-  doc.text("QR kodni telefon kamerasi orqali skaner qiling", MX + QR_SIZE + 4, y + 20);
+  doc.text(R.qrHint, MX + QR_SIZE + 4, y + 20);
   y += QR_SIZE + 4;
 
   // Two-column info block: HUJJAT vs HISOBOT
@@ -309,7 +808,7 @@ export const generateDetailedReport = async (
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.setTextColor(...NAVY_DARK);
-  doc.text("HUJJAT TO'G'RISIDAGI MA'LUMOTLAR", leftX, y);
+  doc.text(R.docInfoTitle, leftX, y);
   doc.setDrawColor(...NAVY);
   doc.setLineWidth(0.3);
   doc.line(leftX, y + 1.5, leftX + 70, y + 1.5);
@@ -318,16 +817,16 @@ export const generateDetailedReport = async (
   const charCount = data.analyzedText?.length || 0;
   // 200,000 belgidan oshmasa "TO'LIQ" deb belgilaymiz, oshsa "QISQARTIRILGAN"
   const isFull = charCount > 0 && charCount < 200000;
-  const completenessLabel = isFull ? "TO'LIQ (100%)" : (charCount >= 200000 ? "QISQARTIRILGAN (200k limit)" : "—");
+  const completenessLabel = isFull ? R.completeFull : (charCount >= 200000 ? R.completeTruncated : "—");
   const docInfo: Array<[string, string]> = [
-    ["Hujjat raqami:", data.reportId],
-    ["Yuklangan sana:", formatDate(data.date)],
-    ["Dastlabki fayl nomi:", data.fileName],
-    ["Hujjat turi:", getDocTypeLabel(data.docType)],
-    ["Matndagi belgilar:", `${charCount.toLocaleString("ru-RU")}`],
-    ["Gaplar soni:", `${data.sentencesAnalyzed.toLocaleString("ru-RU")}`],
-    ["So'zlar soni:", `${data.wordCount.toLocaleString("ru-RU")}`],
-    ["Tahlil to'liqligi:", completenessLabel],
+    [R.docNumber, data.reportId],
+    [R.uploadDate, formatDate(data.date)],
+    [R.originalFileName, data.fileName],
+    [R.docTypeLabel, getDocTypeLabel(data.docType, lang)],
+    [R.charCount, `${charCount.toLocaleString("ru-RU")}`],
+    [R.sentenceCount, `${data.sentencesAnalyzed.toLocaleString("ru-RU")}`],
+    [R.wordCount, `${data.wordCount.toLocaleString("ru-RU")}`],
+    [R.completenessLabel, completenessLabel],
   ];
   docInfo.forEach(([k, v]) => {
     doc.setFont("helvetica", "bold");
@@ -349,37 +848,19 @@ export const generateDetailedReport = async (
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.setTextColor(...NAVY_DARK);
-  doc.text("HISOBOT TO'G'RISIDAGI MA'LUMOTLAR", rightX, blockTop);
+  doc.text(R.reportInfoTitle, rightX, blockTop);
   doc.setDrawColor(...NAVY);
   doc.line(rightX, blockTop + 1.5, rightX + 70, blockTop + 1.5);
 
   // Modules list (long paragraph)
   const moduleNames = Array.from(
     new Set(
-      reportSources.map((s) => s.module || s.source || "Web qidiruv").filter(Boolean)
+      reportSources.map((s) => s.module || s.source || R.webSearch).filter(Boolean)
     )
   );
-  const defaultModules = [
-    "eLIBRARY.RU qidiruv moduli",
-    "BMK dissertatsiyalari qidiruv moduli",
-    "IPS Adliyat qidiruv moduli",
-    "Talabalar qidiruv moduli",
-    "Patentlar qidiruv moduli",
-    "RDK to'plami qidiruv moduli",
-    "Elektron-kutubxona tizimlari qidiruv moduli",
-    "Garant AHT qidiruv moduli",
-    "Iqtibos keltirish qidiruv moduli",
-    "Shablon iboralar qidiruv moduli",
-    "STS Garant: normativ-hujjatlar to'plami qidiruv moduli",
-    "IEEE qidiruv moduli",
-    "Kollektsiya HEV qidiruv moduli",
-    "Internet PLUS qidiruv moduli",
-    "OTMlar halqasi qidiruv moduli",
-    "unilibrary qidiruv moduli",
-    "crosslang vuzring qidiruv moduli",
-  ];
+  const defaultModules = R.modules;
   const allModules = moduleNames.length > 0 ? Array.from(new Set([...moduleNames, ...defaultModules])) : defaultModules;
-  const modulesText = "Qidirish modullari: " + allModules.slice(0, 22).join(", ") + ".";
+  const modulesText = R.modulesPrefix + allModules.slice(0, 22).join(", ") + ".";
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
   doc.setTextColor(...TEXT);
@@ -430,10 +911,10 @@ export const generateDetailedReport = async (
   //   1) Plagiat tekshiruvi:  PLAGIAT ↔ ORIGINALLIK   (yig'indi 100%)
   //   2) AI tekshiruvi:       AI      ↔ INSON QOLI   (yig'indi 100%)
   const humanPct = Math.max(0, Math.min(100, 100 - data.aiPercent));
-  drawKpi(MX, kpiW, "PLAGIAT", `${plag.toFixed(2)}%`, RED_TEXT);
-  drawKpi(MX + kpiW, kpiW, "ORIGINALLIK", `${orig.toFixed(2)}%`, GREEN);
-  drawKpi(MX + kpiW * 2, kpiW, "AI YOZGAN", `${data.aiPercent.toFixed(2)}%`, ORANGE);
-  drawKpi(MX + kpiW * 3, kpiW, "INSON QOLI", `${humanPct.toFixed(2)}%`, NAVY);
+  drawKpi(MX, kpiW, R.kpiPlagiarism, `${plag.toFixed(2)}%`, RED_TEXT);
+  drawKpi(MX + kpiW, kpiW, R.kpiOriginality, `${orig.toFixed(2)}%`, GREEN);
+  drawKpi(MX + kpiW * 2, kpiW, R.kpiAiWritten, `${data.aiPercent.toFixed(2)}%`, ORANGE);
+  drawKpi(MX + kpiW * 3, kpiW, R.kpiHuman, `${humanPct.toFixed(2)}%`, NAVY);
   y += kpiH + 6;
 
   // ─── SC1 / SC2 KOEFFITSIYENTLAR (StrikePlagiarism uslubi) ───
@@ -451,14 +932,14 @@ export const generateDetailedReport = async (
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7);
     doc.setTextColor(...MUTED);
-    doc.text("O'XSHASHLIK KOEFFITSIYENTI 1 (SC1)", MX + 3, y + 4);
+    doc.text(R.sc1Title, MX + 3, y + 4);
     doc.setFontSize(13);
     doc.setTextColor(...NAVY_DARK);
     doc.text(`${sc1.toFixed(1)}%`, MX + 3, y + 10.5);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(6);
     doc.setTextColor(...MUTED);
-    doc.text("5+ so'zli mos iboralar ulushi", MX + 28, y + 10.5);
+    doc.text(R.sc1Sub, MX + 28, y + 10.5);
     // SC2 quti
     const sc2X = MX + boxW + 4;
     doc.setFillColor(248, 249, 251);
@@ -466,14 +947,14 @@ export const generateDetailedReport = async (
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7);
     doc.setTextColor(...MUTED);
-    doc.text("O'XSHASHLIK KOEFFITSIYENTI 2 (SC2)", sc2X + 3, y + 4);
+    doc.text(R.sc2Title, sc2X + 3, y + 4);
     doc.setFontSize(13);
     doc.setTextColor(...(sc2 >= 5 ? RED_TEXT : NAVY_DARK));
     doc.text(`${sc2.toFixed(1)}%`, sc2X + 3, y + 10.5);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(6);
     doc.setTextColor(...MUTED);
-    doc.text("25+ so'zli aniq ko'chirma", sc2X + 28, y + 10.5);
+    doc.text(R.sc2Sub, sc2X + 28, y + 10.5);
     y += boxH + 6;
   }
 
@@ -484,7 +965,7 @@ export const generateDetailedReport = async (
   // To'q sariq (60-80) — yuqori. Qizil (80+) — juda yuqori.
   {
     const aiPct = Math.max(0, Math.min(100, data.aiPercent));
-    const zone = getAiZone(aiPct);
+    const zone = getAiZone(aiPct, lang);
     const PANEL_H = 38;
     ensureSpace(PANEL_H + 4);
 
@@ -498,13 +979,13 @@ export const generateDetailedReport = async (
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9);
     doc.setTextColor(...NAVY_DARK);
-    doc.text("🤖 AI tahlil — ishonch zonasi", MX + 3, y + 5);
+    doc.text(R.aiPanelTitle, MX + 3, y + 5);
 
     // Ko'rsatkich
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
     doc.setTextColor(...MUTED);
-    doc.text(`Sizning ball: ${aiPct.toFixed(1)}%`, MX + 3, y + 9.5);
+    doc.text(R.yourScore(aiPct), MX + 3, y + 9.5);
 
     // Bar — 5 segment
     const barY = y + 12;
@@ -512,7 +993,7 @@ export const generateDetailedReport = async (
     const barW = CW - 6;
     const barX = MX + 3;
     const segW = barW / 5;
-    AI_ZONES.forEach((z, i) => {
+    zones.forEach((z, i) => {
       doc.setFillColor(...z.color);
       doc.rect(barX + i * segW, barY, segW - 0.5, barH, "F");
       // Segment yorlig'i
@@ -547,7 +1028,7 @@ export const generateDetailedReport = async (
     doc.setFont("helvetica", "italic");
     doc.setFontSize(7);
     doc.setTextColor(...MUTED);
-    doc.text(`Tavsiya: ${zone.action}`, MX + 3, y + barH + 21);
+    doc.text(R.recommendation(zone.action), MX + 3, y + barH + 21);
 
     // Oltin qoida (faqat past zonada)
     if (aiPct < 60) {
@@ -555,7 +1036,7 @@ export const generateDetailedReport = async (
       doc.setFontSize(6.5);
       doc.setTextColor(120, 60, 20);
       doc.text(
-        "⚠ Oltin qoida: 60% dan past ballda hech qachon \"AI yozgan\" deb hukm chiqarib bo'lmaydi.",
+        R.goldenRule,
         MX + 3, y + barH + 25,
       );
     }
@@ -574,12 +1055,12 @@ export const generateDetailedReport = async (
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
     doc.setTextColor(...NAVY_DARK);
-    doc.text(`DETEKTOR SIGNALLARI (${sg.version}) — 4 mustaqil baho`, MX + 4, y + 6);
+    doc.text(R.detectorSignals(sg.version), MX + 4, y + 6);
     const cells: Array<[string, string]> = [
-      ["LLM yaxlit", sg.llmHolistic == null ? "—" : `${sg.llmHolistic}%`],
-      ["Jumla-jumla", sg.perSentence == null ? "—" : `${sg.perSentence}%`],
-      ["Statistik", `${sg.statistical}%`],
-      ["Uslub izchilligi", sg.styleUniformity == null ? "—" : `${sg.styleUniformity}%`],
+      [R.llmHolistic, sg.llmHolistic == null ? "—" : `${sg.llmHolistic}%`],
+      [R.perSentence, sg.perSentence == null ? "—" : `${sg.perSentence}%`],
+      [R.statistical, `${sg.statistical}%`],
+      [R.styleUniformity, sg.styleUniformity == null ? "—" : `${sg.styleUniformity}%`],
     ];
     const cellW = (CW - 8) / 4;
     cells.forEach(([lbl, val], i) => {
@@ -597,10 +1078,10 @@ export const generateDetailedReport = async (
     doc.setFontSize(6.5);
     if (sg.uncertain) {
       doc.setTextColor(180, 80, 20);
-      doc.text(`Signallar kelishmadi (farq ${sg.spread}%) — natija ehtiyotkorlik bilan "Noaniq" tomon tortildi. Qat'iy hukm chiqarilmasin.`, MX + 4, y + 21.5);
+      doc.text(R.signalsDisagree(sg.spread), MX + 4, y + 21.5);
     } else {
       doc.setTextColor(...MUTED);
-      doc.text(`Signallar o'zaro kelishdi (farq ${sg.spread}%) — natija ishonchli.`, MX + 4, y + 21.5);
+      doc.text(R.signalsAgree(sg.spread), MX + 4, y + 21.5);
     }
     y += BOX_H + 6;
   }
@@ -612,7 +1093,7 @@ export const generateDetailedReport = async (
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
     doc.setTextColor(...NAVY_DARK);
-    doc.text(`ENG UZUN KO'CHIRMA FRAGMENT: ${lf.words} so'z`, MX, y);
+    doc.text(R.longestFragmentTitle(lf.words), MX, y);
     y += 4;
     doc.setFont("helvetica", "italic");
     doc.setFontSize(7);
@@ -623,7 +1104,7 @@ export const generateDetailedReport = async (
     doc.setFont("helvetica", "normal");
     doc.setFontSize(6.5);
     doc.setTextColor(...MUTED);
-    doc.text(`Manba: ${String(lf.source).slice(0, 90)}`, MX + 2, y);
+    doc.text(R.sourcePrefix(String(lf.source).slice(0, 90)), MX + 2, y);
     y += 7;
   }
 
@@ -644,15 +1125,15 @@ export const generateDetailedReport = async (
     doc.setTextColor(...(suspicious ? RED_TEXT : TEAL));
     doc.text(
       suspicious
-        ? `MANIPULYATSIYA ANIQLANDI: ${total} ta yashirin belgi topildi!`
-        : "MANIPULYATSIYA TEKSHIRUVI: toza — aldash urinishi topilmadi",
+        ? R.manipDetected(total)
+        : R.manipClean,
       MX + 4, y + 6,
     );
     doc.setFont("helvetica", "normal");
     doc.setFontSize(6.5);
     doc.setTextColor(...MUTED);
     doc.text(
-      `Homoglif (almashtirilgan harf): ${mp.homoglyphs} · Ko'rinmas belgi: ${mp.invisible} · Maxsus bo'shliq: ${mp.fancySpaces}`,
+      R.manipDetail(mp.homoglyphs, mp.invisible, mp.fancySpaces),
       MX + 4, y + 11,
     );
     y += BOX_H + 6;
@@ -662,13 +1143,13 @@ export const generateDetailedReport = async (
   // Foydalanuvchi har zonani aniq biladi degan ishonchsiz, qisqa jadval.
   {
     const ROW_H = 5.4;
-    const TABLE_H = ROW_H * (AI_ZONES.length + 1) + 6;
+    const TABLE_H = ROW_H * (zones.length + 1) + 6;
     ensureSpace(TABLE_H + 4);
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
     doc.setTextColor(...NAVY_DARK);
-    doc.text("AI ball bo'yicha to'liq jadval", MX, y);
+    doc.text(R.aiTableTitle, MX, y);
     y += 4;
 
     // Sarlavha qatori
@@ -677,15 +1158,15 @@ export const generateDetailedReport = async (
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7);
     doc.setTextColor(...NAVY_DARK);
-    doc.text("Ball", MX + 2, y + 3.7);
-    doc.text("Zona", MX + 22, y + 3.7);
-    doc.text("Talqin", MX + 60, y + 3.7);
-    doc.text("Harakat", MX + 130, y + 3.7);
+    doc.text(R.thScore, MX + 2, y + 3.7);
+    doc.text(R.thZone, MX + 22, y + 3.7);
+    doc.text(R.thInterpretation, MX + 60, y + 3.7);
+    doc.text(R.thAction, MX + 130, y + 3.7);
     y += ROW_H;
 
     // Har zona qatorida
-    AI_ZONES.forEach((z) => {
-      const isCurrent = z === getAiZone(Math.max(0, Math.min(100, data.aiPercent)));
+    zones.forEach((z) => {
+      const isCurrent = z === getAiZone(Math.max(0, Math.min(100, data.aiPercent)), lang);
       if (isCurrent) {
         doc.setFillColor(z.color[0], z.color[1], z.color[2]);
         // Yengilroq tonk uchun alfa simulatsiyasi — qo'shimcha oq qo'shamiz
@@ -733,13 +1214,7 @@ export const generateDetailedReport = async (
   doc.line(MX, y, W - MX, y);
   y += 4;
 
-  const defs: Array<[string, string]> = [
-    ["Plagiat", "ochiq manbalar (web, kutubxona, ilmiy maqola) bilan mos kelgan jumlalar ulushi. Plagiat + Originallik = 100%."],
-    ["Originallik", "manbalar bilan mos kelmagan, mustaqil yozilgan jumlalar ulushi. Plagiat tekshiruvining ikkinchi tomoni."],
-    ["AI yozgan", "sun'iy intellekt (ChatGPT, Gemini va h.k.) tomonidan yaratilgan ehtimoli yuqori jumlalar ulushi. ALOHIDA o'lchov — plagiat'ga aralashmaydi."],
-    ["Inson qoli", "AI bo'lmagan jumlalar ulushi. AI + Inson qoli = 100% (AI tekshiruvining ikkinchi tomoni)."],
-    ["Iqtibos", "\"...\" tirnoq ichida yoki [N] havola bilan keltirilgan parchalar. Hisobotda alohida ko'rsatiladi (plagiat'ga qo'shilmaydi)."],
-  ];
+  const defs = R.defs;
   defs.forEach(([k, v]) => {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
@@ -792,9 +1267,9 @@ export const generateDetailedReport = async (
     doc.setFontSize(7.5);
     doc.setTextColor(...NAVY_DARK);
     doc.text("№", MX + 2, y + 5);
-    doc.text("Hisobotdagi ulushi", MX + cN + 2, y + 5);
-    doc.text("Manba", MX + cN + cPct + 2, y + 5);
-    doc.text("Qidirish moduli", MX + cN + cPct + cSrc + 2, y + 5);
+    doc.text(R.thShareInReport, MX + cN + 2, y + 5);
+    doc.text(R.thSource, MX + cN + cPct + 2, y + 5);
+    doc.text(R.thSearchModule, MX + cN + cPct + cSrc + 2, y + 5);
     y += 8;
   };
 
@@ -806,14 +1281,14 @@ export const generateDetailedReport = async (
     doc.setFont("helvetica", "italic");
     doc.setFontSize(9);
     doc.setTextColor(...GREEN);
-    doc.text("Sezilarli matnli moslik topilmadi - matn original deb baholanadi.", W / 2, y + 7.5, { align: "center" });
+    doc.text(R.noMatchFound, W / 2, y + 7.5, { align: "center" });
     y += 14;
   } else {
     reportSources.forEach((s, i) => {
       const titleText = s.title || s.url;
       const titleLines = wrap(titleText, cSrc - 4, 7.5, "bold").slice(0, 2);
       const urlLines = wrap(s.url, cSrc - 4, 6.5).slice(0, 2);
-      const modLines = wrap(s.module || s.source || "Web qidiruv", cMod - 4, 6.8).slice(0, 3);
+      const modLines = wrap(s.module || s.source || R.webSearch, cMod - 4, 6.8).slice(0, 3);
       const rowH = Math.max(11, 4 + titleLines.length * 3 + urlLines.length * 2.6, 4 + modLines.length * 3);
 
       ensureSpace(rowH + 1);
@@ -877,13 +1352,13 @@ export const generateDetailedReport = async (
     doc.setFont("helvetica", "bold");
     doc.setFontSize(13);
     doc.setTextColor(...NAVY_DARK);
-    doc.text("HUJJAT MATNI — BATAFSIL TAHLIL", MX, y + 4);
+    doc.text(R.docTextTitle, MX, y + 4);
     y += 6.5;
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     doc.setTextColor(...MUTED);
     doc.text(
-      "Quyida hujjatingiz to'liq matni keltirilgan. Har bir jumla 4 ta kategoriyaga bo'lingan.",
+      R.docTextIntro,
       MX, y + 4,
     );
     y += 8;
@@ -898,10 +1373,10 @@ export const generateDetailedReport = async (
 
     // 4-tilli legenda (qutilar bilan)
     const legendItems: Array<[string, [number, number, number], [number, number, number]]> = [
-      ["Plagiat (manbadan olingan, [N])", RED_HL, RED_TEXT],
-      ["AI tomonidan yozilgan", YEL_HL, YEL_TEXT],
-      ["Shubxali (parafraza yoki ehtimol AI)", SUS_HL, SUS_TEXT],
-      ["Original matn", [255, 255, 255], TEXT],
+      [R.legendPlag, RED_HL, RED_TEXT],
+      [R.legendAi, YEL_HL, YEL_TEXT],
+      [R.legendSus, SUS_HL, SUS_TEXT],
+      [R.legendOriginal, [255, 255, 255], TEXT],
     ];
     let lx = MX;
     doc.setFontSize(7.5);
@@ -1176,14 +1651,13 @@ export const generateDetailedReport = async (
       doc.setFont("helvetica", "bold");
       doc.setFontSize(14);
       doc.setTextColor(...NAVY_DARK);
-      doc.text("TARJIMA PLAGIATI", MX, y + 5);
+      doc.text(R.translationTitle, MX, y + 5);
       y += 8;
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8);
       doc.setTextColor(...MUTED);
       const introLines = doc.splitTextToSize(
-        "Quyidagi jumlalar boshqa tildagi (rus yoki ingliz) manbadan tarjima qilib olingan ehtimoli yuqori. " +
-        "Oddiy plagiat tekshiruvi bunday ko'chirmani topa olmaydi — cross-language moduli aniqladi.",
+        R.translationIntro,
         CW,
       ) as string[];
       doc.text(introLines, MX, y + 4);
@@ -1202,7 +1676,7 @@ export const generateDetailedReport = async (
         doc.setFontSize(7.5);
         doc.setTextColor(120, 60, 180);
         doc.text(
-          `#${i + 1}  ${tm.match}% moslik  ·  ${tm.targetLang === "ru" ? "rus manbadan" : "ingliz manbadan"}`,
+          `#${i + 1}  ${tm.match}% ${R.matchWord}  ·  ${tm.targetLang === "ru" ? R.fromRu : R.fromEn}`,
           MX + 2, y + 4,
         );
         y += 6;
@@ -1217,13 +1691,13 @@ export const generateDetailedReport = async (
         doc.setFont("helvetica", "normal");
         doc.setFontSize(6.8);
         doc.setTextColor(...MUTED);
-        const trLines = doc.splitTextToSize(sanitize(`Manba tarjimasi: "${tm.translated}"`), CW - 4) as string[];
+        const trLines = doc.splitTextToSize(sanitize(R.sourceTranslation(tm.translated)), CW - 4) as string[];
         doc.text(trLines.slice(0, 2), MX + 2, y);
         y += Math.min(2, trLines.length) * 3 + 1;
         if (tm.source) {
           doc.setTextColor(147, 112, 219);
           doc.setFontSize(6.2);
-          doc.text(sanitize(`Manba: ${tm.source}`).slice(0, 100), MX + 2, y);
+          doc.text(sanitize(R.sourcePrefix(tm.source)).slice(0, 100), MX + 2, y);
           y += 3;
         }
         // Karta ramkasi
@@ -1244,7 +1718,7 @@ export const generateDetailedReport = async (
     doc.setFont("helvetica", "bold");
     doc.setFontSize(14);
     doc.setTextColor(...NAVY_DARK);
-    doc.text("XULOSA — TEKSHIRUV YAKUNI", MX, y + 5);
+    doc.text(R.conclusionTitle, MX, y + 5);
     y += 12;
 
     const totalSent = paragraphs.reduce((s, p) => s + p.sentences.length, 0) || 1;
@@ -1272,7 +1746,7 @@ export const generateDetailedReport = async (
         doc.text(label, MX + 4, y + 7);
         doc.setFont("helvetica", "bold");
         doc.setTextColor(...color);
-        doc.text(`~${estSent(pctVal)} ta jumla`, MX + CW * 0.55, y + 7);
+        doc.text(R.approxSentences(estSent(pctVal)), MX + CW * 0.55, y + 7);
         doc.text(`${pctVal.toFixed(2)}%`, W - MX - 4, y + 7, { align: "right" });
         y += 13;
       }
@@ -1280,22 +1754,20 @@ export const generateDetailedReport = async (
     };
 
     // 1-juftlik: Plagiat tekshiruvi
-    drawPair("PLAGIAT TEKSHIRUVI", [
-      ["Plagiat (manbadan ko'chirma)", plagP, RED_TEXT],
-      ["Originallik (mustaqil yozilgan)", origP, GREEN],
+    drawPair(R.plagCheckTitle, [
+      [R.rowPlag, plagP, RED_TEXT],
+      [R.rowOrig, origP, GREEN],
     ]);
     // 2-juftlik: AI tekshiruvi (alohida)
-    drawPair("AI TEKSHIRUVI (plagiat'dan alohida)", [
-      ["AI tomonidan yozilgan", aiP, YEL_TEXT],
-      ["Inson qoli bilan yozilgan", humanP, NAVY],
+    drawPair(R.aiCheckTitle, [
+      [R.rowAi, aiP, YEL_TEXT],
+      [R.rowHuman, humanP, NAVY],
     ]);
 
     doc.setFontSize(8);
     doc.setTextColor(...MUTED);
     const noteLines = doc.splitTextToSize(
-      `Jami ${totalSent} ta jumla to'liq tahlil qilindi. Har juftlik alohida o'lchov: ` +
-      `Plagiat + Originallik = 100%, AI + Inson qoli = 100%. Bu raqamlar hisobot ` +
-      `muqovasidagi ko'rsatkichlar bilan aynan bir xil.`,
+      R.conclusionNote(totalSent),
       CW,
     ) as string[];
     doc.text(noteLines, MX, y + 2);

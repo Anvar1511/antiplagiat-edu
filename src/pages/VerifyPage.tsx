@@ -20,7 +20,7 @@ interface VerifyResult {
 }
 
 const VerifyPage = () => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { reportId } = useParams<{ reportId: string }>();
   const [loading, setLoading] = useState(true);
   const [result, setResult] = useState<VerifyResult | null>(null);
@@ -169,9 +169,9 @@ const VerifyPage = () => {
                     <div className="bg-muted/30 rounded-lg p-4">
                       <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
                         <FileText className="w-3.5 h-3.5" />
-                        HUJJAT TURI
+                        <span className="uppercase">{t("vrf.docType")}</span>
                       </div>
-                      <p className="font-medium text-sm">{getDocTypeLabel(result.doc_type)}</p>
+                      <p className="font-medium text-sm">{getDocTypeLabel(result.doc_type, lang)}</p>
                     </div>
 
                     <div className="bg-muted/30 rounded-lg p-4">
