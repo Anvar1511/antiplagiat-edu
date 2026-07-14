@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTestMode } from "@/hooks/useTestMode";
 import { useAuth } from "@/contexts/AuthContext";
 import { useI18n } from "@/i18n/I18nProvider";
+import { localizeCheckError } from "@/lib/checkErrorMessages";
 
 const CARD_NUMBER = "5614 6822 0313 4871";
 const CARD_HOLDER = "Mavlonov Oybek";
@@ -98,7 +99,7 @@ const steps = [
 ];
 
 const CheckPage = () => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
@@ -611,8 +612,8 @@ const CheckPage = () => {
         // Sessiya tugagan yoki yaroqsiz — foydalanuvchini qayta kirishga yo'naltiramiz.
         if (serverStatus === 401 || /aniqlanmadi|Avtorizatsiya/i.test(serverMsg)) {
           toast({
-            title: "Sessiya tugagan",
-            description: "Iltimos, qaytadan tizimga kiring.",
+            title: t("chk.sessionExpired"),
+            description: t("chk.reloginPls"),
             variant: "destructive",
           });
           await supabase.auth.signOut().catch(() => {});
@@ -672,11 +673,11 @@ const CheckPage = () => {
       });
     } catch (e) {
       console.error("Check error:", e);
-      const msg = (e as any)?.serverMsg
+      const msg = localizeCheckError((e as any)?.serverMsg, lang)
         || (e instanceof Error ? e.message : "")
-        || "Tekshirishda xatolik yuz berdi. Qayta urinib ko'ring.";
+        || t("chk.checkErrorRetry");
       toast({
-        title: "Xatolik",
+        title: t("chk.errorTitle"),
         description: msg,
         variant: "destructive",
       });
