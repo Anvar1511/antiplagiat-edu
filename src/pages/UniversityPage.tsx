@@ -24,6 +24,7 @@ import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/i18n/I18nProvider";
 
 // Akademik palitra (dataviz validatsiyadan o'tgan)
 const C = {
@@ -100,6 +101,7 @@ const docTypeLabels: Record<string, string> = {
 };
 
 const UniversityPage = () => {
+  const { t } = useI18n();
   const { user } = useAuth();
   const [orgs, setOrgs] = useState<OrgSummary[]>([]);
   const [selectedOrg, setSelectedOrg] = useState<string | null>(null);
@@ -355,37 +357,37 @@ const UniversityPage = () => {
             <div className="mb-4 inline-flex rounded-full bg-primary/10 p-4">
               <Building2 className="h-10 w-10 text-primary" />
             </div>
-            <h1 className="text-2xl font-bold mb-2">Universitet kabineti</h1>
+            <h1 className="text-2xl font-bold mb-2">{t("uni.cabinet")}</h1>
             <p className="text-muted-foreground mb-6">
               Siz hozircha hech qanday universitet kabinetiga biriktirilmagansiz.
               Oliy ta'lim muassasangiz uchun shartnoma tuzish yoki kabinetga qo'shilish
               uchun biz bilan bog'laning.
             </p>
             <div className="rounded-xl border border-border bg-card p-6 text-left mb-6">
-              <h2 className="font-semibold mb-3">Universitetlar uchun nima taklif qilamiz?</h2>
+              <h2 className="font-semibold mb-3">{t("uni.offerTitle")}</h2>
               <ul className="space-y-2 text-sm text-muted-foreground">
-                <li className="flex gap-2"><ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" /> 1 talaba = 3 tekshiruv (2 oraliq + 1 yakuniy)</li>
-                <li className="flex gap-2"><ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" /> Plagiat + AI aniqlash + QR sertifikat — bitta narxda</li>
-                <li className="flex gap-2"><ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" /> Yagona kabinet — barcha tekshiruvlar va analitik hisobot</li>
-                <li className="flex gap-2"><ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" /> Chakana narxdan 50% chegirma (13,500 so'm/tekshiruv)</li>
+                <li className="flex gap-2"><ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" /> {t("uni.o1")}</li>
+                <li className="flex gap-2"><ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" /> {t("uni.o2")}</li>
+                <li className="flex gap-2"><ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" /> {t("uni.o3")}</li>
+                <li className="flex gap-2"><ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" /> {t("uni.o4")}</li>
               </ul>
             </div>
             <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link to="/organization">
                 <Button size="lg" className="gap-2">
-                  Ariza qoldirish
+{t("uni.applyBtn")}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
               <a href="https://t.me/antiplagiat_supportbot" target="_blank" rel="noopener noreferrer">
                 <Button size="lg" variant="outline" className="gap-2">
-                  Telegram orqali bog'lanish
+{t("uni.tgContact")}
                 </Button>
               </a>
             </div>
             <p className="mt-4 text-xs text-muted-foreground">
-              Rasmiy tijorat taklifi (PDF/DOCX) kerakmi?{" "}
-              <Link to="/tijorat-taklifi" className="text-primary hover:underline">Shu yerda tayyorlang</Link>
+{t("uni.needOffer")}{" "}
+              <Link to="/tijorat-taklifi" className="text-primary hover:underline">{t("uni.prepareHere")}</Link>
             </p>
           </div>
         </main>
@@ -400,12 +402,12 @@ const UniversityPage = () => {
   const maxStaff = Math.max(1, ...analytics.byStaff.map((s) => s.count));
 
   const kpis = [
-    { icon: Users, label: "Talabalar", value: dashboard?.student_count ?? 0, tint: "text-slate-600 dark:text-slate-300", bg: "bg-slate-100 dark:bg-white/5" },
-    { icon: FileCheck, label: "Jami kvota", value: dashboard?.check_quota ?? 0, tint: "text-blue-600 dark:text-blue-400", bg: "bg-blue-50 dark:bg-blue-500/10" },
-    { icon: TrendingUp, label: "Ishlatilgan", value: dashboard?.checks_used ?? 0, tint: "text-amber-600 dark:text-amber-400", bg: "bg-amber-50 dark:bg-amber-500/10" },
-    { icon: Clock, label: "Qolgan", value: dashboard?.checks_remaining ?? 0, tint: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-50 dark:bg-emerald-500/10" },
-    { icon: Award, label: "O'rtacha originallik", value: `${analytics.avgOrig}%`, tint: "text-indigo-600 dark:text-indigo-400", bg: "bg-indigo-50 dark:bg-indigo-500/10" },
-    { icon: Sparkles, label: "O'rtacha AI", value: `${analytics.avgAi}%`, tint: "text-violet-600 dark:text-violet-400", bg: "bg-violet-50 dark:bg-violet-500/10" },
+    { icon: Users, label: t("uni.students"), value: dashboard?.student_count ?? 0, tint: "text-slate-600 dark:text-slate-300", bg: "bg-slate-100 dark:bg-white/5" },
+    { icon: FileCheck, label: t("uni.quota"), value: dashboard?.check_quota ?? 0, tint: "text-blue-600 dark:text-blue-400", bg: "bg-blue-50 dark:bg-blue-500/10" },
+    { icon: TrendingUp, label: t("uni.used"), value: dashboard?.checks_used ?? 0, tint: "text-amber-600 dark:text-amber-400", bg: "bg-amber-50 dark:bg-amber-500/10" },
+    { icon: Clock, label: t("uni.remaining"), value: dashboard?.checks_remaining ?? 0, tint: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-50 dark:bg-emerald-500/10" },
+    { icon: Award, label: t("uni.avgOrig"), value: `${analytics.avgOrig}%`, tint: "text-indigo-600 dark:text-indigo-400", bg: "bg-indigo-50 dark:bg-indigo-500/10" },
+    { icon: Sparkles, label: t("uni.avgAi"), value: `${analytics.avgAi}%`, tint: "text-violet-600 dark:text-violet-400", bg: "bg-violet-50 dark:bg-violet-500/10" },
   ];
 
   return (
@@ -425,7 +427,7 @@ const UniversityPage = () => {
                 <h1 className="text-xl font-bold tracking-tight">{dashboard?.name || "Universitet kabineti"}</h1>
                 <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
                   <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${isOrgAdmin ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
-                    <ShieldCheck className="h-3 w-3" />{isOrgAdmin ? "Mas'ul xodim" : "Xodim"}
+                    <ShieldCheck className="h-3 w-3" />{isOrgAdmin ? t("uni.responsible") : t("uni.staff")}
                   </span>
                   <span>· {dashboard?.member_count ?? 0} ta a'zo</span>
                 </div>
@@ -444,7 +446,7 @@ const UniversityPage = () => {
               <Link to="/check">
                 <Button className="gap-2" disabled={dashboard?.checks_remaining === 0 || dashboard?.is_expired}>
                   <FileCheck className="h-4 w-4" />
-                  Yangi tekshiruv
+{t("uni.newCheck")}
                 </Button>
               </Link>
               <Button variant="outline" className="gap-2" onClick={exportCsv} disabled={checks.length === 0}>
@@ -457,7 +459,7 @@ const UniversityPage = () => {
           {dashboard?.is_expired && (
             <div className="mb-6 flex items-center gap-2 rounded-xl border-2 border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
               <AlertCircle className="h-5 w-5 shrink-0" />
-              Shartnoma muddati tugagan ({fmtDate(dashboard.expires_at)}). Yangilash uchun: @antiplagiat_supportbot
+              {t("uni.expired")} ({fmtDate(dashboard.expires_at)}) · @antiplagiat_supportbot
             </div>
           )}
 
@@ -481,9 +483,9 @@ const UniversityPage = () => {
             <div className="mb-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-500/10"><BarChart3 className="h-4 w-4 text-blue-600 dark:text-blue-400" /></div>
-                <p className="text-sm font-semibold">Kvota sarfi</p>
+                <p className="text-sm font-semibold">{t("uni.quotaUsage")}</p>
               </div>
-              <p className="text-xs text-muted-foreground">Muddat: <span className="font-medium text-foreground">{fmtDate(dashboard?.expires_at ?? null)}</span></p>
+              <p className="text-xs text-muted-foreground">{t("uni.term")}: <span className="font-medium text-foreground">{fmtDate(dashboard?.expires_at ?? null)}</span></p>
             </div>
             <div className="flex items-end justify-between gap-2 mb-2">
               <p className="text-sm"><span className="text-2xl font-bold text-amber-600 dark:text-amber-400">{dashboard?.checks_used ?? 0}</span> <span className="text-muted-foreground">/ {dashboard?.check_quota ?? 0} tekshiruv</span></p>
@@ -529,7 +531,7 @@ const UniversityPage = () => {
             <div className="rounded-2xl border border-border bg-card p-5">
               <div className="mb-4 flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 dark:bg-emerald-500/10"><PieChart className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /></div>
-                <p className="text-sm font-semibold">Originallik taqsimoti</p>
+                <p className="text-sm font-semibold">{t("uni.origDist")}</p>
               </div>
               {analytics.distTotal === 0 ? (
                 <p className="py-12 text-center text-sm text-muted-foreground">Hali ma'lumot yo'q</p>
@@ -570,7 +572,7 @@ const UniversityPage = () => {
             <div className="rounded-2xl border border-border bg-card p-5">
               <div className="mb-4 flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 dark:bg-indigo-500/10"><FileText className="h-4 w-4 text-indigo-600 dark:text-indigo-400" /></div>
-                <p className="text-sm font-semibold">Hujjat turlari kesimida</p>
+                <p className="text-sm font-semibold">{t("uni.byDocType")}</p>
               </div>
               {analytics.byType.length === 0 ? (
                 <p className="py-12 text-center text-sm text-muted-foreground">Hali ma'lumot yo'q</p>
@@ -596,7 +598,7 @@ const UniversityPage = () => {
             <div className="rounded-2xl border border-border bg-card p-5">
               <div className="mb-4 flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 dark:bg-sky-500/10"><Users className="h-4 w-4 text-sky-600 dark:text-sky-400" /></div>
-                <p className="text-sm font-semibold">Xodimlar kesimida (top 6)</p>
+                <p className="text-sm font-semibold">{t("uni.byStaff")}</p>
               </div>
               {analytics.byStaff.length === 0 ? (
                 <p className="py-12 text-center text-sm text-muted-foreground">Hali ma'lumot yo'q</p>
@@ -624,29 +626,29 @@ const UniversityPage = () => {
             <div className="mb-6 rounded-2xl border border-border bg-card p-5">
               <div className="mb-3 flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10"><UserPlus className="h-4 w-4 text-primary" /></div>
-                <p className="text-sm font-semibold">Xodim qo'shish</p>
+                <p className="text-sm font-semibold">{t("uni.addStaff")}</p>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                <Input placeholder="Ism (ixtiyoriy)" value={newMemberName} onChange={(e) => setNewMemberName(e.target.value)} className="sm:max-w-[180px]" />
+                <Input placeholder={t("uni.phName")} value={newMemberName} onChange={(e) => setNewMemberName(e.target.value)} className="sm:max-w-[180px]" />
                 <Input placeholder="+998901234567" value={newMemberPhone} onChange={(e) => setNewMemberPhone(e.target.value)} maxLength={13} className="sm:max-w-[170px]" />
-                <Input placeholder="Fakultet/kafedra (ixtiyoriy)" value={newMemberDept} onChange={(e) => setNewMemberDept(e.target.value)} className="sm:max-w-[200px]" />
+                <Input placeholder={t("uni.phDept")} value={newMemberDept} onChange={(e) => setNewMemberDept(e.target.value)} className="sm:max-w-[200px]" />
                 <Button onClick={addMember} disabled={addingMember} className="gap-2">
                   {addingMember ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
-                  Qo'shish
+{t("uni.add")}
                 </Button>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                Xodim avval antiplagiat-edu.uz da shu telefon bilan ro'yxatdan o'tgan bo'lishi kerak.
+{t("uni.addHint")}
               </p>
               {members.length > 0 && (
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full min-w-[640px] text-sm">
                     <thead>
                       <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                        <th className="pb-2 pr-3 font-medium">Xodim</th>
-                        <th className="pb-2 pr-3 font-medium">Bo'lim</th>
-                        <th className="pb-2 pr-3 text-right font-medium">Ishlatdi</th>
-                        <th className="pb-2 pr-3 font-medium">Limit (bo'sh = cheklovsiz)</th>
+                        <th className="pb-2 pr-3 font-medium">{t("uni.colStaff")}</th>
+                        <th className="pb-2 pr-3 font-medium">{t("uni.colDept")}</th>
+                        <th className="pb-2 pr-3 text-right font-medium">{t("uni.colUsed")}</th>
+                        <th className="pb-2 pr-3 font-medium">{t("uni.colLimit")}</th>
                         <th className="pb-2 font-medium"></th>
                       </tr>
                     </thead>
@@ -676,7 +678,7 @@ const UniversityPage = () => {
                                 className="h-8 w-20 text-center text-sm"
                               />
                               <Button size="sm" variant="outline" className="h-8 px-2 text-xs" onClick={() => saveMemberLimit(m)}>
-                                Saqlash
+{t("uni.save")}
                               </Button>
                             </div>
                           </td>
@@ -684,7 +686,7 @@ const UniversityPage = () => {
                             {m.user_id !== user?.id && (
                               <button onClick={() => removeMember(m)}
                                 className="rounded-lg bg-red-500/10 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-500/20 dark:text-red-400">
-                                Chiqarish
+{t("uni.remove")}
                               </button>
                             )}
                           </td>
@@ -705,17 +707,17 @@ const UniversityPage = () => {
                   <GraduationCap className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
                 </div>
                 <p className="text-sm font-semibold">
-                  Ustozlar topshiriqlari <span className="font-normal text-muted-foreground">({orgAssignments.length})</span>
+                  {t("uni.teacherAssignments")} <span className="font-normal text-muted-foreground">({orgAssignments.length})</span>
                 </p>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-sm">
                   <thead>
                     <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                      <th className="pb-2 pr-3 font-medium">Topshiriq</th>
-                      <th className="pb-2 pr-3 font-medium">Ustoz</th>
-                      <th className="pb-2 pr-3 font-medium">Guruh</th>
-                      <th className="pb-2 pr-3 text-right font-medium">Ishlar</th>
+                      <th className="pb-2 pr-3 font-medium">{t("uni.colAssignment")}</th>
+                      <th className="pb-2 pr-3 font-medium">{t("uni.colTeacher")}</th>
+                      <th className="pb-2 pr-3 font-medium">{t("uni.colGroup")}</th>
+                      <th className="pb-2 pr-3 text-right font-medium">{t("uni.colWorks")}</th>
                       <th className="pb-2 pr-3 font-medium">Muddat</th>
                       <th className="pb-2 font-medium">Holat</th>
                     </tr>
@@ -753,11 +755,11 @@ const UniversityPage = () => {
               <div className="flex flex-wrap gap-2">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Qidirish…" className="h-9 w-40 pl-8 text-sm" />
+                  <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("uni.search")} className="h-9 w-40 pl-8 text-sm" />
                 </div>
                 <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}
                   className="h-9 rounded-md border border-border bg-background px-2 text-sm">
-                  <option value="all">Barcha turlar</option>
+                  <option value="all">{t("uni.allTypes")}</option>
                   {Object.entries(docTypeLabels).map(([k, v]) => (<option key={k} value={k}>{v}</option>))}
                 </select>
               </div>
@@ -774,7 +776,7 @@ const UniversityPage = () => {
                     <tr className="border-b border-border text-left text-xs text-muted-foreground">
                       <th className="pb-2 pr-3 font-medium">Fayl</th>
                       <th className="pb-2 pr-3 font-medium">Tur</th>
-                      <th className="pb-2 pr-3 font-medium">Tekshiruvchi</th>
+                      <th className="pb-2 pr-3 font-medium">{t("uni.colChecker")}</th>
                       <th className="pb-2 pr-3 text-right font-medium">Orig.</th>
                       <th className="pb-2 pr-3 text-right font-medium">AI</th>
                       <th className="pb-2 pr-3 font-medium">Sana</th>
@@ -788,14 +790,14 @@ const UniversityPage = () => {
                       return (
                         <tr key={c.id} className="border-b border-border/60 last:border-0 hover:bg-muted/40">
                           <td className="max-w-[180px] truncate py-2.5 pr-3 font-medium">{c.file_name}</td>
-                          <td className="py-2.5 pr-3 text-muted-foreground">{docTypeLabels[c.doc_type] || c.doc_type}</td>
+                          <td className="py-2.5 pr-3 text-muted-foreground">{t(`doc.${c.doc_type}`)}</td>
                           <td className="max-w-[120px] truncate py-2.5 pr-3 text-muted-foreground">{phoneMap[c.user_id] || "xodim"}</td>
                           <td className={`py-2.5 pr-3 text-right font-semibold tabular-nums ${origCls}`}>{orig != null ? `${orig}%` : "—"}</td>
                           <td className="py-2.5 pr-3 text-right tabular-nums text-amber-600 dark:text-amber-400">{c.ai_percent != null ? `${c.ai_percent}%` : "—"}</td>
                           <td className="py-2.5 pr-3 text-xs text-muted-foreground">{new Date(c.created_at).toLocaleDateString("uz")}</td>
                           <td className="py-2.5 text-right">
                             <Link to={`/verify/${c.id}`} className="inline-flex rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/20">
-                              Ko'rish
+                              {t("uni.view")}
                             </Link>
                           </td>
                         </tr>
