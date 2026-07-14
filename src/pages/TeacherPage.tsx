@@ -193,6 +193,26 @@ const TeacherPage = () => {
     }
   };
 
+  // Guruhga tashlash uchun TAYYOR xabar — tarqatish ishqalanishini nolga tushiradi
+  const copyShareMessage = async (a: Assignment) => {
+    const url = `${SITE_ORIGIN}/t/${a.code}`;
+    const deadline = a.deadline
+      ? `\n⏰ Muddat: ${new Date(a.deadline).toLocaleDateString("uz-UZ", { day: "numeric", month: "long" })}`
+      : "";
+    const msg =
+      `📚 «${a.title}» — antiplagiat tekshiruvi\n\n` +
+      `Assalomu alaykum! Ishingizni quyidagi havola orqali yuklang:\n${url}\n\n` +
+      `✅ To'lov shart emas — tekshiruv bepul\n` +
+      `📊 Natijada originallik va AI foizi ko'rsatiladi${deadline}\n\n` +
+      `Havolani bosing → ismingizni yozing → faylni yuklang. Tamom!`;
+    try {
+      await navigator.clipboard.writeText(msg);
+      toast.success("Tayyor xabar nusxalandi — guruhga tashlang");
+    } catch {
+      toast.error("Nusxalab bo'lmadi");
+    }
+  };
+
   const toggleStatus = async (a: Assignment) => {
     const ns = a.status === "active" ? "closed" : "active";
     const { data } = await sb.rpc("set_assignment_status", { _assignment_id: a.id, _status: ns });
@@ -466,6 +486,14 @@ const TeacherPage = () => {
                         >
                           {copiedCode === a.code ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
                           /t/{a.code}
+                        </button>
+                        <button
+                          onClick={() => copyShareMessage(a)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20"
+                          title="Guruhga tashlash uchun tayyor xabarni nusxalash"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          Tayyor xabar
                         </button>
                         <Button size="sm" variant="outline" className="gap-1" onClick={() => exportCsv(a)} disabled={subs.length === 0}>
                           <Download className="h-3.5 w-3.5" /> CSV
