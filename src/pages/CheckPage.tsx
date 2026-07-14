@@ -130,6 +130,7 @@ const CheckPage = () => {
   const [profileLoading, setProfileLoading] = useState(true);
   // Universitet kabineti — foydalanuvchi a'zo bo'lgan tashkilot kvotasi
   const [orgRemaining, setOrgRemaining] = useState<number>(0);
+  const [freeCheckAvailable, setFreeCheckAvailable] = useState<boolean>(false);
   const [orgName, setOrgName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const receiptInputRef = useRef<HTMLInputElement | null>(null);
@@ -202,7 +203,7 @@ const CheckPage = () => {
       setProfileLoading(true);
       const { data } = await supabase
         .from("profiles")
-        .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date, bonus_balance")
+        .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date, bonus_balance, free_check_used")
         .eq("user_id", user.id)
         .maybeSingle();
       let profile: any = data;
@@ -210,7 +211,7 @@ const CheckPage = () => {
         const { data: created } = await supabase
           .from("profiles")
           .insert({ user_id: user.id, phone: user.phone || user.user_metadata?.phone || null })
-          .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date, bonus_balance")
+          .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date, bonus_balance, free_check_used")
           .single();
         profile = created;
       }
@@ -220,6 +221,7 @@ const CheckPage = () => {
       setDailyCheckCount(Number(profile?.daily_check_count ?? 0));
       setDailyCheckDate(profile?.daily_check_date ?? null);
       setBonusBalance(Number((profile as Record<string, unknown>)?.bonus_balance ?? 0));
+      setFreeCheckAvailable(((profile as Record<string, unknown>)?.free_check_used ?? false) === false);
       setProfileLoading(false);
     };
     fetchFreeStatus();
@@ -301,9 +303,11 @@ const CheckPage = () => {
 
   // Universitet a'zosi bo'lib, tashkilot kvotasi qolgan bo'lsa — kvotadan tekshiradi.
   const hasOrgQuota = orgRemaining > 0;
+  // Yangi foydalanuvchiga 1 ta bepul (yengil) tekshiruv
+  const hasFreeCheck = freeCheckAvailable;
   // Admins (testMode), paid credits, active subscribers YOKI universitet kvotasi
   // bo'lganlar to'lovsiz boshlay oladi.
-  const canStartImmediately = testMode || hasPaidCredit || subscriptionAvailable || hasOrgQuota;
+  const canStartImmediately = testMode || hasPaidCredit || subscriptionAvailable || hasOrgQuota || hasFreeCheck;
   const subscriptionLimitBlocked = !testMode && subscriptionActive && dailyRemaining === 0 && !hasPaidCredit && !hasOrgQuota;
 
   const isAcceptedFile = (name: string) =>
@@ -418,7 +422,7 @@ const CheckPage = () => {
         if (user) {
           const { data: prof } = await supabase
             .from("profiles")
-            .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date, bonus_balance")
+            .select("paid_checks, subscription_tier, subscription_expires_at, daily_check_count, daily_check_date, bonus_balance, free_check_used")
             .eq("user_id", user.id)
             .maybeSingle();
           if (prof) {
@@ -467,7 +471,7 @@ const CheckPage = () => {
       // bypassable by calling the function directly. We just do a quick
       // pre-flight UX check and let the server be the source of truth.
       const hasAccess =
-        receiptVerified || testMode || hasPaidCredit || subscriptionAvailable || hasOrgQuota;
+        receiptVerified || testMode || hasPaidCredit || subscriptionAvailable || hasOrgQuota || hasFreeCheck;
       if (!hasAccess) {
         toast({
           title: subscriptionActive ? "Kunlik limit tugagan" : "Tekshiruv mavjud emas",
@@ -661,6 +665,8 @@ const CheckPage = () => {
           aiBlocks: data.aiBlocks,
           manipulation: data.manipulation,
           longestFragment: data.longestFragment,
+          lite: data.lite,
+          liteMaxChars: data.liteMaxChars,
       });
     } catch (e) {
       console.error("Check error:", e);
@@ -931,6 +937,7 @@ const CheckPage = () => {
                     ? (checking ? "Tekshirilmoqda..."
                         : subscriptionAvailable ? `${subscriptionLabel} tarifi bilan tekshirish`
                         : (hasOrgQuota && !hasPaidCredit) ? "Universitet kvotasidan tekshirish"
+                        : (hasFreeCheck && !hasPaidCredit && !hasOrgQuota) ? "Bepul tekshirish (1 marta)"
                         : "Tekshirishni boshlash")
                     : "To'lovga o'tish"}
                   <ArrowRight className="h-4 w-4" />
@@ -938,6 +945,12 @@ const CheckPage = () => {
                 {!testMode && hasOrgQuota && !hasPaidCredit && !subscriptionAvailable && (
                   <p className="mt-3 text-center text-xs text-primary">
                     🏛 {orgName ? `"${orgName}"` : "Universitet"} kvotasidan tekshirasiz · {orgRemaining} ta tekshiruv qoldi
+                  </p>
+                )}
+                {!testMode && hasFreeCheck && !hasPaidCredit && !hasOrgQuota && !subscriptionAvailable && (
+                  <p className="mt-3 text-center text-xs text-emerald-600 dark:text-emerald-400">
+                    🎁 Birinchi tekshiruvingiz <strong>bepul</strong> — natijani darhol ko'rasiz
+                    (dastlabki ~5 sahifa; to'liq hujjat va batafsil hisobot uchun to'lov)
                   </p>
                 )}
                 {!testMode && hasPaidCredit && (

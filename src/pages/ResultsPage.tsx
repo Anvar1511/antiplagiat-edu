@@ -80,6 +80,8 @@ const ResultsPage = () => {
     aiBlocks?: Array<{ excerpt: string; score: number }>;
     manipulation?: { homoglyphs: number; invisible: number; fancySpaces: number; score: number };
     longestFragment?: { words: number; sentence: string; source: string } | null;
+    lite?: boolean;
+    liteMaxChars?: number;
     translationPlagiarism?: {
       hits?: number;
       boost?: number;
@@ -724,6 +726,27 @@ const ResultsPage = () => {
                 </div>
               </div>
             </div>
+
+            {/* Bepul (yengil) tekshiruv — upgrade taklifi */}
+            {state?.lite && (
+              <div className="mb-6 flex flex-col gap-3 rounded-2xl border-2 border-emerald-400/40 bg-emerald-50/60 p-4 dark:border-emerald-500/30 dark:bg-emerald-500/5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-lg">🎁</div>
+                  <div>
+                    <p className="text-sm font-semibold">Bu bepul (yengil) tekshiruv</p>
+                    <p className="text-xs text-muted-foreground">
+                      Faqat dastlabki ~{Math.round((state.liteMaxChars ?? 8000) / 1600)} sahifa tahlil qilindi.
+                      To'liq hujjat, batafsil PDF hisobot va rasmiy sertifikat uchun to'liq tekshiruvni oling.
+                    </p>
+                  </div>
+                </div>
+                <Link to="/check" className="shrink-0">
+                  <Button className="gap-2 bg-emerald-600 hover:bg-emerald-700">
+                    To'liq tekshiruv — 27,000 so'm
+                  </Button>
+                </Link>
+              </div>
+            )}
 
             {/* ══ ASOSIY KO'RSATKICHLAR — progress ringlar ══ */}
             <div className="mb-6 grid gap-4 lg:grid-cols-2">
