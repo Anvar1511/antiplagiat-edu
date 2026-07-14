@@ -8,6 +8,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useI18n } from "@/i18n/I18nProvider";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
@@ -21,6 +22,7 @@ interface LeaderRow {
 }
 
 const InvitePage = () => {
+  const { t } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [refCode, setRefCode] = useState<string>("");
@@ -161,19 +163,19 @@ const InvitePage = () => {
           {/* Stats stripe */}
           <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-4">
             <div className="rounded-xl bg-background/70 p-3 text-center backdrop-blur sm:p-4">
-              <div className="text-xs text-muted-foreground">Balans</div>
+              <div className="text-xs text-muted-foreground">{t("inv.balance")}</div>
               <div className="mt-1 text-lg font-bold text-amber-700 dark:text-amber-400 sm:text-2xl">
                 {bonusBalance.toLocaleString("ru-RU")}
               </div>
               <div className="text-[10px] text-muted-foreground sm:text-xs">so'm</div>
             </div>
             <div className="rounded-xl bg-background/70 p-3 text-center backdrop-blur sm:p-4">
-              <div className="text-xs text-muted-foreground">Taklif qilgan</div>
+              <div className="text-xs text-muted-foreground">{t("inv.invited")}</div>
               <div className="mt-1 text-lg font-bold sm:text-2xl">{stats?.invited ?? 0}</div>
               <div className="text-[10px] text-muted-foreground sm:text-xs">do'st</div>
             </div>
             <div className="rounded-xl bg-background/70 p-3 text-center backdrop-blur sm:p-4">
-              <div className="text-xs text-muted-foreground">To'lov qilgan</div>
+              <div className="text-xs text-muted-foreground">{t("inv.paid")}</div>
               <div className="mt-1 text-lg font-bold text-green-600 sm:text-2xl">{stats?.paid ?? 0}</div>
               <div className="text-[10px] text-muted-foreground sm:text-xs">do'st</div>
             </div>
@@ -184,7 +186,7 @@ const InvitePage = () => {
         <div className="mb-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
           <div className="mb-3 flex items-center gap-2">
             <Share2 className="h-4 w-4 text-primary" />
-            <h2 className="text-base font-semibold">Sizning shaxsiy referal havolangiz</h2>
+            <h2 className="text-base font-semibold">{t("inv.yourLink")}</h2>
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -199,7 +201,7 @@ const InvitePage = () => {
 
           {refCode && (
             <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-              <span>Sizning kodingiz:</span>
+              <span>{t("inv.yourCode")}</span>
               <code className="rounded bg-muted px-2 py-0.5 font-mono font-bold text-foreground">
                 {refCode}
               </code>
@@ -212,7 +214,7 @@ const InvitePage = () => {
         <div className="mb-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
           <div className="mb-3 flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-amber-500" />
-            <h2 className="text-base font-semibold">Tayyor taklif matni</h2>
+            <h2 className="text-base font-semibold">{t("inv.readyMsg")}</h2>
           </div>
 
           <div className="relative">
@@ -268,14 +270,14 @@ const InvitePage = () => {
         <div className="mb-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
           <div className="mb-4 flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-primary" />
-            <h2 className="text-base font-semibold">Qanday ishlaydi</h2>
+            <h2 className="text-base font-semibold">{t("inv.howWorks")}</h2>
           </div>
 
           <ol className="space-y-3">
             <li className="flex gap-3">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">1</span>
               <div>
-                <div className="font-medium">Havolani ulashing</div>
+                <div className="font-medium">{t("inv.step1")}</div>
                 <div className="text-sm text-muted-foreground">
                   Yuqoridagi havolani do'stingizga Telegram, WhatsApp yoki SMS orqali yuboring.
                 </div>
@@ -284,7 +286,7 @@ const InvitePage = () => {
             <li className="flex gap-3">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">2</span>
               <div>
-                <div className="font-medium">Do'stingiz ro'yxatdan o'tadi</div>
+                <div className="font-medium">{t("inv.step2")}</div>
                 <div className="text-sm text-muted-foreground">
                   Sizning havolangiz orqali kirgan har bir foydalanuvchi avtomatik ravishda sizning ro'yxatingizda saqlanadi.
                 </div>
@@ -293,7 +295,7 @@ const InvitePage = () => {
             <li className="flex gap-3">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-green-500/10 text-sm font-bold text-green-700 dark:text-green-400">3</span>
               <div>
-                <div className="font-medium">U birinchi to'lovini qiladi — sizga +5,000 so'm</div>
+                <div className="font-medium">{t("inv.step3")}</div>
                 <div className="text-sm text-muted-foreground">
                   Do'stingiz birinchi marta Payme yoki karta orqali to'lov qilganda, sizga <strong>5,000 so'm</strong> bonus
                   avtomatik tushadi. Cheklov yo'q — qancha ko'p taklif qilsangiz, shuncha ko'p topasiz.
@@ -303,7 +305,7 @@ const InvitePage = () => {
             <li className="flex gap-3">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-sm font-bold text-amber-700 dark:text-amber-400">4</span>
               <div>
-                <div className="font-medium">Bonusni sarflang</div>
+                <div className="font-medium">{t("inv.step4")}</div>
                 <div className="text-sm text-muted-foreground">
                   Bonusni tekshiruvlar uchun sarflashingiz mumkin (27,000 so'm — 1 tekshiruv).
                 </div>
@@ -333,7 +335,7 @@ const InvitePage = () => {
           <div className="mb-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
             <div className="mb-3 flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-amber-500" />
-              <h2 className="text-base font-semibold">Eng ko'p taklif qilganlar (TOP 10)</h2>
+              <h2 className="text-base font-semibold">{t("inv.topReferrers")}</h2>
             </div>
             <div className="space-y-1.5">
               {leaderboard.map((r, i) => {
@@ -376,28 +378,28 @@ const InvitePage = () => {
 
         {/* FAQ */}
         <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
-          <h2 className="mb-3 text-base font-semibold">Tez-tez beriladigan savollar</h2>
+          <h2 className="mb-3 text-base font-semibold">{t("inv.faq")}</h2>
           <div className="space-y-3 text-sm">
             <div>
-              <div className="font-medium">Bonus qachon tushadi?</div>
+              <div className="font-medium">{t("inv.q1")}</div>
               <p className="text-muted-foreground">
                 Do'stingiz birinchi to'lovini qilgan zahoti — bir necha soniya ichida.
               </p>
             </div>
             <div>
-              <div className="font-medium">Bir necha do'stni taklif qila olamanmi?</div>
+              <div className="font-medium">{t("inv.q2")}</div>
               <p className="text-muted-foreground">
                 Ha, cheklov yo'q. Har bir to'lov qilgan do'st uchun 5,000 so'm topasiz.
               </p>
             </div>
             <div>
-              <div className="font-medium">Bonus muddati bormi?</div>
+              <div className="font-medium">{t("inv.q3")}</div>
               <p className="text-muted-foreground">
                 Yo'q, bonusingiz balansda qoladi va istalgan vaqtda sarflashingiz mumkin.
               </p>
             </div>
             <div>
-              <div className="font-medium">Pulga aylantira olamanmi?</div>
+              <div className="font-medium">{t("inv.q4")}</div>
               <p className="text-muted-foreground">
                 Bonus faqat platforma tekshiruvlari uchun ishlatiladi.
                 Naqd pulga aylantirilmaydi.

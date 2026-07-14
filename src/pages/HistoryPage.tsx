@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { generateCertificate, getDocTypeLabel, extractTopicFromFileName } from "@/lib/generateCertificate";
+import { useI18n } from "@/i18n/I18nProvider";
 
 interface CheckRecord {
   id: string;
@@ -60,6 +61,7 @@ const langLabels: Record<string, string> = {
 };
 
 const HistoryPage = () => {
+  const { t } = useI18n();
   const { user } = useAuth();
   const { isAdmin } = useIsAdmin();
   const [searchParams] = useSearchParams();
@@ -423,7 +425,7 @@ const HistoryPage = () => {
           </h1>
 
           {loading ? (
-            <div className="py-16 text-center text-muted-foreground">Yuklanmoqda...</div>
+            <div className="py-16 text-center text-muted-foreground">{t("hist.loading")}</div>
           ) : (
             <>
               {/* Profil sarlavhasi */}
@@ -453,9 +455,9 @@ const HistoryPage = () => {
               {/* Statistika grid */}
               <div className="mb-6 grid grid-cols-3 gap-3 sm:grid-cols-3">
                 {[
-                  { label: "Tekshiruvlar", value: stats.totalChecks, icon: FileText, color: "text-sky-600" },
-                  { label: "O'rtacha originallik", value: `${stats.avgOrig}%`, icon: TrendingUp, color: "text-emerald-600" },
-                  { label: "O'rtacha AI", value: `${stats.avgAi}%`, icon: Bot, color: "text-rose-600" },
+                  { label: t("hist.statChecks"), value: stats.totalChecks, icon: FileText, color: "text-sky-600" },
+                  { label: t("hist.statAvgOrig"), value: `${stats.avgOrig}%`, icon: TrendingUp, color: "text-emerald-600" },
+                  { label: t("hist.statAvgAi"), value: `${stats.avgAi}%`, icon: Bot, color: "text-rose-600" },
                 ].map((s) => (
                   <div key={s.label} className="rounded-xl border border-border bg-card p-3 text-center">
                     <s.icon className={`mx-auto mb-1 h-4 w-4 ${s.color}`} />
@@ -679,16 +681,16 @@ const HistoryPage = () => {
                 visibleChecks.length === 0 ? (
                   <div className="rounded-xl border border-border p-12 text-center">
                     <Clock className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
-                    <p className="mb-1 font-medium">Hali tekshiruvlar yo'q</p>
+                    <p className="mb-1 font-medium">{t("hist.noChecks")}</p>
                     <p className="mb-5 text-sm text-muted-foreground">
-                      Birinchi ishingizni tekshiring — natija, sertifikat va hisobot shu yerda saqlanadi.
+{t("hist.noChecksSub")}
                     </p>
                     <Link
                       to="/check"
                       className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90"
                     >
                       <FileText className="h-4 w-4" />
-                      Birinchi tekshiruvni boshlash
+{t("hist.firstCheck")}
                     </Link>
                   </div>
                 ) : (
@@ -733,8 +735,8 @@ const HistoryPage = () => {
                               ? "Belgilangan to'liq hisobot — PDF"
                               : "Bu eski tekshiruv uchun saqlangan hisobot yo'q"}
                           >
-                            <Download className="h-3.5 w-3.5" />
-                            Hisobot
+<Download className="h-3.5 w-3.5" />
+                            {t("hist.report")}
                           </button>
                           <button
                             onClick={() => openCertDialog(c)}
@@ -746,14 +748,14 @@ const HistoryPage = () => {
                             title={c.certificate_url ? "Tayyor sertifikatni yuklab olish" : "Bu tekshiruv bo'yicha sertifikat olish"}
                           >
                             <Award className="h-3.5 w-3.5" />
-                            {c.certificate_url ? "Yuklab olish" : "Sertifikat olish"}
+                            {c.certificate_url ? t("hist.download") : t("hist.getCert")}
                           </button>
                           <Link
                             to={`/verify/${c.id}`}
                             className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90"
                           >
-                            <Eye className="h-3.5 w-3.5" />
-                            Ko'rish
+<Eye className="h-3.5 w-3.5" />
+                            {t("hist.view")}
                           </Link>
                           <button
                             onClick={() => handleDeleteCheck(c)}
@@ -794,7 +796,7 @@ const HistoryPage = () => {
           </DialogHeader>
           <div className="space-y-3">
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Muallif ismi va familiyasi</label>
+              <label className="text-sm font-medium mb-1.5 block">{t("hist.certAuthor")}</label>
               <Input
                 placeholder="Masalan: Anvarjon Karimov"
                 value={certAuthor}
@@ -802,7 +804,7 @@ const HistoryPage = () => {
               />
             </div>
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Ish mavzusi</label>
+              <label className="text-sm font-medium mb-1.5 block">{t("hist.certTopic")}</label>
               <Input
                 placeholder="Masalan: Iqtisodiyot nazariyasi asoslari"
                 value={certTopic}
