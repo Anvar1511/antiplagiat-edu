@@ -1247,7 +1247,7 @@ const CitationGuide = ({ matched }: CitationGuideProps) => {
       <div className="space-y-2">
         {items.map((m, i) => {
           const open = openIdx === i;
-          const shortTitle = (m.sourceTitle || "Manba").slice(0, 60);
+          const shortTitle = (m.sourceTitle || t("res.sourceWord")).slice(0, 60);
           const apaExample = `"${m.sentence.trim().slice(0, 80)}${m.sentence.trim().length > 80 ? "…" : ""}" (${shortTitle}, ${year})`;
           const gostExample = `${shortTitle} [${i + 1}]`;
           return (

@@ -4,6 +4,7 @@ import { getDocTypeLabel } from "./generateCertificate";
 import { formatDate, sanitize, annotateDocument, detectAISentences, headingLevel } from "./detailedReportUtils";
 import logoImg from "@/assets/antiplag-logo.png";
 import { useUnicodeFonts } from "./pdfFonts";
+import { localizeModuleName } from "./moduleNames";
 import type { Lang } from "@/i18n/translations";
 
 export interface DetailedReportData {
@@ -855,7 +856,7 @@ export const generateDetailedReport = async (
   // Modules list (long paragraph)
   const moduleNames = Array.from(
     new Set(
-      reportSources.map((s) => s.module || s.source || R.webSearch).filter(Boolean)
+      reportSources.map((s) => localizeModuleName(s.module || s.source || "", lang) || R.webSearch).filter(Boolean)
     )
   );
   const defaultModules = R.modules;
@@ -1288,7 +1289,7 @@ export const generateDetailedReport = async (
       const titleText = s.title || s.url;
       const titleLines = wrap(titleText, cSrc - 4, 7.5, "bold").slice(0, 2);
       const urlLines = wrap(s.url, cSrc - 4, 6.5).slice(0, 2);
-      const modLines = wrap(s.module || s.source || R.webSearch, cMod - 4, 6.8).slice(0, 3);
+      const modLines = wrap(localizeModuleName(s.module || s.source || "", lang) || R.webSearch, cMod - 4, 6.8).slice(0, 3);
       const rowH = Math.max(11, 4 + titleLines.length * 3 + urlLines.length * 2.6, 4 + modLines.length * 3);
 
       ensureSpace(rowH + 1);
