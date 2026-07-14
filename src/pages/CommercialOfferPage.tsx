@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { useI18n } from "@/i18n/I18nProvider";
 import {
   downloadBlob,
   generateOfferDOCX,
@@ -24,6 +25,7 @@ const fmtSum = (n: number) =>
   new Intl.NumberFormat("uz-UZ").format(Math.round(n)).replace(/,/g, " ");
 
 const CommercialOfferPage = () => {
+  const { t } = useI18n();
   const { session, loading: authLoading } = useAuth();
   const navigate = useNavigate();
 
@@ -49,10 +51,10 @@ const CommercialOfferPage = () => {
   }, [form.students_count, form.checks_per_student]);
 
   const validate = () => {
-    if (!form.university_name.trim()) return "Universitet nomini kiriting";
-    if (!form.contact_person.trim()) return "Mas'ul shaxs ismini kiriting";
+    if (!form.university_name.trim()) return t("coff.errUni");
+    if (!form.contact_person.trim()) return t("coff.errPerson");
     if (form.students_count < 1 || form.students_count > 10000)
-      return "Talabalar soni 1-10000 oralig'ida bo'lishi kerak";
+      return t("coff.errStudents");
     return null;
   };
 
@@ -150,7 +152,7 @@ const CommercialOfferPage = () => {
     try {
       // taklif raqami olamiz
       const { data: numData, error: numErr } = await supabase.rpc("next_offer_number");
-      if (numErr || !numData) throw numErr || new Error("Raqam yaratib bo'lmadi");
+      if (numErr || !numData) throw numErr || new Error(t("coff.errNum"));
       const offerNumber = String(numData);
 
       const input = buildInput(offerNumber);
@@ -169,10 +171,10 @@ const CommercialOfferPage = () => {
       }
       downloadBlob(blob, filename);
       await persistAndNotify(offerNumber, { blob, filename, mimeType });
-      toast.success("Tayyor! Fayl yuklab olindi.");
+      toast.success(t("coff.ok"));
     } catch (e: any) {
       console.error(e);
-      toast.error(e?.message || "Xatolik yuz berdi");
+      toast.error(e?.message || t("coff.errGeneric"));
     } finally {
       setBusy(null);
     }
@@ -184,12 +186,12 @@ const CommercialOfferPage = () => {
       <Navbar />
       <main className="container max-w-xl flex-1 py-16 text-center">
         <GraduationCap className="mx-auto h-12 w-12 text-primary" />
-        <h1 className="mt-4 text-2xl font-bold">Tijorat taklifini yaratish</h1>
+        <h1 className="mt-4 text-2xl font-bold">{t("coff.loginTitle")}</h1>
         <p className="mt-2 text-muted-foreground">
-          Taklif tayyorlash uchun tizimga kiring.
+          {t("coff.loginDesc")}
         </p>
         <Button className="mt-6" onClick={() => navigate("/login?next=/tijorat-taklifi")}>
-          Kirish
+          {t("coff.login")}
         </Button>
       </main>
       <Footer />
@@ -205,7 +207,7 @@ const CommercialOfferPage = () => {
         to="/"
         className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4" /> Bosh sahifaga qaytish
+        <ArrowLeft className="h-4 w-4" /> {t("coff.back")}
       </Link>
 
       <motion.div
@@ -218,12 +220,9 @@ const CommercialOfferPage = () => {
             <GraduationCap className="h-6 w-6 text-primary" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold">Universitetlar uchun tijorat taklifi</h1>
+            <h1 className="text-2xl font-bold">{t("coff.title")}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Universitet ma'lumotlarini kiriting, talabalar sonini tanlang — tizim
-              avtomatik ravishda rasmiy tijorat taklifini <b>PDF</b> va <b>Word</b> ko'rinishida
-              tayyorlab beradi. 1 ta tekshiruv narxi shartnoma bo'yicha{" "}
-              <b>13&nbsp;500 so'm</b> (bozor narxidan 50% arzon).
+              {t("coff.subtitle")}
             </p>
           </div>
         </div>
@@ -232,29 +231,29 @@ const CommercialOfferPage = () => {
           {/* FORM */}
           <div className="space-y-4">
             <div>
-              <Label htmlFor="uni">Universitet / muassasa nomi *</Label>
+              <Label htmlFor="uni">{t("coff.uniName")}</Label>
               <Input
                 id="uni"
-                placeholder="Masalan: Termiz Davlat Universiteti"
+                placeholder={t("coff.uniNamePh")}
                 value={form.university_name}
                 onChange={(e) => update("university_name", e.target.value)}
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Label htmlFor="person">Mas'ul shaxs *</Label>
+                <Label htmlFor="person">{t("coff.person")}</Label>
                 <Input
                   id="person"
-                  placeholder="Ism Familiya"
+                  placeholder={t("coff.personPh")}
                   value={form.contact_person}
                   onChange={(e) => update("contact_person", e.target.value)}
                 />
               </div>
               <div>
-                <Label htmlFor="position">Lavozim</Label>
+                <Label htmlFor="position">{t("coff.position")}</Label>
                 <Input
                   id="position"
-                  placeholder="Prorektor, dekan, ..."
+                  placeholder={t("coff.positionPh")}
                   value={form.contact_position}
                   onChange={(e) => update("contact_position", e.target.value)}
                 />
@@ -262,7 +261,7 @@ const CommercialOfferPage = () => {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Label htmlFor="phone">Telefon</Label>
+                <Label htmlFor="phone">{t("coff.phone")}</Label>
                 <Input
                   id="phone"
                   placeholder="+998 90 123 45 67"
@@ -271,7 +270,7 @@ const CommercialOfferPage = () => {
                 />
               </div>
               <div>
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">{t("coff.email")}</Label>
                 <Input
                   id="email"
                   placeholder="info@example.uz"
@@ -283,7 +282,7 @@ const CommercialOfferPage = () => {
 
             <div className="rounded-xl border border-border p-4">
               <div className="mb-2 flex items-center justify-between">
-                <Label>Talabalar soni</Label>
+                <Label>{t("coff.students")}</Label>
                 <Input
                   type="number"
                   min={1}
@@ -306,15 +305,15 @@ const CommercialOfferPage = () => {
                 onValueChange={(v) => update("students_count", v[0])}
               />
               <p className="mt-1 text-xs text-muted-foreground">
-                1–2000 slider bilan, yoki 10 000 gacha qo'lda kiriting.
+                {t("coff.studentsHint")}
               </p>
             </div>
 
             <div className="rounded-xl border border-border p-4">
               <div className="mb-2 flex items-center justify-between">
-                <Label>Har talabaga tekshiruvlar</Label>
+                <Label>{t("coff.checksPer")}</Label>
                 <span className="text-sm font-semibold">
-                  {form.checks_per_student} ta
+                  {form.checks_per_student} {t("coff.pieces")}
                 </span>
               </div>
               <Slider
@@ -325,7 +324,7 @@ const CommercialOfferPage = () => {
                 onValueChange={(v) => update("checks_per_student", v[0])}
               />
               <p className="mt-1 text-xs text-muted-foreground">
-                Odatda: 2 oraliq + 1 yakuniy = 3 ta.
+                {t("coff.checksHint")}
               </p>
             </div>
           </div>
@@ -334,31 +333,31 @@ const CommercialOfferPage = () => {
           <div className="space-y-4">
             <div className="rounded-xl border border-primary/30 bg-primary/5 p-5">
               <div className="text-xs uppercase tracking-wide text-primary">
-                YILLIK SHARTNOMA NARXI
+                {t("coff.yearPrice")}
               </div>
               <div className="mt-2 text-3xl font-bold">
-                {fmtSum(totals.total)} <span className="text-base font-medium">so'm</span>
+                {fmtSum(totals.total)} <span className="text-base font-medium">{t("coff.som")}</span>
               </div>
               <div className="mt-3 space-y-1 text-sm text-muted-foreground">
                 <div className="flex justify-between">
-                  <span>Jami tekshiruvlar</span>
+                  <span>{t("coff.totalChecks")}</span>
                   <span className="font-medium text-foreground">
-                    {fmtSum(totals.totalChecks)} ta
+                    {fmtSum(totals.totalChecks)} {t("coff.pieces")}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span>1 ta tekshiruv</span>
+                  <span>{t("coff.oneCheck")}</span>
                   <span className="font-medium text-foreground">
-                    {fmtSum(PRICE_PER_CHECK)} so'm
+                    {fmtSum(PRICE_PER_CHECK)} {t("coff.som")}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Chakana narx</span>
-                  <span className="line-through">{fmtSum(totals.retail)} so'm</span>
+                  <span>{t("coff.retail")}</span>
+                  <span className="line-through">{fmtSum(totals.retail)} {t("coff.som")}</span>
                 </div>
                 <div className="flex justify-between text-destructive">
-                  <span>Tejov (50%)</span>
-                  <span className="font-semibold">{fmtSum(totals.saving)} so'm</span>
+                  <span>{t("coff.saving")}</span>
+                  <span className="font-semibold">{fmtSum(totals.saving)} {t("coff.som")}</span>
                 </div>
               </div>
             </div>
@@ -374,7 +373,7 @@ const CommercialOfferPage = () => {
               ) : (
                 <FileDown className="mr-2 h-4 w-4" />
               )}
-              PDF taklif yuklab olish
+              {t("coff.pdfBtn")}
             </Button>
             <Button
               size="lg"
@@ -388,12 +387,11 @@ const CommercialOfferPage = () => {
               ) : (
                 <FileText className="mr-2 h-4 w-4" />
               )}
-              Word (.docx) yuklab olish
+              {t("coff.docxBtn")}
             </Button>
 
             <p className="text-center text-xs text-muted-foreground">
-              Har bir taklif noyob raqam bilan tayyorlanadi va administratorlar
-              panelida saqlanadi.
+              {t("coff.footNote")}
             </p>
           </div>
         </div>
