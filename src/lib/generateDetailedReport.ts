@@ -69,6 +69,10 @@ export interface DetailedReportData {
   // 17 ta qattiq kodlangan nom chizilardi (eLIBRARY.RU, IPS Adliyat, IEEE...)
   // va ular so'raladigan bazalar bilan umuman mos kelmasdi.
   databasesUsed?: string[];
+  // DVG-08 / XTO-04: hujjat qisqartirilganmi. Avval "to'liqlik" faqat
+  // TAHLIL QILINGAN matn uzunligiga qarab aniqlanardi, shuning uchun
+  // 8000 belgilik bepul tekshiruv ham "TO'LIQ (100%)" deb chiqardi.
+  truncation?: { applied: boolean; submittedChars: number; analyzedChars: number; coveragePct: number; reason: string };
   // Hisobot 2.0: eng uzun ko'chirma fragment
   longestFragment?: { words: number; sentence: string; source: string } | null;
 }
@@ -762,9 +766,16 @@ export const generateDetailedReport = async (
 
   let ly = y + 6;
   const charCount = data.analyzedText?.length || 0;
-  // 200,000 belgidan oshmasa "TO'LIQ" deb belgilaymiz, oshsa "QISQARTIRILGAN"
-  const isFull = charCount > 0 && charCount < 200000;
-  const completenessLabel = isFull ? R.completeFull : (charCount >= 200000 ? R.completeTruncated : "—");
+  // DVG-08 / XTO-04: to'liqlik endi HAQIQIY qisqartirish ma'lumotidan
+  // olinadi. Server truncation bermasa (eski tekshiruvlar), avvalgi
+  // taxminiy qoidaga qaytamiz.
+  const trunc = data.truncation;
+  const truncApplied = trunc ? trunc.applied : charCount >= 200000;
+  const completenessLabel = charCount === 0
+    ? "—"
+    : truncApplied
+      ? `${R.completeTruncated}${trunc ? ` — ${trunc.coveragePct}%` : ""}`
+      : R.completeFull;
   const docInfo: Array<[string, string]> = [
     [R.docNumber, data.reportId],
     [R.uploadDate, formatDate(data.date)],

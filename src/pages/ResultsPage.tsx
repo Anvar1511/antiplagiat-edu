@@ -85,6 +85,8 @@ const ResultsPage = () => {
     longestFragment?: { words: number; sentence: string; source: string } | null;
     lite?: boolean;
     liteMaxChars?: number;
+    // DVG-08: hujjat qisqartirilganmi va necha foizi tahlil qilindi
+    truncation?: { applied: boolean; submittedChars: number; analyzedChars: number; coveragePct: number; reason: string };
     translationPlagiarism?: {
       hits?: number;
       boost?: number;
@@ -224,6 +226,7 @@ const ResultsPage = () => {
         manipulation: state?.manipulation,
         longestFragment: state?.longestFragment,
         databasesUsed,   // DVG-02: hisobotda HAQIQIY modullar ko'rsatiladi
+        truncation: state?.truncation,   // DVG-08: to'liqlik haqiqiy ma'lumotdan
         lang,
         }, { skipDownload: true });
 
@@ -494,6 +497,7 @@ const ResultsPage = () => {
         manipulation: state?.manipulation,
         longestFragment: state?.longestFragment,
         databasesUsed,   // DVG-02: hisobotda HAQIQIY modullar ko'rsatiladi
+        truncation: state?.truncation,   // DVG-08: to'liqlik haqiqiy ma'lumotdan
         lang,
       }, { skipDownload: true });
 
@@ -721,6 +725,25 @@ const ResultsPage = () => {
                 </div>
               </div>
             </div>
+
+            {/* DVG-08: hujjat qisqartirilgan bo'lsa — ochiq ogohlantirish.
+                Avval bu jim amalga oshirilardi va foiz butun hujjat bahosi
+                sifatida taqdim etilardi. */}
+            {state?.truncation?.applied && state.truncation.reason !== "free" && (
+              <div className="mb-6 flex items-start gap-3 rounded-2xl border-2 border-amber-400/50 bg-amber-50/70 p-4 dark:border-amber-500/40 dark:bg-amber-500/10">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <div>
+                  <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                    {t("res.truncTitle")} — {state.truncation.coveragePct}%
+                  </p>
+                  <p className="mt-0.5 text-xs text-amber-900/80 dark:text-amber-200/80">
+                    {t("res.truncDesc")} (
+                    {state.truncation.analyzedChars.toLocaleString()} /{" "}
+                    {state.truncation.submittedChars.toLocaleString()})
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Bepul (yengil) tekshiruv — upgrade taklifi */}
             {state?.lite && (
