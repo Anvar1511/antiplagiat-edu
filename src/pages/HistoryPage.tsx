@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { generateCertificate, extractTopicFromFileName } from "@/lib/generateCertificate";
+import { signOwnDocument } from "@/lib/documentUrls";
 import { useI18n } from "@/i18n/I18nProvider";
 
 interface CheckRecord {
@@ -125,8 +126,8 @@ const HistoryPage = () => {
   const downloadExistingCert = async (c: CheckRecord) => {
     if (!c.certificate_url) return;
     try {
-      const { data } = supabase.storage.from("certificates").getPublicUrl(c.certificate_url);
-      const url = data.publicUrl;
+      const url = await signOwnDocument(c.certificate_url);
+      if (!url) throw new Error("no-url");
       const resp = await fetch(url);
       const blob = await resp.blob();
       const blobUrl = URL.createObjectURL(blob);
@@ -215,19 +216,17 @@ const HistoryPage = () => {
   };
 
   const downloadReport = async (c: CheckRecord) => {
-    // report_url storage path'ni saqlaydi; uni public URL ga aylantirib yuklab beramiz
+    // report_url storage path'ni saqlaydi; bucket yopiq bo'lgani uchun
+    // egasi imzolangan havola oladi (RLS faqat o'z papkasiga ruxsat beradi).
     const path = c.report_url ?? `${user?.id}/${c.id}-report.pdf`;
     try {
-      const { data: pub } = supabase.storage.from("certificates").getPublicUrl(path);
-      if (!pub?.publicUrl) throw new Error("URL topilmadi");
-      // HEAD bilan tekshiramiz — fayl mavjudligini bilish uchun
-      const head = await fetch(pub.publicUrl, { method: "HEAD" });
-      if (!head.ok) {
+      const signedUrl = await signOwnDocument(path);
+      if (!signedUrl) {
         toast.error("Bu tekshiruv uchun batafsil hisobot saqlanmagan. Iltimos, ushbu hujjatni qaytadan tekshiring.");
         return;
       }
       const a = document.createElement("a");
-      a.href = pub.publicUrl;
+      a.href = signedUrl;
       a.download = `hisobot-${c.id}.pdf`;
       a.target = "_blank";
       a.rel = "noopener";

@@ -7,6 +7,7 @@ import ScoreRing from "@/components/ScoreRing";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { generateCertificate, getDocTypeLabel, extractTopicFromFileName } from "@/lib/generateCertificate";
+import { signOwnDocument } from "@/lib/documentUrls";
 import { generateDetailedReport } from "@/lib/generateDetailedReport";
 import { generateShareImage } from "@/lib/generateShareImage";
 import { annotateDocument, detectAISentences } from "@/lib/detailedReportUtils";
@@ -187,8 +188,10 @@ const ResultsPage = () => {
           .eq("id", state.historyId!)
           .maybeSingle();
         if (row?.report_url) {
-          const { data: pub } = supabase.storage.from("certificates").getPublicUrl(row.report_url);
-          if (pub?.publicUrl) setReportSavedUrl(pub.publicUrl);
+          // Faqat "saqlangan" bayrog'i sifatida ishlatiladi (havola sifatida emas),
+          // shuning uchun yo'lning o'zini saqlaymiz — imzolangan havola muddati
+          // tugab qolishi muammosi yo'q.
+          setReportSavedUrl(row.report_url);
           return; // allaqachon saqlangan
         }
 
@@ -241,8 +244,7 @@ const ResultsPage = () => {
             ...(state?.authorName ? { author_name: state.authorName } : {}),
           })
           .eq("id", state.historyId!);
-        const { data: pub } = supabase.storage.from("certificates").getPublicUrl(reportPath);
-        if (pub?.publicUrl) setReportSavedUrl(pub.publicUrl);
+        setReportSavedUrl(reportPath);
       } catch (e) {
         console.warn("Auto-save report failed (non-fatal):", e);
       }
@@ -290,8 +292,9 @@ const ResultsPage = () => {
           .eq("id", id)
           .maybeSingle();
         if (existing?.certificate_url) {
-          const { data: pub } = supabase.storage.from("certificates").getPublicUrl(existing.certificate_url);
-          const resp = await fetch(pub.publicUrl);
+          const signedUrl = await signOwnDocument(existing.certificate_url);
+          if (!signedUrl) throw new Error("Sertifikat faylini ochib bo'lmadi");
+          const resp = await fetch(signedUrl);
           const blob = await resp.blob();
           const blobUrl = URL.createObjectURL(blob);
           const a = document.createElement("a");
@@ -524,8 +527,7 @@ const ResultsPage = () => {
             .from("check_history")
             .update({ report_url: reportPath })
             .eq("id", reportId);
-          const { data: pub } = supabase.storage.from("certificates").getPublicUrl(reportPath);
-          if (pub?.publicUrl) setReportSavedUrl(pub.publicUrl);
+          setReportSavedUrl(reportPath);
         }
       }
 

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { getDocTypeLabel } from "@/lib/generateCertificate";
+import { signPublicDocument } from "@/lib/documentUrls";
 
 interface VerifyResult {
   id: string;
@@ -61,29 +62,16 @@ const VerifyPage = () => {
         } else {
           const r = row as unknown as VerifyResult;
           setResult(r);
-          // Sertifikat PDF havolasi (public bucket) — {user_id}/{cert_id}.pdf
-          const certPath = `${r.user_id}/${r.id}.pdf`;
-          const { data: certPub } = supabase.storage.from("certificates").getPublicUrl(certPath);
-          if (certPub?.publicUrl) {
-            // PDF haqiqatdan ham mavjudligini tekshirib qo'yamiz
-            try {
-              const head = await fetch(certPub.publicUrl, { method: "HEAD" });
-              if (head.ok) setPdfUrl(certPub.publicUrl);
-            } catch {
-              setPdfUrl(certPub.publicUrl); // fallback
-            }
-          }
-          // Batafsil hisobot PDF — {user_id}/{cert_id}-report.pdf
-          const reportPath = `${r.user_id}/${r.id}-report.pdf`;
-          const { data: reportPub } = supabase.storage.from("certificates").getPublicUrl(reportPath);
-          if (reportPub?.publicUrl) {
-            try {
-              const head = await fetch(reportPub.publicUrl, { method: "HEAD" });
-              if (head.ok) setReportUrl(reportPub.publicUrl);
-            } catch {
-              // ignore — report optional
-            }
-          }
+          // certificates bucket endi yopiq (XAV-04). Havolalarni 'sign-document'
+          // edge funksiyasi beradi — u faqat mavjud ID uchun qisqa muddatli
+          // imzolangan havola qaytaradi, ya'ni ro'yxatni sanab chiqib bo'lmaydi.
+          // Fayl mavjud bo'lmasa null qaytadi va tugma ko'rsatilmaydi.
+          const [cert, report] = await Promise.all([
+            signPublicDocument(r.id, "certificate"),
+            signPublicDocument(r.id, "report"),
+          ]);
+          if (cert) setPdfUrl(cert);
+          if (report) setReportUrl(report);
         }
       } catch (e) {
         console.error("verify error:", e);
