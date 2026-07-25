@@ -65,18 +65,18 @@ const UstozPage = () => {
     setSubmitting(true);
     try {
       const plan = `ustoz-${period}:${students}:${checksPer}`;
-      const amountTiyin = price * 100;
-      const { data: invoice, error: invErr } = await supabase
-        .from("payme_invoices")
-        .insert({
-          user_id: user.id,
-          amount: amountTiyin,
-          status: "pending",
-          plan,
-        })
-        .select("id")
-        .single();
+      // XAV-05: narxni server hisoblaydi (plan_price_tiyin). Mijozdagi
+      // hisob faqat ko'rsatish uchun — to'lovga serverdan qaytgan summa
+      // ishlatiladi, shunda ikkalasi hech qachon farq qilmaydi.
+      const { data: invRows, error: invErr } = await (
+        supabase.rpc as unknown as (
+          fn: string,
+          a: Record<string, unknown>,
+        ) => Promise<{ data: Array<{ id: string; amount: number }> | null; error: unknown }>
+      )("create_payme_invoice", { _plan: plan });
+      const invoice = Array.isArray(invRows) ? invRows[0] : null;
       if (invErr || !invoice) throw new Error(t("ust.errInvoice"));
+      const amountTiyin = Number(invoice.amount);
 
       const callback = `${window.location.origin}/history`;
       const raw = `m=${paymeMerchantId};ac.user_id=${user.id};a=${amountTiyin};c=${callback}`;

@@ -398,7 +398,8 @@ const CheckPage = () => {
       const { data, error } = await supabase.functions.invoke("verify-receipt", {
         body: {
           receiptUrl: base64,
-          expectedAmount: PAYME_PRICE_NUM,
+          // expectedAmount ataylab YUBORILMAYDI: summani server tarif
+          // nomidan hisoblaydi (XAV-06). Mijoz uni ta'sir qila olmaydi.
           docType: selectedDoc?.label || (
             plan === "teacher" ? "Ustoz oylik obunasi"
             : plan === "yearly" ? "Ustoz PRO yillik obunasi"
@@ -1122,16 +1123,17 @@ const CheckPage = () => {
                             // hisobni topa olmay, qattiq 27,000 so'm summani kutardi va
                             // obunalar (297k/997k/197k) "Noto'g'ri summa" xatosini berardi.
                             // Endi har bir to'lov uchun to'g'ri summa + plan saqlanadi.
-                            const { data: invoice, error: invErr } = await supabase
-                              .from("payme_invoices")
-                              .insert({
-                                user_id: user.id,
-                                amount: PAYME_AMOUNT_TIYIN,
-                                status: "pending",
-                                plan,
-                              })
-                              .select("id")
-                              .single();
+                            // XAV-05: summani endi mijoz belgilamaydi. Faqat tarif
+                            // nomi yuboriladi, narxni server plan_price_tiyin()
+                            // dan oladi. payme_invoices ga to'g'ridan-to'g'ri
+                            // INSERT huquqi olib tashlangan.
+                            const { data: invRows, error: invErr } = await (
+                              supabase.rpc as unknown as (
+                                fn: string,
+                                a: Record<string, unknown>,
+                              ) => Promise<{ data: Array<{ id: string }> | null; error: unknown }>
+                            )("create_payme_invoice", { _plan: plan });
+                            const invoice = Array.isArray(invRows) ? invRows[0] : null;
                             if (invErr || !invoice) {
                               toast({
                                 title: "Xato",
