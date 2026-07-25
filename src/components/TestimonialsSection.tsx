@@ -19,7 +19,7 @@ const TestimonialsSection = () => {
   const [stats, setStats] = useState<{ total_checks: number; total_users: number; checks_this_month: number } | null>(null);
 
   useEffect(() => {
-    (supabase.rpc as (fn: string) => Promise<{ data: unknown }>)("public_platform_stats")
+    (supabase.rpc as unknown as (fn: string) => Promise<{ data: unknown }>)("public_platform_stats")
       .then(({ data }) => {
         const s = data as { total_checks?: number; total_users?: number; checks_this_month?: number } | null;
         if (s && typeof s.total_checks === "number" && s.total_checks > 0) {

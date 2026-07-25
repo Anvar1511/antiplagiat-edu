@@ -1201,6 +1201,7 @@ type CitationGuideProps = {
 };
 
 const CitationGuide = ({ matched }: CitationGuideProps) => {
+  const { t } = useI18n();
   const items = useMemo(() => {
     const seen = new Set<string>();
     return matched

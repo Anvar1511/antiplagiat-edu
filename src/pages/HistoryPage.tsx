@@ -669,7 +669,7 @@ const HistoryPage = () => {
               {/* Tarix bo'lim tanlash */}
               <div className="mb-4 inline-flex rounded-lg border border-border bg-muted/30 p-1">
                 <button
-                  onClick={() => setSection("checks")}
+                  type="button"
                   className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
                     section === "checks" ? "bg-background shadow-sm" : "text-muted-foreground"
                   }`}

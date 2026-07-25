@@ -814,6 +814,7 @@ export type Database = {
           daily_humanize_date: string | null
           first_payment_at: string | null
           free_ai_used: boolean
+          free_check_used: boolean
           humanize_credits: number
           humanize_subscription_expires_at: string | null
           humanize_subscription_tier: string | null
@@ -844,6 +845,7 @@ export type Database = {
           daily_humanize_date?: string | null
           first_payment_at?: string | null
           free_ai_used?: boolean
+          free_check_used?: boolean
           humanize_credits?: number
           humanize_subscription_expires_at?: string | null
           humanize_subscription_tier?: string | null
@@ -874,6 +876,7 @@ export type Database = {
           daily_humanize_date?: string | null
           first_payment_at?: string | null
           free_ai_used?: boolean
+          free_check_used?: boolean
           humanize_credits?: number
           humanize_subscription_expires_at?: string | null
           humanize_subscription_tier?: string | null
