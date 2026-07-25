@@ -462,7 +462,11 @@ export const generateCertificate = async (
   const rawTopic = (data.topic && data.topic.trim()) || extractTopicFromFileName(data.fileName);
   const topicShort = rawTopic.length > 60 ? rawTopic.slice(0, 57) + "..." : rawTopic;
   const plagiat = 100 - data.originalityPercent;
-  const modCount = data.modulesChecked && data.modulesChecked > 0 ? data.modulesChecked : 14;
+  // XTO-02: avval bu yerda modulesChecked noma'lum bo'lsa 14 raqami
+  // O'YLAB TOPILARDI. Natijada bir xil tekshiruv uchun ekranda 24,
+  // tarixdan yaratilgan sertifikatda esa 14 chiqardi. Endi noma'lum
+  // bo'lsa qator umuman chizilmaydi — raqam to'qib chiqarilmaydi.
+  const modCount = data.modulesChecked && data.modulesChecked > 0 ? data.modulesChecked : 0;
 
   const showAiRow = data.showAi !== false; // default true
   type CertRow = { label: string; value: string; color: [number, number, number] | null; big?: boolean };
@@ -480,7 +484,10 @@ export const generateCertificate = async (
     { label: L.borrowed, value: `${plagiat.toFixed(2)}%`, color: null },
     { label: L.originality, value: `${data.originalityPercent.toFixed(2)}%`, big: true,
       color: (data.originalityPercent >= 70 ? [25, 110, 50] : data.originalityPercent >= 50 ? [180, 110, 30] : [180, 30, 30]) as [number, number, number] },
-    { label: L.searchModules, value: L.modulesVal(modCount), color: null },
+    // Modul soni faqat HAQIQATAN ma'lum bo'lganda ko'rsatiladi
+    ...(modCount > 0
+      ? [{ label: L.searchModules, value: L.modulesVal(modCount), color: null }]
+      : []),
   ];
 
   const tblY = 92;

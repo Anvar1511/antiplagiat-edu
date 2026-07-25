@@ -223,6 +223,7 @@ const ResultsPage = () => {
         aiSignals: state?.aiSignals,
         manipulation: state?.manipulation,
         longestFragment: state?.longestFragment,
+        databasesUsed,   // DVG-02: hisobotda HAQIQIY modullar ko'rsatiladi
         lang,
         }, { skipDownload: true });
 
@@ -492,6 +493,7 @@ const ResultsPage = () => {
         aiSignals: state?.aiSignals,
         manipulation: state?.manipulation,
         longestFragment: state?.longestFragment,
+        databasesUsed,   // DVG-02: hisobotda HAQIQIY modullar ko'rsatiladi
         lang,
       }, { skipDownload: true });
 
@@ -819,7 +821,10 @@ const ResultsPage = () => {
                 { icon: Hash, label: t("res.words"), value: wordCount.toLocaleString("ru-RU") },
                 { icon: ScanText, label: t("res.sentences"), value: (sentencesAnalyzed || 0).toLocaleString("ru-RU") },
                 { icon: Globe, label: t("res.sources"), value: (sourcesChecked || 0).toLocaleString("ru-RU") },
-                { icon: Sigma, label: t("res.modules"), value: (databasesUsed.length || 19).toString() },
+                // XTO-02: avval `|| 19` zaxirasi bor edi — modullar ro'yxati
+                // bo'sh bo'lsa ham 19 raqami ko'rsatilardi. Endi faqat
+                // haqiqiy son, noma'lum bo'lsa "—".
+                { icon: Sigma, label: t("res.modules"), value: databasesUsed.length > 0 ? databasesUsed.length.toString() : "—" },
               ].map((s, i) => (
                 <div key={i} className="rounded-xl border border-border bg-card p-3.5">
                   <div className="mb-1.5 flex h-7 w-7 items-center justify-center rounded-lg bg-muted">

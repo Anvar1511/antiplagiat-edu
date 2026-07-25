@@ -65,6 +65,10 @@ export interface DetailedReportData {
   };
   // Hisobot 2.0: manipulyatsiya urinishlari (yashirin belgilar)
   manipulation?: { homoglyphs: number; invisible: number; fancySpaces: number; score: number };
+  // DVG-02: dvigatel HAQIQATAN so'ragan modullar ro'yxati. Avval hisobotda
+  // 17 ta qattiq kodlangan nom chizilardi (eLIBRARY.RU, IPS Adliyat, IEEE...)
+  // va ular so'raladigan bazalar bilan umuman mos kelmasdi.
+  databasesUsed?: string[];
   // Hisobot 2.0: eng uzun ko'chirma fragment
   longestFragment?: { words: number; sentence: string; source: string } | null;
 }
@@ -266,7 +270,6 @@ interface RptStrings {
   wordCount: string;
   completenessLabel: string;
   webSearch: string;
-  modules: string[];
   modulesPrefix: string;
   kpiPlagiarism: string;
   kpiOriginality: string;
@@ -355,25 +358,6 @@ const RPT: Record<Lang, RptStrings> = {
     wordCount: "So'zlar soni:",
     completenessLabel: "Tahlil to'liqligi:",
     webSearch: "Web qidiruv",
-    modules: [
-      "eLIBRARY.RU qidiruv moduli",
-      "BMK dissertatsiyalari qidiruv moduli",
-      "IPS Adliyat qidiruv moduli",
-      "Talabalar qidiruv moduli",
-      "Patentlar qidiruv moduli",
-      "RDK to'plami qidiruv moduli",
-      "Elektron-kutubxona tizimlari qidiruv moduli",
-      "Garant AHT qidiruv moduli",
-      "Iqtibos keltirish qidiruv moduli",
-      "Shablon iboralar qidiruv moduli",
-      "STS Garant: normativ-hujjatlar to'plami qidiruv moduli",
-      "IEEE qidiruv moduli",
-      "Kollektsiya HEV qidiruv moduli",
-      "Internet PLUS qidiruv moduli",
-      "OTMlar halqasi qidiruv moduli",
-      "unilibrary qidiruv moduli",
-      "crosslang vuzring qidiruv moduli",
-    ],
     modulesPrefix: "Qidirish modullari: ",
     kpiPlagiarism: "PLAGIAT",
     kpiOriginality: "ORIGINALLIK",
@@ -466,25 +450,6 @@ const RPT: Record<Lang, RptStrings> = {
     wordCount: "Число слов:",
     completenessLabel: "Полнота анализа:",
     webSearch: "Веб-поиск",
-    modules: [
-      "eLIBRARY.RU — модуль поиска",
-      "Диссертации BMK — модуль поиска",
-      "IPS Adliyat — модуль поиска",
-      "Студенты — модуль поиска",
-      "Патенты — модуль поиска",
-      "Коллекция RDK — модуль поиска",
-      "Системы электронных библиотек — модуль поиска",
-      "Garant AHT — модуль поиска",
-      "Цитирование — модуль поиска",
-      "Шаблонные фразы — модуль поиска",
-      "STS Garant: коллекция нормативных документов — модуль поиска",
-      "IEEE — модуль поиска",
-      "Коллекция HEV — модуль поиска",
-      "Internet PLUS — модуль поиска",
-      "Кольцо OTM — модуль поиска",
-      "unilibrary — модуль поиска",
-      "crosslang vuzring — модуль поиска",
-    ],
     modulesPrefix: "Модули поиска: ",
     kpiPlagiarism: "ПЛАГИАТ",
     kpiOriginality: "ОРИГИНАЛЬНОСТЬ",
@@ -577,25 +542,6 @@ const RPT: Record<Lang, RptStrings> = {
     wordCount: "Word count:",
     completenessLabel: "Analysis completeness:",
     webSearch: "Web search",
-    modules: [
-      "eLIBRARY.RU search module",
-      "BMK dissertations search module",
-      "IPS Adliyat search module",
-      "Students search module",
-      "Patents search module",
-      "RDK collection search module",
-      "Electronic library systems search module",
-      "Garant AHT search module",
-      "Citation search module",
-      "Template phrases search module",
-      "STS Garant: normative documents collection search module",
-      "IEEE search module",
-      "HEV collection search module",
-      "Internet PLUS search module",
-      "OTM ring search module",
-      "unilibrary search module",
-      "crosslang vuzring search module",
-    ],
     modulesPrefix: "Search modules: ",
     kpiPlagiarism: "PLAGIARISM",
     kpiOriginality: "ORIGINALITY",
@@ -859,9 +805,15 @@ export const generateDetailedReport = async (
       reportSources.map((s) => localizeModuleName(s.module || s.source || "", lang) || R.webSearch).filter(Boolean)
     )
   );
-  const defaultModules = R.modules;
-  const allModules = moduleNames.length > 0 ? Array.from(new Set([...moduleNames, ...defaultModules])) : defaultModules;
-  const modulesText = R.modulesPrefix + allModules.slice(0, 22).join(", ") + ".";
+  // Faqat HAQIQIY modullar: dvigatel qaytargan ro'yxat + topilgan
+  // manbalarning modul nomlari. O'ylab topilgan ro'yxat olib tashlandi.
+  const engineModules = (data.databasesUsed || [])
+    .map((m) => localizeModuleName(m, lang) || m)
+    .filter(Boolean);
+  const allModules = Array.from(new Set([...moduleNames, ...engineModules]));
+  const modulesText = allModules.length > 0
+    ? R.modulesPrefix + allModules.slice(0, 22).join(", ") + "."
+    : "";
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
   doc.setTextColor(...TEXT);
