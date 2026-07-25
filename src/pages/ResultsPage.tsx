@@ -19,6 +19,9 @@ import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
 import { useI18n } from "@/i18n/I18nProvider";
 
+// Barqaror bo'sh massiv havolasi — har renderda yangi [] yaratilmasin
+const EMPTY_ARR: never[] = [];
+
 type ReportSource = { url: string; title?: string; source?: string; module?: string; match: number; snippet?: string };
 type ReportMatch = { sentence: string; match: number; sourceUrl: string; sourceTitle: string; module?: string };
 
@@ -106,11 +109,19 @@ const ResultsPage = () => {
   const wordCount = state?.wordCount ?? 0;
   const sentencesAnalyzed = state?.sentencesAnalyzed ?? 0;
   const sourcesChecked = state?.sourcesChecked ?? 0;
-  const databasesUsed = state?.databasesUsed ?? [];
-  const matchedSentences = state?.matchedSentences ?? [];
-  const sources = buildEvidenceSources(state?.sources ?? [], matchedSentences, plagiarismPercent, state?.historyId);
-  const moduleBreakdown = state?.moduleBreakdown ?? [];
-  const extraModules = state?.extraModules ?? [];
+  // UNUMDORLIK: bu qiymatlar og'ir `annotated` useMemo'sining bog'liqliklari.
+  // Avval har renderda YANGI massiv yaratilardi (`?? []` va
+  // buildEvidenceSources ichidagi yangi literal), shu sababli butun
+  // hujjatni belgilash har bir renderda — har toast, har akkordeon
+  // ochilishida — QAYTA hisoblanardi. Endi memolangan.
+  const databasesUsed = useMemo(() => state?.databasesUsed ?? EMPTY_ARR, [state?.databasesUsed]);
+  const matchedSentences = useMemo(() => state?.matchedSentences ?? EMPTY_ARR, [state?.matchedSentences]);
+  const sources = useMemo(
+    () => buildEvidenceSources(state?.sources ?? [], matchedSentences, plagiarismPercent, state?.historyId),
+    [state?.sources, matchedSentences, plagiarismPercent, state?.historyId],
+  );
+  const moduleBreakdown = useMemo(() => state?.moduleBreakdown ?? EMPTY_ARR, [state?.moduleBreakdown]);
+  const extraModules = useMemo(() => state?.extraModules ?? EMPTY_ARR, [state?.extraModules]);
   const detectedLanguage = state?.detectedLanguage ?? "en";
 
   const analyzedText = state?.analyzedText ?? "";

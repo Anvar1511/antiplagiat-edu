@@ -5,6 +5,7 @@ import {
   BookOpen, FlaskConical, Microscope, Newspaper, Stethoscope, BookMarked,
   FileText, Archive, Library, Database, ShieldCheck, Check,
 } from "lucide-react";
+import { useI18n } from "@/i18n/I18nProvider";
 
 // ────────────────────────────────────────────────────────────────
 // CheckingProgress — fayl yuklangandan keyin tekshiruv jarayonini
@@ -17,18 +18,21 @@ import {
 
 interface Stage {
   icon: typeof FileSearch;
-  label: string;
-  sub: string;
+  key: string;
+  subLiteral?: string;   // brend nomlari — tarjima qilinmaydi
 }
 
+// Bosqich yorliqlari endi tarjima kalitlari orqali (avval bu to'liq ekranli
+// oyna — har bir to'lovchi foydalanuvchi 30-90 soniya ko'radigan joy —
+// butunlay o'zbek tilida edi).
 const STAGES: Stage[] = [
-  { icon: FileSearch, label: "Hujjat tahlil qilinmoqda", sub: "Fayl strukturasi, formati va tili aniqlanmoqda" },
-  { icon: ScanText, label: "Matn ajratib olinmoqda", sub: "Paragraflar, jadvallar va izohlar chiqarilmoqda" },
-  { icon: Brain, label: "AI semantik tahlil qilmoqda", sub: "Jumlalar ma'no darajasida modellashtirilmoqda" },
-  { icon: GraduationCap, label: "Ilmiy bazalar bilan solishtirilmoqda", sub: "Crossref · OpenAlex · arXiv · CORE · CyberLeninka" },
-  { icon: Globe, label: "Internet manbalari tekshirilmoqda", sub: "Ochiq veb-sahifalar va indekslangan korpus" },
-  { icon: Building2, label: "Universitetlar bazasi bilan taqqoslanmoqda", sub: "Ichki hujjat korpusi va OTM ilmiy ishlari" },
-  { icon: FileCheck2, label: "Yakuniy hisobot tayyorlanmoqda", sub: "Foizlar, manbalar va sertifikat shakllantirilmoqda" },
+  { icon: FileSearch, key: "s1" },
+  { icon: ScanText, key: "s2" },
+  { icon: Brain, key: "s3" },
+  { icon: GraduationCap, key: "s4", subLiteral: "Crossref · OpenAlex · arXiv · CORE · CyberLeninka" },
+  { icon: Globe, key: "s5" },
+  { icon: Building2, key: "s6" },
+  { icon: FileCheck2, key: "s7" },
 ];
 
 // Har bir bosqich qaysi progress oralig'ida faol bo'ladi
@@ -62,6 +66,7 @@ const RING_R = 54;
 const RING_C = 2 * Math.PI * RING_R;
 
 const CheckingProgress = ({ fileName, docTypeLabel, ready, onComplete }: Props) => {
+  const { t } = useI18n();
   const [progress, setProgress] = useState(0);
   const completedRef = useRef(false);
 
@@ -199,10 +204,10 @@ const CheckingProgress = ({ fileName, docTypeLabel, ready, onComplete }: Props) 
                   transition={{ duration: 0.28 }}
                 >
                   <p className="text-[15px] font-semibold text-slate-800 dark:text-slate-100">
-                    {finished ? "Tekshiruv yakunlandi" : STAGES[stageIdx].label}
+                    {finished ? t("cp.done") : t(`cp.${STAGES[stageIdx].key}`)}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    {finished ? "Natijalar sahifasi ochilmoqda…" : STAGES[stageIdx].sub}
+                    {finished ? t("cp.opening") : (STAGES[stageIdx].subLiteral ?? t(`cp.${STAGES[stageIdx].key}sub`))}
                   </p>
                 </motion.div>
               </AnimatePresence>
@@ -250,7 +255,7 @@ const CheckingProgress = ({ fileName, docTypeLabel, ready, onComplete }: Props) 
                           : "text-slate-400 dark:text-slate-500"
                     }`}
                   >
-                    {s.label}
+                    {t(`cp.${s.key}`)}
                   </span>
                   {active && (
                     <span className="flex gap-0.5">
@@ -311,7 +316,7 @@ const CheckingProgress = ({ fileName, docTypeLabel, ready, onComplete }: Props) 
             </div>
           )}
           <p className="mt-1.5 text-center text-[11px] text-slate-400">
-            Iltimos kuting — bu sahifani yopmang. Odatda 30–90 soniya.
+            {t("cp.wait")}
           </p>
         </div>
       </motion.div>

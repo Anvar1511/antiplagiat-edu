@@ -228,6 +228,37 @@ export const annotateDocument = (
     normalized: normalize(item.sentence),
   }));
 
+  // ─── UNUMDORLIK: TESKARI INDEKS ──────────────────────────────────
+  // Avval har bir hujjat jumlasi uchun BARCHA nomzodlar aylanib
+  // chiqilardi va har juftlikda jaccardLike + ikkita to'liq satr
+  // includes() bajarilardi — O(n · m · L).
+  // 200 sahifalik ish (~4500 jumla) × 400 moslik = ~1.8 mln juftlik va
+  // yuz millionlab belgi solishtiruvi. Bu useMemo ichida, render
+  // paytida bajarilardi, ya'ni brauzer tabi bir necha soniyaga
+  // MUZLAB qolardi.
+  //
+  // Endi token -> nomzodlar indeksi bir marta quriladi va har jumla
+  // faqat KAMIDA BITTA umumiy tokenga ega nomzodlar bilan
+  // solishtiriladi. Natija bir xil (mos kelmaydigan juftliklarning
+  // Jaccard'i baribir 0 bo'lardi), lekin murakkablik O(n · k) ga tushadi.
+  const tokenIndex = new Map<string, number[]>();
+  lookup.forEach((cand, idx) => {
+    for (const tok of cand.tokens) {
+      const arr = tokenIndex.get(tok);
+      if (arr) arr.push(idx);
+      else tokenIndex.set(tok, [idx]);
+    }
+  });
+  // MUHIM: juda keng tarqalgan tokenlar (masalan "uchun", "bilan") deyarli
+  // har bir nomzodda uchraydi va indeksni FOYDASIZ qiladi — ular orqali
+  // baribir hamma nomzod tanlanadi. Shuning uchun nomzodlarning 30% dan
+  // ko'pida uchraydigan tokenlarni indeksdan chiqaramiz: tanlash faqat
+  // ma'lumot beruvchi (nisbatan kam uchraydigan) so'zlar bo'yicha ketadi.
+  const COMMON_TOKEN_LIMIT = Math.max(4, Math.ceil(lookup.length * 0.3));
+  for (const [tok, arr] of tokenIndex) {
+    if (arr.length > COMMON_TOKEN_LIMIT) tokenIndex.delete(tok);
+  }
+
   // AI baholarni mapga aylantiramiz (server bergan klasifikatsiya)
   const aiMap = new Map<string, number>();
   if (Array.isArray(aiSentenceScores)) {
@@ -252,7 +283,25 @@ export const annotateDocument = (
       const sentNorm = normalize(sent);
       let best = { score: 0, sourceIndex: -1, match: 0, sourceTitle: "" };
 
-      for (const cand of lookup) {
+      // Faqat shu jumla bilan umumiy (ma'lumot beruvchi) tokenga ega
+      // nomzodlarni tekshiramiz.
+      const candIdx = new Set<number>();
+      for (const tok of sentTokens) {
+        const arr = tokenIndex.get(tok);
+        if (arr) for (const i of arr) candIdx.add(i);
+      }
+
+      // XAVFSIZLIK ZAXIRASI: agar jumlaning BARCHA tokenlari "keng
+      // tarqalgan" deb kesilgan bo'lsa (masalan hujjatda ko'p o'xshash
+      // jumla bor yoki lug'at juda tor), indeks bo'sh qaytaradi va
+      // haqiqiy moslik O'TKAZIB YUBORILARDI. Bunday holatda to'liq
+      // ko'rikka qaytamiz — tezlik emas, TO'G'RILIK muhimroq.
+      const candidates: number[] = candIdx.size > 0
+        ? Array.from(candIdx)
+        : lookup.map((_, i) => i);
+
+      for (const ci of candidates) {
+        const cand = lookup[ci];
         // Jaccard yoki substring asosida moslik baholaymiz.
         // sourceIndex<0 bo'lsa ham bahoni o'lchaymiz — keyin "shubxali" deb belgilaymiz.
         const j = jaccardLike(sentTokens, cand.tokens);
