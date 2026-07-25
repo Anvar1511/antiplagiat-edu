@@ -654,7 +654,16 @@ export const generateDetailedReport = async (
   options?: { skipDownload?: boolean }
 ) => {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  await useUnicodeFonts(doc);
+  const fontsOk = await useUnicodeFonts(doc);
+  // Kirill (rus) matn ichki WinAnsi shriftlar bilan KODLANMAYDI — jim
+  // ravishda bo'sh/buzuq harflar chiqadi. Shuning uchun shrift yuklanmasa
+  // va hujjat ruscha bo'lsa, ochiq xato beramiz.
+  if (!fontsOk && data.lang === "ru") {
+    throw new Error(
+      "Shriftlarni yuklab bo'lmadi (tarmoq cheklovi bo'lishi mumkin). " +
+      "Ruscha hujjat to'g'ri chiqmaydi — internet aloqasini tekshirib, qayta urinib ko'ring.",
+    );
+  }
   const lang: Lang = data.lang || "uz";
   const R = RPT[lang] || RPT.uz;
   const zones = AI_ZONES[lang] || AI_ZONES.uz;

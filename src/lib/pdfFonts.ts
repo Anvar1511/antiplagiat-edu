@@ -53,7 +53,11 @@ const loadAll = (): Promise<Record<string, string>> => {
  * doc.setFont chaqiriqlarini avtomatik NotoSans ga yo'naltiradi.
  * Shu tarzda mavjud setFont("helvetica"|"times", style) kodi ishlayveradi.
  */
-export const useUnicodeFonts = async (doc: jsPDF): Promise<void> => {
+// Qaytaradi: shriftlar yuklandimi. FALSE bo'lsa jsPDF o'zining ichki
+// (WinAnsi) shriftlariga qaytadi — ular KIRILL harflarini KODLAY OLMAYDI.
+// Chaqiruvchi buni tekshirib, rus tilidagi hujjat uchun ochiq xato
+// ko'rsatishi kerak: jim ravishda buzuq PDF berish mumkin emas.
+export const useUnicodeFonts = async (doc: jsPDF): Promise<boolean> => {
   try {
     const fonts = await loadAll();
     const map: Array<[string, string, string]> = [
@@ -84,7 +88,9 @@ export const useUnicodeFonts = async (doc: jsPDF): Promise<void> => {
       return orig(FAMILY, norm);
     };
     doc.setFont(FAMILY, "normal");
+    return true;
   } catch (e) {
     console.warn("Unicode shriftlarni yuklab bo'lmadi, standart shriftga qaytildi", e);
+    return false;
   }
 };

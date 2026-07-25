@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -7,37 +7,42 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { TelegramProvider } from "@/contexts/TelegramContext";
 import { I18nProvider } from "@/i18n/I18nProvider";
-import Index from "./pages/Index.tsx";
-import CheckPage from "./pages/CheckPage.tsx";
-import ResultsPage from "./pages/ResultsPage.tsx";
-import LoginPage from "./pages/LoginPage.tsx";
-import HistoryPage from "./pages/HistoryPage.tsx";
-import AdminPage from "./pages/AdminPage.tsx";
-import VerifyPage from "./pages/VerifyPage.tsx";
-import OrganizationPage from "./pages/OrganizationPage.tsx";
-import InvitePage from "./pages/InvitePage.tsx";
-import UstozPage from "./pages/UstozPage.tsx";
-import CommercialOfferPage from "./pages/CommercialOfferPage.tsx";
-import UniversityPage from "./pages/UniversityPage.tsx";
-import TeacherPage from "./pages/TeacherPage.tsx";
-import AssignmentSubmitPage from "./pages/AssignmentSubmitPage.tsx";
-import PrivacyPage from "./pages/PrivacyPage.tsx";
-import OfertaPage from "./pages/OfertaPage.tsx";
-import AboutPage from "./pages/AboutPage.tsx";
-import NotFound from "./pages/NotFound.tsx";
 
-const queryClient = new QueryClient();
+import ErrorBoundary from "@/components/ErrorBoundary";
+
+// Marshrutlar bo'yicha kod bo'lish: avval 19 ta sahifa BITTA ~2.5MB
+// chunk'da yuklanardi, ya'ni bosh sahifaga kirgan odam admin panel,
+// recharts, jspdf va docx kodini ham yuklab olardi.
+import Index from "./pages/Index.tsx";
+const CheckPage = lazy(() => import("./pages/CheckPage.tsx"));
+const ResultsPage = lazy(() => import("./pages/ResultsPage.tsx"));
+const LoginPage = lazy(() => import("./pages/LoginPage.tsx"));
+const HistoryPage = lazy(() => import("./pages/HistoryPage.tsx"));
+const AdminPage = lazy(() => import("./pages/AdminPage.tsx"));
+const VerifyPage = lazy(() => import("./pages/VerifyPage.tsx"));
+const OrganizationPage = lazy(() => import("./pages/OrganizationPage.tsx"));
+const InvitePage = lazy(() => import("./pages/InvitePage.tsx"));
+const UstozPage = lazy(() => import("./pages/UstozPage.tsx"));
+const CommercialOfferPage = lazy(() => import("./pages/CommercialOfferPage.tsx"));
+const UniversityPage = lazy(() => import("./pages/UniversityPage.tsx"));
+const TeacherPage = lazy(() => import("./pages/TeacherPage.tsx"));
+const AssignmentSubmitPage = lazy(() => import("./pages/AssignmentSubmitPage.tsx"));
+const PrivacyPage = lazy(() => import("./pages/PrivacyPage.tsx"));
+const OfertaPage = lazy(() => import("./pages/OfertaPage.tsx"));
+const AboutPage = lazy(() => import("./pages/AboutPage.tsx"));
+const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
 const App = () => (
+  <ErrorBoundary>
   <HelmetProvider>
    <I18nProvider>
-   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
       <Sonner />
       <BrowserRouter>
         <TelegramProvider>
           <AuthProvider>
+            <Suspense fallback={<div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Yuklanmoqda…</div>}>
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/check" element={<CheckPage />} />
@@ -63,13 +68,14 @@ const App = () => (
               <Route path="/about" element={<AboutPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
+            </Suspense>
           </AuthProvider>
         </TelegramProvider>
       </BrowserRouter>
     </TooltipProvider>
-   </QueryClientProvider>
    </I18nProvider>
   </HelmetProvider>
+  </ErrorBoundary>
 );
 
 export default App;

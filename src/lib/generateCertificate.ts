@@ -212,7 +212,16 @@ export const generateCertificate = async (
 ) => {
   // LANDSCAPE A4 — notarial sertifikat formati
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-  await useUnicodeFonts(doc);
+  const fontsOk = await useUnicodeFonts(doc);
+  // Kirill (rus) matn ichki WinAnsi shriftlar bilan KODLANMAYDI — jim
+  // ravishda bo'sh/buzuq harflar chiqadi. Shuning uchun shrift yuklanmasa
+  // va hujjat ruscha bo'lsa, ochiq xato beramiz.
+  if (!fontsOk && data.lang === "ru") {
+    throw new Error(
+      "Shriftlarni yuklab bo'lmadi (tarmoq cheklovi bo'lishi mumkin). " +
+      "Ruscha hujjat to'g'ri chiqmaydi — internet aloqasini tekshirib, qayta urinib ko'ring.",
+    );
+  }
   const W = 297;
   const H = 210;
   const lang: Lang = data.lang || "uz";
