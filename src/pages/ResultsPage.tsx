@@ -310,21 +310,16 @@ const ResultsPage = () => {
         }
       }
       if (!id) {
-        const { data: history, error: histErr } = await supabase
-          .from("check_history")
-          .insert({
-            user_id: user.id,
-            file_name: state?.fileName || "document.docx",
-            doc_type: state?.docType || "other",
-            originality_percent: originalityPercent,
-            ai_percent: aiPercent,
-            price: 0,
-            author_name: authorName.trim(),
-          })
-          .select("id")
-          .single();
-        if (histErr || !history) throw histErr || new Error("Yozuv yaratilmadi");
-        id = history.id;
+        // XAV-08: avval bu yerda YANGI check_history qatori yaratilardi va
+        // unga ballar MIJOZ tomonidan yozilardi. historyId faqat sahifa
+        // yangilanganda (ya'ni haqiqiy tekshiruv natijasi yo'qolganda)
+        // bo'sh bo'ladi — o'sha paytda kod standart 72%/35% qiymatlariga
+        // tushib, TO'QILGAN raqamlar uchun haqiqiy sertifikat berardi.
+        // Endi bunday holatda sertifikat berilmaydi.
+        throw new Error(
+          "Bu sahifada tekshiruv natijasi topilmadi (sahifa yangilangan bo'lishi mumkin). " +
+          "Sertifikatni profil tarixingizdan yuklab oling yoki ishni qaytadan tekshiring.",
+        );
       } else {
         await supabase
           .from("check_history")
@@ -455,21 +450,12 @@ const ResultsPage = () => {
       // RPC uni topa olmagan va o'qituvchilarga "qalbaki" ko'ringan).
       let reportId = state?.historyId || "";
       if (!reportId && user) {
-        const { data: history, error: histErr } = await supabase
-          .from("check_history")
-          .insert({
-            user_id: user.id,
-            file_name: state?.fileName || "document.docx",
-            doc_type: state?.docType || "other",
-            originality_percent: originalityPercent,
-            ai_percent: aiPercent,
-            price: 0,
-            author_name: authorName.trim() || null,
-          })
-          .select("id")
-          .single();
-        if (histErr || !history) throw histErr || new Error("Yozuv yaratilmadi");
-        reportId = history.id;
+        // XAV-08: bu yerda ham avval mijoz tomonidan ballar yozilgan yangi
+        // qator yaratilardi. historyId yo'qligi — tekshiruv natijasi
+        // yo'qolganini bildiradi, shuning uchun QR-tasdiqlanadigan hisobot
+        // berilmaydi. Quyidagi shart PDF ni QR'siz yuklab berish yo'liga
+        // o'tkazadi (hisobot mazmuni ekrandagi natijadan olinadi).
+        console.warn("historyId yo'q — hisobot QR tasdiqlashsiz beriladi");
       }
       if (!reportId) {
         // Login bo'lmagan holatda fallback (QR ishlamaydi, lekin PDF yuklanadi)
