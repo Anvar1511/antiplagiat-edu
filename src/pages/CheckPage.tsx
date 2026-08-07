@@ -560,11 +560,33 @@ const CheckPage = () => {
       const selectedDoc = docTypes.find((d) => d.id === docType);
 
       // Tarmoq bilan bog'liq vaqtinchalik xatolarda (timeout, 502/503/504,
-      // "Failed to fetch") avtomatik 2 marta qayta urinamiz. Bu mobil 4G
+      // "Failed to fetch") avtomatik qayta urinamiz. Bu mobil 4G
       // foydalanuvchilarda eng ko'p uchraydigan "ishlamayapti" sababi.
+      //
+      // 429 (navbat to'la) ALOHIDA holat: bu xato emas, "navbatdasiz"
+      // degani. Server bir vaqtda ishlaydigan tekshiruvlar sonini
+      // cheklaydi (check_queue_config) va joy bo'shaguncha 429 qaytaradi.
+      // Muhimi: 429 holatida serverda KREDIT OLINMAGAN bo'ladi, shuning
+      // uchun qayta urinish mutlaqo xavfsiz — foydalanuvchi ikki marta
+      // to'lamaydi.
+      //
+      // Kutishni brauzerda qilamiz, chunki serverda kutish edge
+      // funksiya vaqtini yeydi (pullik), brauzerda esa bepul.
+      //
+      // ⬇️ O'ZGARTIRISH MUMKIN
+      const NET_MAX_ATTEMPTS = 3;    // tarmoq xatolari uchun
+      const QUEUE_MAX_ATTEMPTS = 6;  // navbat to'la bo'lganda (uzoqroq kutamiz)
+      const QUEUE_RETRY_MS = 5000;   // navbatda har urinish orasidagi kutish
+
       const invokeWithRetry = async () => {
         let lastErr: any = null;
-        for (let attempt = 1; attempt <= 3; attempt++) {
+        let queueNotified = false;
+        // Navbatdagi urinishlar alohida sanaladi — ular "xato" emas,
+        // shuning uchun tarmoq xatolari limitini yeb qo'ymasligi kerak.
+        let netAttempt = 0;
+        let queueAttempt = 0;
+
+        while (netAttempt < NET_MAX_ATTEMPTS && queueAttempt < QUEUE_MAX_ATTEMPTS) {
           const res = await supabase.functions.invoke("check-plagiarism", {
             body: {
               text: textForAnalysis,
@@ -574,22 +596,41 @@ const CheckPage = () => {
           });
           if (!res.error) return res;
           lastErr = res.error;
-          // Faqat tarmoq/server vaqtinchalik xatolarini qayta urinamiz.
+
           let status = 0;
           try {
             // @ts-ignore
             status = (res.error as any)?.context?.status || 0;
           } catch (_) { /* noop */ }
           const msg = String((res.error as any)?.message || "");
+
+          // ── Navbat to'la ──
+          if (status === 429) {
+            queueAttempt++;
+            if (queueAttempt >= QUEUE_MAX_ATTEMPTS) return res;
+            // Foydalanuvchini bir marta xabardor qilamiz — u "osilib
+            // qoldi" deb o'ylab sahifani yopib yubormasin.
+            if (!queueNotified) {
+              queueNotified = true;
+              toast({
+                title: t("chk.queueBusyTitle"),
+                description: t("chk.queueBusyDesc"),
+              });
+            }
+            await new Promise((r) => setTimeout(r, QUEUE_RETRY_MS));
+            continue;
+          }
+
+          // ── Tarmoq / server vaqtinchalik xatolari ──
           const isTransient =
             status === 0 ||
             status === 408 ||
-            status === 429 ||
             (status >= 500 && status < 600) ||
             /Failed to fetch|NetworkError|timeout|aborted/i.test(msg);
-          if (!isTransient || attempt === 3) return res;
+          netAttempt++;
+          if (!isTransient || netAttempt >= NET_MAX_ATTEMPTS) return res;
           // 1.5s, 3s exponential backoff
-          await new Promise((r) => setTimeout(r, attempt * 1500));
+          await new Promise((r) => setTimeout(r, netAttempt * 1500));
         }
         return { data: null, error: lastErr } as any;
       };
