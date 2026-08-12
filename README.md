@@ -14,11 +14,12 @@ Plagiarism · AI-text detection · Cross-language copying · QR-verified certifi
 
 ---
 
-> **About this repository.** This is the **public showcase** repository for the
-> platform: architecture, technology and capability documentation. The product
-> source code is proprietary and is not published here. If code review is
-> required, we arrange a **demo and code walkthrough under NDA** for judges and
-> investors — see [Contact](#contact).
+> **About this repository.** It contains the **source code of the web
+> application** (`src/` — React + TypeScript, ~24,000 lines) together with the
+> platform's technical documentation. The **detection engine**, the payment
+> functions and the database schema are proprietary and are **not** published
+> here. For those parts we arrange a **demo and code walkthrough under NDA** —
+> see [Contact](#contact).
 
 ---
 
@@ -141,6 +142,47 @@ Status                  Live — antiplagiat-edu.uz
 | [**Algorithm**](docs/ALGORITHM.md) | How detection works — technical description |
 | [**Security**](docs/SECURITY.md) | Data protection and privacy approach |
 | [**Roadmap**](docs/ROADMAP.md) | What comes next |
+
+## The code in this repository
+
+This repository holds the **web application module** — the client that students,
+teachers and universities actually use. It is published with its **original
+commit history** (2025–2026).
+
+```
+src/pages/         18 pages — checking, reports, dashboards, admin
+src/components/    64 UI components
+src/lib/           report generation, PDF, scoring presentation
+src/i18n/          full uz / ru / en translations
+src/integrations/  typed Supabase client
+public/            static assets
+```
+
+**Stack:** React 18 · TypeScript · Vite · Tailwind CSS · shadcn/ui · Recharts ·
+jsPDF. See [Tech stack](docs/TECH_STACK.md) for why each was chosen.
+
+### Running it
+
+```bash
+npm install
+npm run dev
+```
+
+The app expects three environment variables — copy them into a `.env` file:
+
+```
+VITE_SUPABASE_URL=
+VITE_SUPABASE_PUBLISHABLE_KEY=
+VITE_SUPABASE_PROJECT_ID=
+```
+
+Other commands: `npm run build`, `npm run test`, `npm run typecheck`,
+`npm run lint`.
+
+> **Note.** The backend — the detection engine, the 13 source integrations, the
+> payment functions and the database migrations — is proprietary and lives in a
+> private repository. This module therefore builds and type-checks on its own,
+> but a running check requires backend credentials we do not publish.
 
 ## Team
 

@@ -2,21 +2,25 @@
 .DS_Store
 Thumbs.db
 
-# Muharrirlar
+# Editors
 .vscode/
 .idea/
 *.swp
 
-# Bu repozitoriyga HECH QACHON kirmasligi kerak:
-# manba kodi, sirlar, muhit sozlamalari
+# Dependencies and build output
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Secrets — must NEVER be committed
 .env
 .env.*
 *.key
 *.pem
-node_modules/
-src/
-supabase/
-dist/
 
-# Claude Code mahalliy sozlamalari
+# Backend stays proprietary: detection engine, payments, database schema
+supabase/
+
+# Claude Code local settings
 .claude/

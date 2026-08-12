@@ -14,10 +14,11 @@ Plagiat · AI-matn aniqlash · Tarjima orqali ko'chirma · QR-tasdiqli sertifika
 
 ---
 
-> **Bu repozitoriy haqida.** Bu — platformaning **ochiq tanishtiruv** repozitoriysi:
-> arxitektura, texnologiyalar va imkoniyatlar tavsifi. Mahsulot kodi yopiq
-> (proprietary) va bu yerda joylashtirilmagan. Kodni ko'rish talab qilinsa,
-> hakamlar/investorlar uchun **NDA asosida demo va kod ko'rigi** tashkil qilinadi —
+> **Bu repozitoriy haqida.** Bu yerda **veb-ilovaning manba kodi**
+> (`src/` — React + TypeScript, ~24 000 satr) va platformaning texnik
+> hujjatlari joylashgan. **Tekshiruv dvigateli**, to'lov funksiyalari va
+> ma'lumotlar bazasi sxemasi yopiq (proprietary) — ular bu yerda **yo'q**.
+> O'sha qismlar uchun **NDA asosida demo va kod ko'rigi** tashkil qilinadi —
 > pastdagi «Aloqa» bo'limiga qarang.
 
 ---
@@ -149,6 +150,47 @@ Holat                   Ishlab turibdi — antiplagiat-edu.uz
 | [**Algoritm**](docs/ALGORITHM.md#uzbek) | Tekshiruv qanday ishlaydi — texnik tavsif |
 | [**Xavfsizlik**](docs/SECURITY.md#uzbek) | Ma'lumot himoyasi va maxfiylik yondashuvi |
 | [**Yo'l xaritasi**](docs/ROADMAP.md#uzbek) | Keyingi bosqichlar |
+
+## Repozitoriydagi kod
+
+Bu yerda **veb-ilova moduli** joylashgan — talaba, ustoz va universitetlar
+foydalanadigan mijoz qismi. **Asl kommit tarixi** bilan chop etilgan (2025–2026).
+
+```
+src/pages/         18 sahifa — tekshiruv, hisobot, kabinet, admin
+src/components/    64 ta UI komponent
+src/lib/           hisobot yaratish, PDF, natijani ko'rsatish
+src/i18n/          to'liq uz / ru / en tarjimalar
+src/integrations/  tiplashtirilgan Supabase mijozi
+public/            statik fayllar
+```
+
+**Stack:** React 18 · TypeScript · Vite · Tailwind CSS · shadcn/ui · Recharts ·
+jsPDF. Har bir tanlovning sababi — [Texnologiyalar](docs/TECH_STACK.md#uzbek).
+
+### Ishga tushirish
+
+```bash
+npm install
+npm run dev
+```
+
+Ilova uchta muhit o'zgaruvchisini kutadi — ularni `.env` fayliga yozing:
+
+```
+VITE_SUPABASE_URL=
+VITE_SUPABASE_PUBLISHABLE_KEY=
+VITE_SUPABASE_PROJECT_ID=
+```
+
+Boshqa buyruqlar: `npm run build`, `npm run test`, `npm run typecheck`,
+`npm run lint`.
+
+> **Eslatma.** Backend — tekshiruv dvigateli, 13 ta manba integratsiyasi,
+> to'lov funksiyalari va bazasi migratsiyalari — yopiq va alohida
+> repozitoriyda turadi. Shuning uchun bu modul mustaqil yig'iladi va
+> type-check'dan o'tadi, lekin haqiqiy tekshiruv uchun biz chop etmaydigan
+> backend kalitlari kerak.
 
 ## Jamoa
 
