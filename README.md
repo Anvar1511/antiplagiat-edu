@@ -2,179 +2,171 @@
 
 # antiplagiat-edu.uz
 
-**O'zbekiston oliy ta'lim muassasalari uchun akademik halollik platformasi**
+**Academic integrity platform for higher education in Uzbekistan**
 
-Plagiat · AI-matn aniqlash · Tarjima orqali ko'chirma · QR-tasdiqli sertifikat
+Plagiarism · AI-text detection · Cross-language copying · QR-verified certificates
 
-[🇺🇿 O'zbekcha](README.md) · [🇬🇧 English](README.en.md)
+[🇬🇧 English](README.md) · [🇺🇿 O'zbekcha](README.uz.md)
 
-[**antiplagiat-edu.uz**](https://antiplagiat-edu.uz) · Termiz, Surxondaryo · «OXUS IT ACADEMY» MChJ
+[**antiplagiat-edu.uz**](https://antiplagiat-edu.uz) · Termez, Surkhandarya · OXUS IT ACADEMY LLC
 
 </div>
 
 ---
 
-> **Bu repozitoriy haqida.** Bu — platformaning **ochiq tanishtiruv** repozitoriysi:
-> arxitektura, texnologiyalar va imkoniyatlar tavsifi. Mahsulot kodi yopiq
-> (proprietary) va bu yerda joylashtirilmagan. Kodni ko'rish talab qilinsa,
-> hakamlar/investorlar uchun **NDA asosida demo va kod ko'rigi** tashkil qilinadi —
-> pastdagi «Aloqa» bo'limiga qarang.
+> **About this repository.** This is the **public showcase** repository for the
+> platform: architecture, technology and capability documentation. The product
+> source code is proprietary and is not published here. If code review is
+> required, we arrange a **demo and code walkthrough under NDA** for judges and
+> investors — see [Contact](#contact).
 
 ---
 
-## Muammo
+## The problem
 
-O'zbekistonda har yili **500 000+ bitiruv malakaviy ishi, kurs ishi va
-dissertatsiya** himoya qilinadi. Ularni tekshirish bo'yicha ikkita jiddiy
-bo'shliq bor:
+Roughly **500,000+ theses, coursework projects and dissertations** are defended
+in Uzbekistan every year. Two serious gaps exist in how they are checked:
 
-**1. Mavjud yechimlar O'zbekiston kontekstini qamramaydi.**
-Bozordagi antiplagiat tizimlari asosan **rus segmentini** tekshiradi.
-O'zbek tilidagi manbalar, mahalliy OTM ishlari va xalqaro ilmiy bazalar
-tekshiruvdan tashqarida qoladi.
+**1. Existing tools do not cover the Uzbek context.**
+Plagiarism systems available on the market check mainly the **Russian-language
+segment**. Uzbek-language sources, local university archives and international
+academic databases fall outside their coverage.
 
-**2. AI yozgan matn eski usullar bilan topilmaydi.**
-ChatGPT yozgan matn hech qayerdan ko'chirilmagan — u **yangi** matn.
-Klassik plagiat tekshiruvi uni 100% original deb ko'rsatadi. Bugungi kunda
-talabalar ishlarining sezilarli qismi shu yo'l bilan yozilmoqda.
+**2. AI-written text is invisible to classical detection.**
+Text written by ChatGPT is not copied from anywhere — it is **new** text.
+Classical plagiarism checking reports it as 100% original. A significant share
+of student work is now produced this way.
 
-Bunga uchinchi muammo qo'shiladi: **tarjima orqali ko'chirma**. Rus yoki
-ingliz tilidagi matnni o'zbekchaga o'girib topshirish — an'anaviy tizimlar
-uchun ko'rinmas.
+A third problem compounds both: **translated copying**. Taking a Russian or
+English text and translating it into Uzbek defeats traditional systems entirely.
 
-## Yechim
+## The solution
 
-Bir tekshiruvda **19 ta mustaqil modul** ishlaydi va natijalar bitta
-hisobotga birlashtiriladi:
+A single check runs **19 independent modules** and merges their output into one
+report:
 
-| | Modul | Nima qiladi |
+| | Module | What it does |
 |---|---|---|
-| 📚 | **Plagiat tekshiruvi** | 1+ milliard hujjatdan iborat 13 ta tashqi baza |
-| 🤖 | **AI-matn aniqlash** | ChatGPT / Gemini / Claude yozgan matnni aniqlaydi |
-| 🌐 | **Tarjima plagiati** | UZ ↔ RU ↔ EN — tarjima orqali ko'chirilgan matn |
-| 🔁 | **Parafraz aniqlash** | So'zlari o'zgartirilgan, ma'nosi bir xil matn |
-| 🏫 | **Ichki hujjat bazasi** | Talaba ↔ talaba ko'chirma (o'sib boruvchi korpus) |
-| 📝 | **Iqtibos ajratish** | To'g'ri rasmiylashtirilgan iqtibos plagiat deb hisoblanmaydi (APA, GOST, MLA) |
-| 🧾 | **QR-tasdiqli sertifikat** | Universitet natijani mustaqil tekshira oladi |
+| 📚 | **Plagiarism detection** | 13 external databases, 1B+ documents |
+| 🤖 | **AI-text detection** | Identifies ChatGPT / Gemini / Claude output |
+| 🌐 | **Cross-language plagiarism** | UZ ↔ RU ↔ EN — copying via translation |
+| 🔁 | **Paraphrase detection** | Reworded text with unchanged meaning |
+| 🏫 | **Internal document corpus** | Student ↔ student copying (growing corpus) |
+| 📝 | **Citation exemption** | Properly formatted citations are not counted as plagiarism (APA, GOST, MLA) |
+| 🧾 | **QR-verified certificate** | Universities can independently verify a result |
 
-Natija — **rasmiy PDF hisobot** va **QR kodli sertifikat**. Sertifikatdagi
-QR kodi platformaning ochiq tekshiruv sahifasiga olib boradi, ya'ni
-universitet natijaning haqiqiyligini talabaning so'ziga ishonmasdan
-tasdiqlay oladi.
+The output is an **official PDF report** and a **QR-coded certificate**. The QR
+code resolves to a public verification page, so a university can confirm a
+result's authenticity without taking the student's word for it.
 
-## Ekran ko'rinishlari
+## Screenshots
 
 <div align="center">
 
-### Bosh sahifa
-<img src="screenshots/01-bosh-sahifa.png" alt="Bosh sahifa" width="850">
+### Landing page
+<img src="screenshots/06-landing-en.png" alt="Landing page" width="850">
 
-### Asosiy imkoniyatlar
-<img src="screenshots/02-imkoniyatlar.png" alt="Imkoniyatlar" width="850">
+### Core capabilities
+<img src="screenshots/02-imkoniyatlar.png" alt="Capabilities" width="850">
 
-### 19 ta tekshiruv moduli va manbalar bazasi
-<img src="screenshots/03-manbalar.png" alt="Manbalar bazasi" width="850">
+### 19 detection modules and source coverage
+<img src="screenshots/03-manbalar.png" alt="Source coverage" width="850">
 
-### Tariflar — talaba, ustoz va tashkilot uchun
-<img src="screenshots/04-tariflar.png" alt="Tariflar" width="850">
+### Pricing — students, teachers and institutions
+<img src="screenshots/04-tariflar.png" alt="Pricing" width="850">
 
-### Uch tilda: o'zbek, rus, ingliz
-<img src="screenshots/06-landing-en.png" alt="Inglizcha interfeys" width="850">
-
-### Mobil ko'rinish
-<img src="screenshots/05-mobil.png" alt="Mobil" width="300">
+### Mobile
+<img src="screenshots/05-mobil.png" alt="Mobile" width="300">
 
 </div>
 
-## Nima uchun bizniki boshqacha
+## What makes this different
 
-Bu farqlar marketing gapi emas — ularning har biri alohida ishlab chiqilgan
-texnik modul:
+Each of these is a separately engineered module, not a marketing claim:
 
-**Xalqaro bazalar + mahalliy kontekst birga.**
-Crossref, OpenAlex, Semantic Scholar, CORE, PubMed, arXiv kabi xalqaro
-bazalar bilan bir qatorda CyberLeninka (rus ilmiy segmenti) va o'zbek
-manbalari (ziyonet.uz, natlib.uz, lex.uz, OTM saytlari) ham tekshiriladi.
+**International databases plus local context.**
+Crossref, OpenAlex, Semantic Scholar, CORE, PubMed and arXiv are queried
+alongside CyberLeninka (the Russian academic segment) and Uzbek sources
+(ziyonet.uz, natlib.uz, lex.uz, university sites).
 
-**Tarjima orqali ko'chirma aniqlanadi.**
-Matn avtomatik tarjima qilinib, boshqa tillardagi manbalarga qarshi ham
-solishtiriladi. Bu O'zbekistonda eng ko'p uchraydigan, lekin deyarli hech
-qayerda tekshirilmaydigan ko'chirma turi.
+**Translated copying is detected.**
+Text is machine-translated and compared against sources in other languages.
+This is the most common form of copying in Uzbekistan and is checked almost
+nowhere else.
 
-**O'sib boruvchi ichki korpus.**
-Har bir tekshirilgan ish barmoq izi (fingerprint) ko'rinishida saqlanadi va
-keyingi tekshiruvlarda solishtiriladi. **Hujjat matni saqlanmaydi** — faqat
-qaytarib bo'lmaydigan xesh. Bu maxfiylik talabi bilan tanlangan yechim:
-platformada talabaning ishi saqlanmaydi, lekin ko'chirma baribir topiladi.
+**A growing internal corpus.**
+Every checked document is stored as a fingerprint and compared against future
+submissions. **The document text itself is never stored** — only an
+irreversible hash. This is a deliberate privacy trade-off: student work is not
+retained, yet copying is still detected.
 
-**AI aniqlash — bitta modeldan emas, ansambldan.**
-Bitta model xato qilishi mumkin. Bir nechta mustaqil «hakam» baho beradi va
-ular kelishmasa, tizim buni **ishonch darajasi** sifatida ochiq ko'rsatadi —
-foydalanuvchiga soxta aniqlik ko'rsatilmaydi.
+**AI detection by ensemble, not a single model.**
+One model can be wrong. Several independent judges score the text, and when
+they disagree the system surfaces that as an explicit **confidence level**
+rather than presenting false precision.
 
-**Manba ishlamasa — yashirilmaydi.**
-Tashqi baza javob bermasa yoki limitga urilsa, hisobotda **qaysi modul
-ishlamagani ochiq yoziladi**. Foydalanuvchi to'liq bo'lmagan tekshiruvni
-to'liq deb o'ylab qolmaydi.
+**Failed sources are disclosed, not hidden.**
+If an external database is unreachable or rate-limited, the report states
+**which module did not run**. Users are never shown a partial check presented
+as a complete one.
 
-## Kimlar uchun
+## Who it serves
 
-| Foydalanuvchi | Qanday ishlatadi |
+| User | How they use it |
 |---|---|
-| **Talaba** | Ishini himoyagacha o'zi tekshiradi, sertifikat oladi |
-| **Ustoz** | O'quvchilariga topshiriq beradi, natijalarni bir panelda ko'radi |
-| **Universitet** | Korporativ kabinet: cheksiz hisoblar, umumiy kvota, hisobotlar |
-| **Telegram bot** | Saytga kirmasdan, bot orqali tez tekshiruv |
+| **Student** | Self-checks before defense, receives a certificate |
+| **Teacher** | Issues assignments, reviews all results in one panel |
+| **University** | Corporate workspace: unlimited seats, shared quota, reporting |
+| **Telegram bot** | Quick checks without opening the website |
 
-## Holat va natijalar
+## Traction
 
 ```
-Foydalanuvchilar        1 400+
-Daromad                 36 mln so'm  (birinchi 2 oyda)
-Tekshiruv modullari     19 ta
-Hujjatlar bazasi        1+ milliard
-Interfeys tillari       3 (uz / ru / en)
-Holat                   Ishlab turibdi — antiplagiat-edu.uz
+Users                   1,400+
+Revenue                 36M UZS   (first 2 months)
+Detection modules       19
+Document coverage       1B+
+Interface languages     3 (uz / ru / en)
+Status                  Live — antiplagiat-edu.uz
 ```
 
-> Ko'rsatkichlar oxirgi yangilanish sanasiga oid. Joriy raqamlar uchun
-> [aloqa](#aloqa) bo'limiga qarang.
+> Figures reflect the last update. Contact us for current numbers.
 
-## Texnik hujjatlar
+## Technical documentation
 
-| Hujjat | Mazmuni |
+| Document | Contents |
 |---|---|
-| [**Arxitektura**](docs/ARCHITECTURE.md) | Tizim tuzilishi, ma'lumot oqimi, diagrammalar |
-| [**Texnologiyalar**](docs/TECH_STACK.md) | Stack va har bir tanlovning sababi |
-| [**Algoritm**](docs/ALGORITHM.md) | Tekshiruv qanday ishlaydi — texnik tavsif |
-| [**Xavfsizlik**](docs/SECURITY.md) | Ma'lumot himoyasi va maxfiylik yondashuvi |
-| [**Yo'l xaritasi**](docs/ROADMAP.md) | Keyingi bosqichlar |
+| [**Architecture**](docs/ARCHITECTURE.md) | System structure, data flow, diagrams |
+| [**Tech stack**](docs/TECH_STACK.md) | Stack and the reasoning behind each choice |
+| [**Algorithm**](docs/ALGORITHM.md) | How detection works — technical description |
+| [**Security**](docs/SECURITY.md) | Data protection and privacy approach |
+| [**Roadmap**](docs/ROADMAP.md) | What comes next |
 
-## Jamoa
+## Team
 
-| Ism | Rol | Tajriba |
+| Name | Role | Background |
 |---|---|---|
-| **Anvar Raxmadullayev** | Asoschi, CEO | 5 yil — raqamli marketing va biznes |
-| **Oybek Mavlonov** | Marketing va sotuv | 3 yil — marketing, sotuv |
-| **Abdulla Avazov** | Loyiha menejeri | 2 yil — mahsulot boshqaruvi |
+| **Anvar Rakhmadullayev** | Founder, CEO | 5 years — digital marketing and business |
+| **Oybek Mavlonov** | Marketing and sales | 3 years — marketing, sales |
+| **Abdulla Avazov** | Project manager | 2 years — product management |
 
-## Aloqa
+## Contact
 
-- **Sayt** — [antiplagiat-edu.uz](https://antiplagiat-edu.uz)
+- **Website** — [antiplagiat-edu.uz](https://antiplagiat-edu.uz)
 - **Telegram** — [@antiplagiat_supportbot](https://t.me/antiplagiat_supportbot)
 - **Email** — info@antiplagiat-edu.uz
-- **Tashkilot** — «OXUS IT ACADEMY» MChJ, Termiz shahri, Surxondaryo viloyati
+- **Company** — OXUS IT ACADEMY LLC, Termez, Surkhandarya region, Uzbekistan
 
-**Hakamlar va investorlar uchun:** to'liq demo, jonli tizimni ko'rish va
-NDA asosida kod ko'rigi tashkil qilinadi. Yuqoridagi manzillarga murojaat qiling.
+**For judges and investors:** we provide a full demo, live system access and a
+code walkthrough under NDA. Please reach out via the channels above.
 
 ---
 
 <div align="center">
 <sub>
 
-© 2026 «OXUS IT ACADEMY» MChJ. Barcha huquqlar himoyalangan.<br>
-Mahsulot kodi yopiq. Bu repozitoriy faqat tanishtiruv uchun.
+© 2026 OXUS IT ACADEMY LLC. All rights reserved.<br>
+Product source code is proprietary. This repository is for presentation only.
 
 </sub>
 </div>

@@ -1,6 +1,164 @@
-# Tekshiruv algoritmi
+# Detection Algorithm
 
-> [🇺🇿 O'zbekcha](ALGORITHM.md) · [🇬🇧 English version below](#english)
+> 🇬🇧 **English** · [🇺🇿 O'zbekcha](#uzbek)
+
+This document explains **how detection works**. Exact parameters, weights and
+thresholds are not disclosed — they are trade secrets.
+
+## Core principle
+
+A single metric is not enough. Different kinds of copying require
+**different methods**:
+
+| Kind of copying | How it is found |
+|---|---|
+| Direct copy | Comparing text fragments |
+| Reworded (paraphrase) | Semantic similarity |
+| Translated from another language | Translate first, then compare |
+| AI-written text | Statistical signals + model judgement |
+| Student ↔ student | Internal fingerprint corpus |
+
+## Stage 1: Text preparation
+
+### Removing evasion characters
+
+A known way to defeat detection is substituting a Cyrillic «а» for a Latin
+«a». They look **identical** on screen but are different characters, so the
+text matches nothing. The same is done with **zero-width characters** and
+**exotic space characters**.
+
+The platform normalises all of these and **reports how many were found**. A
+high count is itself a signal of deliberate evasion.
+
+### Language detection
+
+Language (Uzbek / Russian / English) is detected automatically, and every
+later stage adapts to it — query construction, source selection and
+translation direction.
+
+## Stage 2: Finding sources
+
+A whole document cannot be sent to every database, so **representative
+queries** are extracted. Critically, they are drawn evenly from the
+**beginning, middle and end** of the document. Sampling only the opening would
+clear a paper whose introduction is original but whose body is copied.
+
+## Stage 3: Comparison
+
+### Shingling (n-grams)
+
+Text is split into overlapping word groups, and similarity is derived from how
+many groups two documents share.
+
+### Length-independent sampling
+
+There is a **serious mathematical trap** here, which we addressed specifically.
+
+Storing every group is expensive, so a subset is sampled. The naive approach —
+"take every n-th" — makes `n` depend on document length:
+
+```
+100-page thesis  → every 125th
+10-page excerpt  → every 13th
+```
+
+The two documents then sample **non-overlapping** regions of the hash space.
+Even when the smaller document is contained **entirely** within the larger one,
+the measured intersection is near zero.
+
+The fix is **threshold-based (mod-p) sampling**: every document samples from
+the same small hash space, so intersection no longer depends on length.
+
+> Student-to-student comparison — the single most valuable capability for a
+> university — works or fails entirely on this detail.
+
+### Containment and Jaccard
+
+Both measures are used. **Containment matters more** for copy detection: a
+10-page excerpt inside a 200-page book yields a low Jaccard score (the
+documents differ hugely in size) but a high containment score — and
+containment is the correct answer here.
+
+## Stage 4: AI text detection
+
+### Why this is a separate problem
+
+Text written by ChatGPT is **not copied from anywhere**. Comparing it against
+sources yields nothing, because it genuinely is new text. A completely
+different method is required.
+
+### Statistical signals
+
+Human writing is **uneven** — a long sentence follows a short one, rhythm
+shifts, some words repeat. AI output is **smooth**. Measurable signals include
+**burstiness** (variance in sentence length), **type-token ratio** (lexical
+richness) and characteristic AI phrasing.
+
+### Ensemble judgement
+
+A single model can be wrong — especially in Uzbek, since models are trained
+predominantly on English. Several **independent judges** therefore score the
+text separately.
+
+```mermaid
+flowchart LR
+    M["Text"] --> H1["Judge 1"]
+    M --> H2["Judge 2"]
+    M --> H3["Statistical analysis"]
+    H1 --> B{"Level of<br/>agreement"}
+    H2 --> B
+    H3 --> B
+    B -->|"all agree"| Y["High confidence"]
+    B -->|"they disagree"| P["Low confidence —<br/>disclosed to the user"]
+```
+
+When the judges disagree, the system **does not hide it**: the report shows
+reduced confidence. Presenting false precision in a decision that affects a
+student's academic standing would be wrong.
+
+## Stage 5: Citation exemption
+
+A properly formatted citation is **not plagiarism** — it is a normal part of
+scholarly work. The platform detects quoted, attributed passages (APA, GOST,
+MLA) and excludes them.
+
+This creates an **abuse risk**: quoting the entire paper and claiming it is all
+citation. The exemption is therefore **capped at a bounded share**; anything
+beyond that still counts.
+
+## Stage 6: Score fusion
+
+Module results are combined under two strict rules:
+
+**1. A clean document must read as clean.** A paper with no copying must score
+near zero. Adding a defensive margin "just in case" destroys user trust.
+
+**2. More evidence must not lower the score.** Finding additional copying must
+never decrease the total. This monotonicity property is verified separately.
+
+## Integrity principles
+
+These are product decisions rather than technical ones — and they matter more
+to us:
+
+**A failed module is never hidden.** If an external source does not respond,
+the report names **which module did not run**. Otherwise users mistake a
+partial check for a complete one.
+
+**Truncation is disclosed.** If a document exceeds the limit, part of it is
+checked — and the user is told. The percentage is calculated against the
+**whole** document, not just the checked portion.
+
+**Document text is never stored.** Only an irreversible fingerprint is
+retained for comparison. Student work does not remain on the platform.
+
+---
+
+<a name="uzbek"></a>
+
+# Tekshiruv algoritmi (O'zbekcha)
+
+> [🇬🇧 English versiya yuqorida](ALGORITHM.md) · 🇺🇿 **O'zbekcha**
 
 Bu hujjat tekshiruv **qanday ishlashini** tushuntiradi. Aniq parametrlar,
 og'irlik koeffitsientlari va sozlamalar — savdo siri sifatida ochilmaydi.
@@ -192,142 +350,3 @@ hujjatga nisbatan hisoblanadi.
 **Hujjat matni saqlanmaydi.**
 Solishtirish uchun faqat qaytarib bo'lmaydigan barmoq izi saqlanadi.
 Talabaning ishi platformada qolmaydi.
-
----
-
-<a name="english"></a>
-
-# Detection Algorithm (English)
-
-This document explains **how detection works**. Exact parameters, weights and
-thresholds are not disclosed — they are trade secrets.
-
-## Core principle
-
-A single metric is not enough. Different kinds of copying require different
-methods: direct copying is found by comparing text fragments; paraphrase by
-semantic similarity; translated copying by translating first and then
-comparing; AI-written text by statistical signals plus model judgement;
-student-to-student copying via an internal fingerprint corpus.
-
-## Stage 1: Text preparation
-
-### Removing evasion characters
-
-A known way to defeat detection is substituting a Cyrillic «а» for a Latin
-«a». They look **identical** on screen but are different characters, so the
-text matches nothing. The same is done with **zero-width characters** and
-**exotic space characters**.
-
-The platform normalises all of these and **reports how many were found**. A
-high count is itself a signal of deliberate evasion.
-
-### Language detection
-
-Language (Uzbek / Russian / English) is detected automatically, and every
-later stage adapts to it — query construction, source selection and
-translation direction.
-
-## Stage 2: Finding sources
-
-A whole document cannot be sent to every database, so **representative
-queries** are extracted. Critically, they are drawn evenly from the
-**beginning, middle and end** of the document. Sampling only the opening would
-clear a paper whose introduction is original but whose body is copied.
-
-## Stage 3: Comparison
-
-### Shingling (n-grams)
-
-Text is split into overlapping word groups, and similarity is derived from how
-many groups two documents share.
-
-### Length-independent sampling
-
-There is a **serious mathematical trap** here, which we addressed specifically.
-
-Storing every group is expensive, so a subset is sampled. The naive approach —
-"take every n-th" — makes `n` depend on document length:
-
-```
-100-page thesis  → every 125th
-10-page excerpt  → every 13th
-```
-
-The two documents then sample **non-overlapping** regions of the hash space.
-Even when the smaller document is contained **entirely** within the larger one,
-the measured intersection is near zero.
-
-The fix is **threshold-based (mod-p) sampling**: every document samples from
-the same small hash space, so intersection no longer depends on length.
-
-> Student-to-student comparison — the single most valuable capability for a
-> university — works or fails entirely on this detail.
-
-### Containment and Jaccard
-
-Both measures are used. **Containment matters more** for copy detection: a
-10-page excerpt inside a 200-page book yields a low Jaccard score (the
-documents differ hugely in size) but a high containment score — and
-containment is the correct answer here.
-
-## Stage 4: AI text detection
-
-### Why this is a separate problem
-
-Text written by ChatGPT is **not copied from anywhere**. Comparing it against
-sources yields nothing, because it genuinely is new text. A completely
-different method is required.
-
-### Statistical signals
-
-Human writing is **uneven** — a long sentence follows a short one, rhythm
-shifts, some words repeat. AI output is **smooth**. Measurable signals include
-**burstiness** (variance in sentence length), **type-token ratio** (lexical
-richness) and characteristic AI phrasing.
-
-### Ensemble judgement
-
-A single model can be wrong — especially in Uzbek, since models are trained
-predominantly on English. Several **independent judges** therefore score the
-text separately.
-
-When the judges disagree, the system **does not hide it**: the report shows
-reduced confidence. Presenting false precision in a decision that affects a
-student's academic standing would be wrong.
-
-## Stage 5: Citation exemption
-
-A properly formatted citation is **not plagiarism** — it is a normal part of
-scholarly work. The platform detects quoted, attributed passages (APA, GOST,
-MLA) and excludes them.
-
-This creates an **abuse risk**: quoting the entire paper and claiming it is all
-citation. The exemption is therefore **capped at a bounded share**; anything
-beyond that still counts.
-
-## Stage 6: Score fusion
-
-Module results are combined under two strict rules:
-
-**1. A clean document must read as clean.** A paper with no copying must score
-near zero. Adding a defensive margin "just in case" destroys user trust.
-
-**2. More evidence must not lower the score.** Finding additional copying must
-never decrease the total. This monotonicity property is verified separately.
-
-## Integrity principles
-
-These are product decisions rather than technical ones — and they matter more
-to us:
-
-**A failed module is never hidden.** If an external source does not respond,
-the report names **which module did not run**. Otherwise users mistake a
-partial check for a complete one.
-
-**Truncation is disclosed.** If a document exceeds the limit, part of it is
-checked — and the user is told. The percentage is calculated against the
-**whole** document, not just the checked portion.
-
-**Document text is never stored.** Only an irreversible fingerprint is
-retained for comparison. Student work does not remain on the platform.

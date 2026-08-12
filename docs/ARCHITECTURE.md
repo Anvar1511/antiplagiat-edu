@@ -1,6 +1,171 @@
-# Arxitektura
+# Architecture
 
-> [🇺🇿 O'zbekcha](ARCHITECTURE.md) · [🇬🇧 English version below](#english)
+> 🇬🇧 **English** · [🇺🇿 O'zbekcha](#uzbek)
+
+This document describes the platform's technical structure. The source code
+is proprietary — what follows are the architectural decisions and the
+reasoning behind them.
+
+## Overview
+
+The platform is built on a **serverless** architecture: there is no
+continuously running server, and compute starts only when a request arrives.
+This was a deliberate choice for an education product, where load is highly
+uneven — during defense season (May–June) daily checks rise by an order of
+magnitude, and stay low the rest of the year.
+
+```mermaid
+flowchart LR
+    subgraph M["CLIENT"]
+        direction TB
+        web["Web app<br/>React + TypeScript"]
+        tg["Telegram bot"]
+    end
+
+    subgraph E["SERVERLESS LAYER"]
+        direction TB
+        check["Check<br/>engine"]
+        biz["Payments · Auth<br/>Certificates"]
+    end
+
+    subgraph D["DATA — PostgreSQL"]
+        direction TB
+        ctrl[("Queue · Cache<br/>API budget")]
+        fp[("Fingerprints<br/>no text, hashes only")]
+        rls[("User data<br/>row level security")]
+    end
+
+    subgraph X["EXTERNAL SOURCES"]
+        direction TB
+        acad["13 academic databases<br/>Crossref · OpenAlex · PubMed…"]
+        llm["LLM ensemble<br/>AI-text judges"]
+    end
+
+    web --> check
+    tg --> check
+    web --> biz
+    biz --> rls
+
+    check --> ctrl
+    check --> fp
+    check --> llm
+    ctrl --> acad
+```
+
+## The path of a single check
+
+1. The user uploads a document (PDF / DOCX / text).
+2. Text is extracted and sanitized.
+3. The engine requests a slot in the **queue**.
+4. Quota is consumed **atomically** — this happens after the queue admission,
+   so a busy system never charges a user for a check it did not run.
+5. In parallel: source databases are searched (through cache and rate budget),
+   and the text is scored by an **ensemble of AI judges**.
+6. Properly formatted citations are excluded.
+7. Scores are combined into a single report.
+8. A fingerprint is stored — **without the document text**.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as User
+    participant E as Check engine
+    participant Q as Queue
+    participant C as Cache + budget
+    participant S as External sources
+    participant A as AI judges
+
+    U->>E: Document (PDF / DOCX / text)
+    E->>E: Extract and sanitize text
+    E->>Q: Request a slot
+    Q-->>E: Admitted (or "please wait")
+    E->>E: Consume quota atomically
+
+    par Source search
+        C-->>E: Cached result
+        E->>C: Query (per source)
+        C->>S: On cache miss — request
+        S-->>C: Result (written to cache)
+    and AI analysis
+        E->>A: Text chunks
+        A-->>E: Several independent scores
+    end
+
+    E->>E: Exempt citations
+    E->>E: Fuse scores
+    E-->>U: Report + certificate
+    E->>E: Store fingerprint (no text)
+```
+
+### Why there is a queue
+
+Each check issues roughly **79 external HTTP requests**. If 20 students check
+at once, 1,580 requests fire simultaneously and hit external rate limits — so
+**everyone** gets a degraded result.
+
+The queue prevents this: only a bounded number of checks run at a time; the
+rest wait a few seconds and then receive a **complete** check. The limit lives
+in the database and can be changed without redeploying.
+
+### Why there is a cache
+
+Fifty students at one university write on similar topics, producing largely
+identical search queries. The cache has two layers: search results per source,
+and the fetched page text.
+
+### API budget
+
+Each serverless invocation runs in isolation and cannot see the others, so a
+"N requests per second" limit cannot be enforced in application code. Instead
+the counter lives **in the database** and is updated atomically, so all
+parallel checks draw from one shared budget. When a budget is exhausted, that
+source is skipped for that check — and this is **disclosed to the user**.
+
+## Layers
+
+**Client** — a single-page application, no server-side rendering; heavy parts
+(PDF generation, charts) load on demand. Three languages are fully supported:
+Uzbek, Russian, English — not only in the interface, but in results, reports
+and certificates.
+
+**Serverless** — 16 separate functions (check engine, payments, auth,
+certificate signing, Telegram bot, email queue, and others). The separation is
+a **security boundary**: payment logic runs apart from checking logic, so a
+fault in one does not affect the other.
+
+**Data** — PostgreSQL with **Row Level Security**. Access control lives in the
+database itself rather than in application code, so even an application bug
+cannot expose another user's data. The schema is versioned through **75
+migrations**. See [Security](SECURITY.md).
+
+## Scale
+
+| Load | Approach |
+|---|---|
+| Many concurrent checks | Queue with bounded parallelism |
+| Repeated searches | Two-layer cache |
+| External API limits | Shared budget counter in the database |
+| Uneven seasonal load | Serverless — scales automatically |
+| Large documents (80 pages) | Chunked processing, inverted index |
+
+## Project size
+
+```
+Serverless functions      16
+Application pages         18
+Database                  37 tables, 75 migrations
+Codebase                  ~39,500 lines (TypeScript + SQL)
+Detection modules         19
+Interface languages       3
+```
+
+---
+
+<a name="uzbek"></a>
+
+# Arxitektura (O'zbekcha)
+
+> [🇬🇧 English versiya yuqorida](ARCHITECTURE.md) · 🇺🇿 **O'zbekcha**
 
 Bu hujjat platformaning texnik tuzilishini tavsiflaydi. Manba kodi
 yopiq — bu yerda arxitektura qarorlari va ularning sabablari yoritilgan.
@@ -177,87 +342,3 @@ Kod hajmi                 ~39 500 satr (TypeScript + SQL)
 Tekshiruv modullari       19 ta
 Interfeys tillari         3 ta
 ```
-
----
-
-<a name="english"></a>
-
-# Architecture (English)
-
-This document describes the platform's technical structure. The source code
-is proprietary — what follows are the architectural decisions and the
-reasoning behind them.
-
-## Overview
-
-The platform is built on a **serverless** architecture: there is no
-continuously running server, and compute starts only when a request arrives.
-This was a deliberate choice for an education product, where load is highly
-uneven — during defense season (May–June) daily checks rise by an order of
-magnitude, and stay low the rest of the year.
-
-See the diagrams in the Uzbek section above; they are language-independent.
-
-## The path of a single check
-
-1. The user uploads a document (PDF / DOCX / text).
-2. Text is extracted and sanitized.
-3. The engine requests a slot in the **queue**.
-4. Quota is consumed **atomically** — this happens after the queue admission,
-   so a busy system never charges a user for a check it did not run.
-5. In parallel: source databases are searched (through cache and rate budget),
-   and the text is scored by an **ensemble of AI judges**.
-6. Properly formatted citations are excluded.
-7. Scores are combined into a single report.
-8. A fingerprint is stored — **without the document text**.
-
-### Why there is a queue
-
-Each check issues roughly **79 external HTTP requests**. If 20 students check
-at once, 1,580 requests fire simultaneously and hit external rate limits — so
-**everyone** gets a degraded result.
-
-The queue prevents this: only a bounded number of checks run at a time; the
-rest wait a few seconds and then receive a **complete** check. The limit lives
-in the database and can be changed without redeploying.
-
-### Why there is a cache
-
-Fifty students at one university write on similar topics, producing largely
-identical search queries. The cache has two layers: search results per source,
-and the fetched page text.
-
-### API budget
-
-Each serverless invocation runs in isolation and cannot see the others, so a
-"N requests per second" limit cannot be enforced in application code. Instead
-the counter lives **in the database** and is updated atomically, so all
-parallel checks draw from one shared budget. When a budget is exhausted, that
-source is skipped for that check — and this is **disclosed to the user**.
-
-## Layers
-
-**Client** — a single-page application, no server-side rendering; heavy parts
-(PDF generation, charts) load on demand. Three languages are fully supported:
-Uzbek, Russian, English — not only in the interface, but in results, reports
-and certificates.
-
-**Serverless** — 16 separate functions (check engine, payments, auth,
-certificate signing, Telegram bot, email queue, and others). The separation is
-a **security boundary**: payment logic runs apart from checking logic, so a
-fault in one does not affect the other.
-
-**Data** — PostgreSQL with **Row Level Security**. Access control lives in the
-database itself rather than in application code, so even an application bug
-cannot expose another user's data. The schema is versioned through **75
-migrations**. See [Security](SECURITY.md).
-
-## Scale
-
-| Load | Approach |
-|---|---|
-| Many concurrent checks | Queue with bounded parallelism |
-| Repeated searches | Two-layer cache |
-| External API limits | Shared budget counter in the database |
-| Uneven seasonal load | Serverless — scales automatically |
-| Large documents (80 pages) | Chunked processing, inverted index |

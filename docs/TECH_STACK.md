@@ -1,6 +1,106 @@
-# Texnologiyalar
+# Tech Stack
 
-> [🇺🇿 O'zbekcha](TECH_STACK.md) · [🇬🇧 English version below](#english)
+> 🇬🇧 **English** · [🇺🇿 O'zbekcha](#uzbek)
+
+Each choice is listed with its reason — the list itself matters less than
+**why this and not something else**.
+
+## Frontend
+
+| Technology | Role | Why this one |
+|---|---|---|
+| **React 18** | UI library | Large ecosystem, component reuse |
+| **TypeScript** | Language | Catches a large class of errors **before** runtime — essential in a system handling payments and quotas |
+| **Vite** | Build | Fast builds, automatic code splitting |
+| **Tailwind CSS** | Styling | One design system; mobile and desktop from one codebase |
+| **shadcn/ui** | Components | Accessibility built in, full design control retained |
+| **Framer Motion** | Animation | Page transitions and non-janky loading |
+| **Recharts** | Charts | Report visualisations |
+| **jsPDF** | PDF | Report and certificate generation in the browser |
+
+**Code splitting** is worth calling out: the PDF generator and charting
+libraries are heavy. They load on the report page, not the landing page — so a
+mobile user on a slow connection opens the site quickly.
+
+## Backend
+
+| Technology | Role | Why this one |
+|---|---|---|
+| **Supabase Edge Functions** | Serverless compute | No always-on server needed; load is seasonal |
+| **Deno** | Runtime | Secure by default — no file or network access without explicit permission |
+| **PostgreSQL** | Database | Transactions, RLS and full-text search in one system |
+| **Row Level Security** | Access control | Permission checks live in the **database**, not the application |
+| **pgmq + pg_cron** | Queue and scheduling | Email queue, automated cleanup |
+
+### Why serverless
+
+Load for an education product is highly uneven across the year: low from
+January to April, an order of magnitude higher in May–June (defense season),
+moderate for the rest. An always-on server is wrong in both directions — too
+small in season, wasted spend outside it. Serverless bills actual usage and
+expands automatically when the season hits.
+
+### Why PostgreSQL
+
+The project simultaneously required **transactions** (payments and quota),
+**row-level security**, **array indexing** (fingerprint comparison), **JSON
+storage** (cache) and **scheduled jobs**. PostgreSQL provides all of these, so
+no additional systems needed to be introduced.
+
+## Detection coverage
+
+| Source | Coverage | Segment |
+|---|---|---|
+| Crossref | 130M+ | International scholarly metadata |
+| OpenAlex | 250M+ | Open academic graph |
+| Semantic Scholar | 200M+ | AI-powered research database |
+| CORE | 250M+ | Open access — **full text** |
+| PubMed | 37M+ | Medicine and biology |
+| Europe PMC | 40M+ | European biomedical literature |
+| arXiv | 2.4M+ | Physics, mathematics, CS preprints |
+| DOAJ | 20K+ journals | Open access journals |
+| CyberLeninka | 3M+ | **Russian academic segment** — full text |
+| Wikipedia | 60M+ | EN / RU / UZ |
+| Google Books | 40M+ | Books and publications |
+| Internet Archive | 35M+ | Historical and archived documents |
+| Uzbek sources | — | ziyonet.uz, natlib.uz, lex.uz, university sites |
+
+**CyberLeninka and the Uzbek sources** are the two decisive entries for the
+local market. International systems do not cover them.
+
+### AI and analysis
+
+| Module | Purpose |
+|---|---|
+| **LLM ensemble** | Several independent models score AI-written text |
+| **Statistical analysis** | Burstiness, TTR, sentence rhythm — measurable traits of AI text |
+| **Translation module** | UZ ↔ RU ↔ EN — detects copying through translation |
+| **Internal corpus** | Student ↔ student comparison via fingerprints |
+
+## Integrations
+
+| Service | Purpose |
+|---|---|
+| **Payme** | Payments (Uzbekistan's national payment system) |
+| **Telegram Bot API** | Checking via bot, OTP delivery |
+| **QR codes** | Independent certificate verification |
+
+## Quality controls
+
+| Control | Why |
+|---|---|
+| **TypeScript strict** | Type errors block the build |
+| **Migrations** | Every schema change is versioned and reversible |
+| **Error boundaries** | One failing component does not white-screen the page |
+| **Specific error messages** | Users see **what happened**, not "an error occurred" |
+
+---
+
+<a name="uzbek"></a>
+
+# Texnologiyalar (O'zbekcha)
+
+> [🇬🇧 English versiya yuqorida](TECH_STACK.md) · 🇺🇿 **O'zbekcha**
 
 Har bir tanlov sababi bilan yozilgan — ro'yxatning o'zi emas, **nima uchun
 aynan shu** degan savolga javob muhim.
@@ -105,78 +205,3 @@ qiluvchi. Xalqaro tizimlar ularni qamramaydi.
 | **Migratsiyalar** | Bazadagi har bir o'zgarish versiyalangan va qaytariladigan |
 | **Xatolik chegarasi (Error Boundary)** | Bitta komponent qulasa ham butun sahifa oq bo'lib qolmaydi |
 | **Aniq xato xabarlari** | Foydalanuvchi «Xatolik yuz berdi» emas, **nima bo'lganini** ko'radi |
-
----
-
-<a name="english"></a>
-
-# Tech Stack (English)
-
-Each choice is listed with its reason — the list itself matters less than
-**why this and not something else**.
-
-## Frontend
-
-| Technology | Role | Why this one |
-|---|---|---|
-| **React 18** | UI library | Large ecosystem, component reuse |
-| **TypeScript** | Language | Catches a large class of errors **before** runtime — essential in a system handling payments and quotas |
-| **Vite** | Build | Fast builds, automatic code splitting |
-| **Tailwind CSS** | Styling | One design system; mobile and desktop from one codebase |
-| **shadcn/ui** | Components | Accessibility built in, full design control retained |
-| **Framer Motion** | Animation | Page transitions and non-janky loading |
-| **Recharts** | Charts | Report visualisations |
-| **jsPDF** | PDF | Report and certificate generation in the browser |
-
-**Code splitting** is worth calling out: the PDF generator and charting
-libraries are heavy. They load on the report page, not the landing page — so a
-mobile user on a slow connection opens the site quickly.
-
-## Backend
-
-| Technology | Role | Why this one |
-|---|---|---|
-| **Supabase Edge Functions** | Serverless compute | No always-on server needed; load is seasonal |
-| **Deno** | Runtime | Secure by default — no file or network access without explicit permission |
-| **PostgreSQL** | Database | Transactions, RLS and full-text search in one system |
-| **Row Level Security** | Access control | Permission checks live in the **database**, not the application |
-| **pgmq + pg_cron** | Queue and scheduling | Email queue, automated cleanup |
-
-### Why serverless
-
-Load for an education product is highly uneven across the year: low from
-January to April, an order of magnitude higher in May–June (defense season),
-moderate for the rest. An always-on server is wrong in both directions — too
-small in season, wasted spend outside it. Serverless bills actual usage and
-expands automatically when the season hits.
-
-### Why PostgreSQL
-
-The project simultaneously required **transactions** (payments and quota),
-**row-level security**, **array indexing** (fingerprint comparison), **JSON
-storage** (cache) and **scheduled jobs**. PostgreSQL provides all of these, so
-no additional systems needed to be introduced.
-
-## Detection coverage
-
-See the source table in the Uzbek section above. Two entries are decisive for
-the local market and are not covered by international systems:
-**CyberLeninka** (the Russian academic segment) and **Uzbek sources**
-(ziyonet.uz, natlib.uz, lex.uz, university websites).
-
-## Integrations
-
-| Service | Purpose |
-|---|---|
-| **Payme** | Payments (Uzbekistan's national payment system) |
-| **Telegram Bot API** | Checking via bot, OTP delivery |
-| **QR codes** | Independent certificate verification |
-
-## Quality controls
-
-| Control | Why |
-|---|---|
-| **TypeScript strict** | Type errors block the build |
-| **Migrations** | Every schema change is versioned and reversible |
-| **Error boundaries** | One failing component does not white-screen the page |
-| **Specific error messages** | Users see **what happened**, not "an error occurred" |

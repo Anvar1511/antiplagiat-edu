@@ -1,6 +1,107 @@
-# Xavfsizlik va maxfiylik
+# Security and Privacy
 
-> [🇺🇿 O'zbekcha](SECURITY.md) · [🇬🇧 English version below](#english)
+> 🇬🇧 **English** · [🇺🇿 O'zbekcha](#uzbek)
+
+The platform handles students' academic work and payment data. This document
+describes the **approach**; specific configuration and internal details are not
+disclosed.
+
+## Core principle: protection in the database, not the application
+
+In many applications, access control is written in application code. The
+weakness is that a **single** forgotten check opens the whole system.
+
+Here access control is enforced **inside PostgreSQL** through Row Level
+Security. The database applies the rules to every query itself. Even if the
+application has a bug, a user **cannot** retrieve someone else's data —
+because the database will not return it.
+
+## Privacy: document text is never stored
+
+This is the most important decision.
+
+After a check, the document's **text is not retained**. Only an
+**irreversible fingerprint** remains for comparison; the original text cannot
+be reconstructed from it.
+
+This means:
+- Student work does not remain on the platform
+- Even a database compromise would not expose documents
+- Copying is still detected, via fingerprints
+
+This commitment is stated in our Privacy Policy.
+
+## Payment integrity
+
+The classic flaw in payment systems is letting the **client** send the price —
+allowing a request to be modified to pay a token amount for an annual plan.
+
+Here the price is computed **server-side only**, derived from the plan name.
+The client sends **only the plan name**, never an amount. A single source of
+truth for pricing lives in the database.
+
+An additional layer: a database constraint rejects any record whose amount does
+not match its plan.
+
+## Quota and checks
+
+Check credits are consumed **atomically**: two simultaneous requests cannot
+spend the same credit twice.
+
+If an error occurs, the **credit is refunded**. A user must never pay and
+receive nothing due to a technical fault.
+
+When the queue is full, **no credit is taken at all** — the system reserves a
+queue slot before consuming credit. A "please wait" response can therefore
+never cost money.
+
+## Certificates
+
+Certificates are stored **privately** and are reachable only through
+**time-limited signed links** that stop working once they expire.
+
+The QR code resolves to a **public verification page**, so a university can
+independently confirm a certificate's authenticity — without gaining access to
+anyone else's document.
+
+## Engineering practices
+
+| Practice | What it provides |
+|---|---|
+| **Versioned migrations** | Every schema change is recorded and reversible |
+| **Least privilege** | Each role receives only the permissions it needs |
+| **No secrets in code** | Keys and passwords live only in environment configuration |
+| **Migrations tested first** | Changes are verified against a separate database before release |
+| **Security auditing** | Vulnerabilities are searched for systematically and closed |
+
+### On testing migrations
+
+Before reaching production, a database change is applied to a **separate
+PostgreSQL instance** and verified in both directions:
+
+1. **Is the attack blocked** — was the vulnerability actually closed
+2. **Do legitimate flows still work** — was normal usage broken
+
+The second is no less important than the first: "securing" a system by locking
+out its users is a failure, not a fix.
+
+## Reporting a vulnerability
+
+If you find a security issue, please report it **privately**:
+
+- **Email** — info@antiplagiat-edu.uz
+- **Telegram** — [@antiplagiat_supportbot](https://t.me/antiplagiat_supportbot)
+
+We aim to respond promptly and will credit you after the issue is resolved, if
+you would like us to.
+
+---
+
+<a name="uzbek"></a>
+
+# Xavfsizlik va maxfiylik (O'zbekcha)
+
+> [🇬🇧 English versiya yuqorida](SECURITY.md) · 🇺🇿 **O'zbekcha**
 
 Platforma talabalarning akademik ishlari va to'lov ma'lumotlari bilan
 ishlaydi. Bu hujjat **yondashuvni** tavsiflaydi; aniq sozlamalar va
@@ -104,102 +205,3 @@ xabar bering:
 
 Javob berishga harakat qilamiz va muammoni yopganimizdan keyin, agar
 xohlasangiz, minnatdorchilik bildiramiz.
-
----
-
-<a name="english"></a>
-
-# Security and Privacy (English)
-
-The platform handles students' academic work and payment data. This document
-describes the **approach**; specific configuration and internal details are not
-disclosed.
-
-## Core principle: protection in the database, not the application
-
-In many applications, access control is written in application code. The
-weakness is that a **single** forgotten check opens the whole system.
-
-Here access control is enforced **inside PostgreSQL** through Row Level
-Security. The database applies the rules to every query itself. Even if the
-application has a bug, a user **cannot** retrieve someone else's data —
-because the database will not return it.
-
-## Privacy: document text is never stored
-
-This is the most important decision.
-
-After a check, the document's **text is not retained**. Only an
-**irreversible fingerprint** remains for comparison; the original text cannot
-be reconstructed from it.
-
-This means:
-- Student work does not remain on the platform
-- Even a database compromise would not expose documents
-- Copying is still detected, via fingerprints
-
-This commitment is stated in our Privacy Policy.
-
-## Payment integrity
-
-The classic flaw in payment systems is letting the **client** send the price —
-allowing a request to be modified to pay a token amount for an annual plan.
-
-Here the price is computed **server-side only**, derived from the plan name.
-The client sends **only the plan name**, never an amount. A single source of
-truth for pricing lives in the database.
-
-An additional layer: a database constraint rejects any record whose amount does
-not match its plan.
-
-## Quota and checks
-
-Check credits are consumed **atomically**: two simultaneous requests cannot
-spend the same credit twice.
-
-If an error occurs, the **credit is refunded**. A user must never pay and
-receive nothing due to a technical fault.
-
-When the queue is full, **no credit is taken at all** — the system reserves a
-queue slot before consuming credit. A "please wait" response can therefore
-never cost money.
-
-## Certificates
-
-Certificates are stored **privately** and are reachable only through
-**time-limited signed links** that stop working once they expire.
-
-The QR code resolves to a **public verification page**, so a university can
-independently confirm a certificate's authenticity — without gaining access to
-anyone else's document.
-
-## Engineering practices
-
-| Practice | What it provides |
-|---|---|
-| **Versioned migrations** | Every schema change is recorded and reversible |
-| **Least privilege** | Each role receives only the permissions it needs |
-| **No secrets in code** | Keys and passwords live only in environment configuration |
-| **Migrations tested first** | Changes are verified against a separate database before release |
-| **Security auditing** | Vulnerabilities are searched for systematically and closed |
-
-### On testing migrations
-
-Before reaching production, a database change is applied to a **separate
-PostgreSQL instance** and verified in both directions:
-
-1. **Is the attack blocked** — was the vulnerability actually closed
-2. **Do legitimate flows still work** — was normal usage broken
-
-The second is no less important than the first: "securing" a system by locking
-out its users is a failure, not a fix.
-
-## Reporting a vulnerability
-
-If you find a security issue, please report it **privately**:
-
-- **Email** — info@antiplagiat-edu.uz
-- **Telegram** — [@antiplagiat_supportbot](https://t.me/antiplagiat_supportbot)
-
-We aim to respond promptly and will credit you after the issue is resolved, if
-you would like us to.
