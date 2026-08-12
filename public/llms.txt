@@ -1,0 +1,17 @@
+# antiplagiat-edu.uz
+
+> O'zbekistondagi onlayn plagiat va AI (ChatGPT, Gemini, Claude) matn tekshirish xizmati. Kurs ishi, diplom va dissertatsiya uchun rasmiy QR-sertifikat beradi.
+
+Foydalanuvchi PDF yoki DOCX faylni yuklaydi, tizim 1+ milliard hujjatdan plagiat foizini va AI tomonidan yozilgan jumlalarni aniqlaydi, so'ngra noyob ID va QR kodli rasmiy sertifikat beradi. To'lov Payme va Click orqali amalga oshiriladi.
+
+## Pages
+
+- [Bosh sahifa](/): Xizmat haqida umumiy ma'lumot, narxlar va savol-javoblar.
+- [Tekshirish](/check): Fayl yuklash va plagiat + AI tekshiruvini boshlash sahifasi.
+- [AI Humanizer](/humanize): ChatGPT/Gemini matnini tabiiy insoniy uslubga aylantirish.
+- [Tashkilotlar uchun](/organization): Universitet va o'quv markazlari uchun integratsiya va ulgurji tariflar.
+- [Kirish](/login): Telefon raqam yoki Telegram orqali hisobga kirish.
+
+## Optional
+
+- [Sertifikat tekshirish](/verify/{reportId}): Sertifikat ID va QR-kod orqali haqiqiyligini tekshirish.

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /results
+Disallow: /history
+
+Sitemap: https://antiplagiat-edu.uz/sitemap.xml
