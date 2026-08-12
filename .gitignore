@@ -1,0 +1,22 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Muharrirlar
+.vscode/
+.idea/
+*.swp
+
+# Bu repozitoriyga HECH QACHON kirmasligi kerak:
+# manba kodi, sirlar, muhit sozlamalari
+.env
+.env.*
+*.key
+*.pem
+node_modules/
+src/
+supabase/
+dist/
+
+# Claude Code mahalliy sozlamalari
+.claude/
